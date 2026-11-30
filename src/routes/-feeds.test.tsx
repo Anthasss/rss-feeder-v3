@@ -9,12 +9,14 @@ import {
 } from '@testing-library/react'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import type { Feed } from '@/db/schema'
+import type { CollectFeedResult } from '@/server/collect-core'
 
 const mockListFeedsFn = vi.fn()
 const mockCreateFeedFn = vi.fn()
 const mockUpdateFeedFn = vi.fn()
 const mockToggleFeedActiveFn = vi.fn()
 const mockDeleteFeedFn = vi.fn()
+const mockCollectFeedFn = vi.fn()
 
 vi.mock('@tanstack/react-router', () => ({
   createFileRoute: () => (opts: Record<string, unknown>) => opts,
@@ -26,6 +28,10 @@ vi.mock('@/server/feeds', () => ({
   updateFeedFn: (args: unknown) => mockUpdateFeedFn(args),
   toggleFeedActiveFn: (args: unknown) => mockToggleFeedActiveFn(args),
   deleteFeedFn: (args: unknown) => mockDeleteFeedFn(args),
+}))
+
+vi.mock('@/server/collect', () => ({
+  collectFeedFn: (args: unknown) => mockCollectFeedFn(args),
 }))
 
 import { FeedsPage } from './feeds'
@@ -52,6 +58,7 @@ describe('FeedsPage', () => {
     mockUpdateFeedFn.mockReset()
     mockToggleFeedActiveFn.mockReset()
     mockDeleteFeedFn.mockReset()
+    mockCollectFeedFn.mockReset()
   })
 
   afterEach(() => {
@@ -351,5 +358,216 @@ describe('FeedsPage', () => {
     ).not.toBeInTheDocument()
     expect(mockDeleteFeedFn).not.toHaveBeenCalled()
     expect(screen.getByText('Feed To Keep')).toBeInTheDocument()
+  })
+
+  it('manually fetches an individual Feed with loading state and added/skipped summary', async () => {
+    const feed = makeFeed({
+      id: 7,
+      title: 'Manual Fetch Blog',
+      lastFetchedAt: null,
+    })
+
+    let resolveFetch!: (value: CollectFeedResult) => void
+    mockCollectFeedFn.mockImplementation(
+      () =>
+        new Promise<CollectFeedResult>((resolve) => {
+          resolveFetch = resolve
+        }),
+    )
+
+    render(<FeedsPage initialFeeds={[feed]} />)
+
+    const fetchButton = screen.getByRole('button', {
+      name: /fetch manual fetch blog/i,
+    })
+    fireEvent.click(fetchButton)
+
+    expect(mockCollectFeedFn).toHaveBeenCalledWith({ data: { feedId: 7 } })
+    expect(fetchButton).toBeDisabled()
+    expect(fetchButton).toHaveTextContent(/fetching/i)
+
+    const fetchedAt = new Date('2026-04-01T08:15:00.000Z')
+    resolveFetch({
+      feedId: 7,
+      status: 'success',
+      trigger: 'manual',
+      fetchRun: {
+        id: 100,
+        feedId: 7,
+        status: 'success',
+        trigger: 'manual',
+        startedAt: fetchedAt,
+        finishedAt: fetchedAt,
+        durationMs: 250,
+        addedCount: 5,
+        skippedCount: 2,
+        errorMessage: null,
+      },
+      addedCount: 5,
+      skippedCount: 2,
+      errorMessage: null,
+      lastFetchedAt: fetchedAt,
+    })
+
+    expect(await screen.findByText(/5 added, 2 skipped/i)).toBeInTheDocument()
+    expect(screen.getByText(/2026-04-01 08:15 UTC/i)).toBeInTheDocument()
+    expect(fetchButton).not.toBeDisabled()
+  })
+
+  it('displays an error message when manual Feed fetch fails', async () => {
+    const feed = makeFeed({
+      id: 8,
+      title: 'Broken Feed',
+    })
+
+    mockCollectFeedFn.mockResolvedValue({
+      feedId: 8,
+      status: 'error',
+      trigger: 'manual',
+      fetchRun: {
+        id: 101,
+        feedId: 8,
+        status: 'error',
+        trigger: 'manual',
+        startedAt: new Date('2026-04-01T08:15:00.000Z'),
+        finishedAt: new Date('2026-04-01T08:15:00.000Z'),
+        durationMs: 100,
+        addedCount: 0,
+        skippedCount: 0,
+        errorMessage: 'Request timed out after 8000ms',
+      },
+      addedCount: 0,
+      skippedCount: 0,
+      errorMessage: 'Request timed out after 8000ms',
+      lastFetchedAt: feed.lastFetchedAt,
+    })
+
+    render(<FeedsPage initialFeeds={[feed]} />)
+
+    fireEvent.click(screen.getByRole('button', { name: /fetch broken feed/i }))
+
+    expect(
+      await screen.findByText(/request timed out after 8000ms/i),
+    ).toBeInTheDocument()
+  })
+
+  it('fetches all active Feeds with live per-Feed progress and skips disabled Feeds', async () => {
+    const activeOne = makeFeed({
+      id: 1,
+      title: 'Active Alpha',
+      isActive: true,
+      lastFetchedAt: null,
+    })
+    const disabledFeed = makeFeed({
+      id: 2,
+      title: 'Disabled Beta',
+      isActive: false,
+      lastFetchedAt: null,
+    })
+    const activeTwo = makeFeed({
+      id: 3,
+      title: 'Active Gamma',
+      isActive: true,
+      lastFetchedAt: null,
+    })
+
+    const resolvers = new Map<number, (result: CollectFeedResult) => void>()
+    mockCollectFeedFn.mockImplementation(
+      ({ data }: { data: { feedId: number } }) =>
+        new Promise<CollectFeedResult>((resolve) => {
+          resolvers.set(data.feedId, resolve)
+        }),
+    )
+
+    render(<FeedsPage initialFeeds={[activeOne, disabledFeed, activeTwo]} />)
+
+    const fetchAllButton = screen.getByRole('button', {
+      name: /fetch all active feeds/i,
+    })
+    fireEvent.click(fetchAllButton)
+
+    await waitFor(() => {
+      expect(mockCollectFeedFn).toHaveBeenCalledTimes(2)
+    })
+    expect(mockCollectFeedFn).toHaveBeenCalledWith({ data: { feedId: 1 } })
+    expect(mockCollectFeedFn).toHaveBeenCalledWith({ data: { feedId: 3 } })
+    expect(mockCollectFeedFn).not.toHaveBeenCalledWith({ data: { feedId: 2 } })
+
+    const progressRegion = screen.getByRole('region', {
+      name: /bulk fetch progress/i,
+    })
+    expect(within(progressRegion).getByText('Active Alpha')).toBeInTheDocument()
+    expect(within(progressRegion).getByText('Active Gamma')).toBeInTheDocument()
+    expect(
+      within(progressRegion).queryByText('Disabled Beta'),
+    ).not.toBeInTheDocument()
+    expect(within(progressRegion).getAllByText(/fetching/i)).toHaveLength(2)
+
+    const now = new Date('2026-04-02T09:00:00.000Z')
+    resolvers.get(1)?.({
+      feedId: 1,
+      status: 'success',
+      trigger: 'manual',
+      fetchRun: {
+        id: 201,
+        feedId: 1,
+        status: 'success',
+        trigger: 'manual',
+        startedAt: now,
+        finishedAt: now,
+        durationMs: 90,
+        addedCount: 3,
+        skippedCount: 1,
+        errorMessage: null,
+      },
+      addedCount: 3,
+      skippedCount: 1,
+      errorMessage: null,
+      lastFetchedAt: now,
+    })
+
+    resolvers.get(3)?.({
+      feedId: 3,
+      status: 'error',
+      trigger: 'manual',
+      fetchRun: {
+        id: 202,
+        feedId: 3,
+        status: 'error',
+        trigger: 'manual',
+        startedAt: now,
+        finishedAt: now,
+        durationMs: 90,
+        addedCount: 0,
+        skippedCount: 0,
+        errorMessage: 'HTTP 500 Internal Server Error',
+      },
+      addedCount: 0,
+      skippedCount: 0,
+      errorMessage: 'HTTP 500 Internal Server Error',
+      lastFetchedAt: null,
+    })
+
+    expect(
+      await within(progressRegion).findByText(/3 added, 1 skipped/i),
+    ).toBeInTheDocument()
+    expect(
+      await within(progressRegion).findByText(/http 500 internal server error/i),
+    ).toBeInTheDocument()
+    expect(fetchAllButton).not.toBeDisabled()
+  })
+
+  it('disables Fetch All Active Feeds when there are no active Feeds', () => {
+    const disabledFeed = makeFeed({
+      id: 2,
+      title: 'Disabled Only',
+      isActive: false,
+    })
+
+    render(<FeedsPage initialFeeds={[disabledFeed]} />)
+
+    expect(
+      screen.getByRole('button', { name: /fetch all active feeds/i }),
+    ).toBeDisabled()
   })
 })

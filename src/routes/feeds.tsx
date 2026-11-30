@@ -1,6 +1,6 @@
 import * as React from 'react'
 import { createFileRoute } from '@tanstack/react-router'
-import { Pencil, Plus, Power, Trash2 } from 'lucide-react'
+import { Pencil, Plus, Power, RefreshCw, Trash2 } from 'lucide-react'
 import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
 import {
@@ -11,6 +11,8 @@ import {
   CardTitle,
 } from '@/components/ui/card'
 import type { Feed } from '@/db/schema'
+import { useFanoutFetch } from '@/hooks/use-fanout-fetch'
+import type { FeedFetchProgress } from '@/lib/fanout-fetch'
 import {
   createFeedFn,
   deleteFeedFn,
@@ -90,6 +92,46 @@ export function FeedsPage({ initialFeeds = [] }: FeedsPageProps) {
   const [deletingFeed, setDeletingFeed] = React.useState<Feed | null>(null)
   const [deleteError, setDeleteError] = React.useState<string | null>(null)
   const [isDeleting, setIsDeleting] = React.useState(false)
+
+  const {
+    progressByFeedId,
+    bulkFeedIds,
+    isBulkFetching,
+    fetchSingleFeed,
+    fetchAllActiveFeeds,
+    clearBulkProgress,
+  } = useFanoutFetch({
+    onFeedSucceeded: (feedId, progress) => {
+      if (!progress.lastFetchedAt) return
+      const lastFetchedAt = progress.lastFetchedAt
+      setFeeds((prev) =>
+        prev.map((item) =>
+          item.id === feedId ? { ...item, lastFetchedAt } : item,
+        ),
+      )
+    },
+  })
+
+  const activeFeedCount = React.useMemo(
+    () => feeds.filter((feed) => feed.isActive).length,
+    [feeds],
+  )
+
+  const bulkProgressItems = React.useMemo(
+    () =>
+      bulkFeedIds
+        .map((id) => progressByFeedId[id])
+        .filter((item): item is FeedFetchProgress => Boolean(item)),
+    [bulkFeedIds, progressByFeedId],
+  )
+
+  const bulkCompletedCount = React.useMemo(
+    () =>
+      bulkProgressItems.filter(
+        (item) => item.status === 'succeeded' || item.status === 'failed',
+      ).length,
+    [bulkProgressItems],
+  )
 
   React.useEffect(() => {
     setFeeds(initialFeeds)
@@ -331,14 +373,85 @@ export function FeedsPage({ initialFeeds = [] }: FeedsPageProps) {
       </Card>
 
       <Card>
-        <CardHeader>
-          <CardTitle>Configured Feeds</CardTitle>
-          <CardDescription>
-            {feeds.length} {feeds.length === 1 ? 'Feed' : 'Feeds'} configured in
-            this workspace.
-          </CardDescription>
+        <CardHeader className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
+          <div>
+            <CardTitle>Configured Feeds</CardTitle>
+            <CardDescription>
+              {feeds.length} {feeds.length === 1 ? 'Feed' : 'Feeds'} configured
+              in this workspace.
+            </CardDescription>
+          </div>
+          <Button
+            type="button"
+            variant="default"
+            size="sm"
+            disabled={isBulkFetching || activeFeedCount === 0}
+            onClick={() => void fetchAllActiveFeeds(feeds)}
+          >
+            <RefreshCw
+              className={`h-3.5 w-3.5 ${isBulkFetching ? 'animate-spin' : ''}`}
+            />
+            {isBulkFetching
+              ? 'Fetching Active Feeds...'
+              : 'Fetch All Active Feeds'}
+          </Button>
         </CardHeader>
         <CardContent>
+          {bulkProgressItems.length > 0 && (
+            <section
+              aria-label="Bulk fetch progress"
+              className="mb-4 border border-border bg-secondary/30 p-4"
+            >
+              <div className="mb-3 flex items-center justify-between gap-2 border-b border-border pb-2">
+                <div className="text-xs font-medium uppercase tracking-wider text-foreground">
+                  Bulk Fetch Progress ({bulkCompletedCount} /{' '}
+                  {bulkProgressItems.length} completed)
+                </div>
+                {!isBulkFetching && (
+                  <Button
+                    type="button"
+                    variant="ghost"
+                    size="sm"
+                    onClick={clearBulkProgress}
+                  >
+                    Dismiss
+                  </Button>
+                )}
+              </div>
+              <ul className="space-y-1.5 text-xs">
+                {bulkProgressItems.map((item) => (
+                  <li
+                    key={item.feedId}
+                    className="flex flex-wrap items-center justify-between gap-2 border border-border/60 bg-background px-3 py-2"
+                  >
+                    <span className="font-medium text-foreground">
+                      {item.feedTitle}
+                    </span>
+                    {item.status === 'pending' && (
+                      <span className="font-mono text-muted-foreground">
+                        Pending
+                      </span>
+                    )}
+                    {item.status === 'fetching' && (
+                      <span className="font-mono text-primary">
+                        Fetching...
+                      </span>
+                    )}
+                    {item.status === 'succeeded' && (
+                      <span className="font-mono text-foreground">
+                        {item.addedCount} added, {item.skippedCount} skipped
+                      </span>
+                    )}
+                    {item.status === 'failed' && (
+                      <span className="font-mono text-destructive">
+                        {item.errorMessage ?? 'Unable to fetch Feed.'}
+                      </span>
+                    )}
+                  </li>
+                ))}
+              </ul>
+            </section>
+          )}
           {actionError && (
             <p
               role="alert"
@@ -364,70 +477,120 @@ export function FeedsPage({ initialFeeds = [] }: FeedsPageProps) {
                   </tr>
                 </thead>
                 <tbody className="divide-y divide-border">
-                  {feeds.map((feed) => (
-                    <tr
-                      key={feed.id}
-                      className="bg-card transition-colors hover:bg-secondary/30"
-                    >
-                      <td className="px-4 py-3 align-top">
-                        <div className="font-medium text-foreground">
-                          {feed.title}
-                        </div>
-                        <div className="mt-0.5 break-all font-mono text-xs text-muted-foreground">
-                          {feed.url}
-                        </div>
-                        {feed.description && (
-                          <p className="mt-1 text-xs text-muted-foreground">
-                            {feed.description}
-                          </p>
-                        )}
-                      </td>
-                      <td className="px-4 py-3 align-top">
-                        <Badge variant={feed.isActive ? 'default' : 'secondary'}>
-                          {feed.isActive ? 'Active' : 'Disabled'}
-                        </Badge>
-                      </td>
-                      <td className="px-4 py-3 align-top font-mono text-xs text-muted-foreground whitespace-nowrap">
-                        {formatLastFetchedAt(feed.lastFetchedAt)}
-                      </td>
-                      <td className="px-4 py-3 align-top text-right whitespace-nowrap">
-                        <div className="inline-flex items-center justify-end gap-2">
-                          <Button
-                            type="button"
-                            variant="outline"
-                            size="sm"
-                            disabled={togglingId === feed.id}
-                            aria-label={`${feed.isActive ? 'Disable' : 'Enable'} ${feed.title}`}
-                            onClick={() => handleToggleActive(feed)}
-                          >
-                            <Power className="h-3.5 w-3.5" />
-                            {feed.isActive ? 'Disable' : 'Enable'}
-                          </Button>
-                          <Button
-                            type="button"
-                            variant="outline"
-                            size="sm"
-                            aria-label={`Edit ${feed.title}`}
-                            onClick={() => openEditDialog(feed)}
-                          >
-                            <Pencil className="h-3.5 w-3.5" />
-                            Edit
-                          </Button>
-                          <Button
-                            type="button"
-                            variant="outline"
-                            size="sm"
-                            aria-label={`Delete ${feed.title}`}
-                            className="hover:border-destructive hover:text-destructive"
-                            onClick={() => openDeleteDialog(feed)}
-                          >
-                            <Trash2 className="h-3.5 w-3.5" />
-                            Delete
-                          </Button>
-                        </div>
-                      </td>
-                    </tr>
-                  ))}
+                  {feeds.map((feed) => {
+                    const fetchProgress = progressByFeedId[feed.id]
+                    const isFetchingFeed = fetchProgress?.status === 'fetching'
+                    const isFetchPending = fetchProgress?.status === 'pending'
+
+                    return (
+                      <tr
+                        key={feed.id}
+                        className="bg-card transition-colors hover:bg-secondary/30"
+                      >
+                        <td className="px-4 py-3 align-top">
+                          <div className="font-medium text-foreground">
+                            {feed.title}
+                          </div>
+                          <div className="mt-0.5 break-all font-mono text-xs text-muted-foreground">
+                            {feed.url}
+                          </div>
+                          {feed.description && (
+                            <p className="mt-1 text-xs text-muted-foreground">
+                              {feed.description}
+                            </p>
+                          )}
+                          {fetchProgress?.status === 'pending' && (
+                            <p className="mt-1.5 font-mono text-xs text-muted-foreground">
+                              Pending fetch...
+                            </p>
+                          )}
+                          {fetchProgress?.status === 'fetching' && (
+                            <p className="mt-1.5 font-mono text-xs text-primary">
+                              Fetching...
+                            </p>
+                          )}
+                          {fetchProgress?.status === 'succeeded' && (
+                            <p className="mt-1.5 font-mono text-xs text-foreground">
+                              {fetchProgress.addedCount} added,{' '}
+                              {fetchProgress.skippedCount} skipped
+                            </p>
+                          )}
+                          {fetchProgress?.status === 'failed' && (
+                            <p
+                              role="status"
+                              className="mt-1.5 font-mono text-xs text-destructive"
+                            >
+                              {fetchProgress.errorMessage ??
+                                'Unable to fetch Feed.'}
+                            </p>
+                          )}
+                        </td>
+                        <td className="px-4 py-3 align-top">
+                          <Badge variant={feed.isActive ? 'default' : 'secondary'}>
+                            {feed.isActive ? 'Active' : 'Disabled'}
+                          </Badge>
+                        </td>
+                        <td className="px-4 py-3 align-top font-mono text-xs text-muted-foreground whitespace-nowrap">
+                          {formatLastFetchedAt(feed.lastFetchedAt)}
+                        </td>
+                        <td className="px-4 py-3 align-top text-right whitespace-nowrap">
+                          <div className="inline-flex items-center justify-end gap-2">
+                            <Button
+                              type="button"
+                              variant="outline"
+                              size="sm"
+                              disabled={
+                                isBulkFetching ||
+                                isFetchingFeed ||
+                                isFetchPending
+                              }
+                              aria-label={`Fetch ${feed.title}`}
+                              onClick={() => void fetchSingleFeed(feed)}
+                            >
+                              <RefreshCw
+                                className={`h-3.5 w-3.5 ${
+                                  isFetchingFeed ? 'animate-spin' : ''
+                                }`}
+                              />
+                              {isFetchingFeed ? 'Fetching...' : 'Fetch'}
+                            </Button>
+                            <Button
+                              type="button"
+                              variant="outline"
+                              size="sm"
+                              disabled={togglingId === feed.id}
+                              aria-label={`${feed.isActive ? 'Disable' : 'Enable'} ${feed.title}`}
+                              onClick={() => handleToggleActive(feed)}
+                            >
+                              <Power className="h-3.5 w-3.5" />
+                              {feed.isActive ? 'Disable' : 'Enable'}
+                            </Button>
+                            <Button
+                              type="button"
+                              variant="outline"
+                              size="sm"
+                              aria-label={`Edit ${feed.title}`}
+                              onClick={() => openEditDialog(feed)}
+                            >
+                              <Pencil className="h-3.5 w-3.5" />
+                              Edit
+                            </Button>
+                            <Button
+                              type="button"
+                              variant="outline"
+                              size="sm"
+                              aria-label={`Delete ${feed.title}`}
+                              className="hover:border-destructive hover:text-destructive"
+                              onClick={() => openDeleteDialog(feed)}
+                            >
+                              <Trash2 className="h-3.5 w-3.5" />
+                              Delete
+                            </Button>
+                          </div>
+                        </td>
+                      </tr>
+                    )
+                  })}
                 </tbody>
               </table>
             </div>
