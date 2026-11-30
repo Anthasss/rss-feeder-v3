@@ -1,0 +1,160 @@
+import * as React from 'react'
+import { Link, useRouterState } from '@tanstack/react-router'
+import {
+  History,
+  LayoutDashboard,
+  Menu,
+  Moon,
+  Newspaper,
+  Rss,
+  Sun,
+  X,
+} from 'lucide-react'
+import { Button } from '@/components/ui/button'
+import { useTheme } from '@/components/theme-provider'
+import { cn } from '@/lib/utils'
+
+export const NAV_ITEMS = [
+  { to: '/', label: 'Dashboard', icon: LayoutDashboard },
+  { to: '/feeds', label: 'Feeds', icon: Rss },
+  { to: '/articles', label: 'Articles', icon: Newspaper },
+  { to: '/history', label: 'History', icon: History },
+] as const
+
+function NavLinks({
+  pathname,
+  variant,
+}: {
+  pathname: string
+  variant: 'desktop' | 'mobile'
+}) {
+  return (
+    <>
+      {NAV_ITEMS.map(({ to, label, icon: Icon }) => {
+        const isActive =
+          to === '/' ? pathname === '/' : pathname.startsWith(to)
+        return (
+          <Link
+            key={to}
+            to={to}
+            className={cn(
+              'flex items-center text-sm font-medium transition-colors',
+              variant === 'desktop'
+                ? 'gap-2 px-3 py-2 border-b-2'
+                : 'gap-3 px-4 py-3 border-l-4',
+              isActive
+                ? variant === 'desktop'
+                  ? 'border-primary text-foreground bg-secondary/60'
+                  : 'border-primary bg-secondary text-foreground'
+                : 'border-transparent text-muted-foreground hover:text-foreground hover:bg-secondary/40',
+            )}
+          >
+            <Icon className="h-4 w-4" />
+            <span>{label}</span>
+          </Link>
+        )
+      })}
+    </>
+  )
+}
+
+export function AppShell({ children }: { children: React.ReactNode }) {
+  const { theme, toggleTheme } = useTheme()
+  const [mobileMenuOpen, setMobileMenuOpen] = React.useState(false)
+  const pathname = useRouterState({
+    select: (s) => s.location.pathname,
+  })
+
+  const isLoginRoute = pathname === '/login'
+
+  React.useEffect(() => {
+    setMobileMenuOpen(false)
+  }, [pathname])
+
+  return (
+    <div className="min-h-screen flex flex-col bg-background text-foreground">
+      <header className="sticky top-0 z-40 border-b border-border bg-card">
+        <div className="mx-auto flex h-14 max-w-7xl items-center justify-between px-4 sm:px-6">
+          <div className="flex items-center gap-6">
+            <Link
+              to="/"
+              className="flex items-center gap-2.5 font-semibold tracking-tight text-foreground hover:text-primary transition-colors"
+            >
+              <span className="flex h-7 w-7 items-center justify-center bg-primary text-primary-foreground">
+                <Rss className="h-4 w-4" />
+              </span>
+              <span className="text-sm sm:text-base">RSS Collector</span>
+            </Link>
+
+            {!isLoginRoute && (
+              <nav
+                aria-label="Primary navigation"
+                className="hidden md:flex items-center gap-1"
+              >
+                <NavLinks pathname={pathname} variant="desktop" />
+              </nav>
+            )}
+          </div>
+
+          <div className="flex items-center gap-2">
+            <Button
+              type="button"
+              variant="outline"
+              size="icon"
+              onClick={toggleTheme}
+              aria-label={
+                theme === 'dark'
+                  ? 'Switch to light mode'
+                  : 'Switch to dark mode'
+              }
+              title={
+                theme === 'dark'
+                  ? 'Switch to light mode'
+                  : 'Switch to dark mode'
+              }
+            >
+              {theme === 'dark' ? (
+                <Sun className="h-4 w-4 text-primary" />
+              ) : (
+                <Moon className="h-4 w-4" />
+              )}
+            </Button>
+
+            {!isLoginRoute && (
+              <Button
+                type="button"
+                variant="outline"
+                size="icon"
+                className="md:hidden"
+                onClick={() => setMobileMenuOpen((open) => !open)}
+                aria-label={mobileMenuOpen ? 'Close menu' : 'Open menu'}
+                aria-expanded={mobileMenuOpen}
+              >
+                {mobileMenuOpen ? (
+                  <X className="h-4 w-4" />
+                ) : (
+                  <Menu className="h-4 w-4" />
+                )}
+              </Button>
+            )}
+          </div>
+        </div>
+
+        {!isLoginRoute && mobileMenuOpen && (
+          <nav
+            aria-label="Mobile navigation"
+            className="border-t border-border bg-card md:hidden"
+          >
+            <div className="flex flex-col divide-y divide-border">
+              <NavLinks pathname={pathname} variant="mobile" />
+            </div>
+          </nav>
+        )}
+      </header>
+
+      <main className="flex-1 mx-auto w-full max-w-7xl px-4 py-6 sm:px-6">
+        {children}
+      </main>
+    </div>
+  )
+}
