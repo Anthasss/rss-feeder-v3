@@ -10,7 +10,19 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { AppShell } from './app-shell'
 import { ThemeProvider } from './theme-provider'
 
-let mockPathname = '/'
+interface MockRouterState {
+  location: { pathname: string }
+  resolvedLocation?: { pathname: string }
+  status: 'idle' | 'pending'
+  isLoading: boolean
+}
+
+let mockRouterState: MockRouterState = {
+  location: { pathname: '/' },
+  resolvedLocation: { pathname: '/' },
+  status: 'idle',
+  isLoading: false,
+}
 const mockNavigate = vi.fn()
 const mockInvalidate = vi.fn()
 const mockLogoutFn = vi.fn()
@@ -20,20 +32,22 @@ vi.mock('@tanstack/react-router', () => ({
     to,
     children,
     className,
+    ...rest
   }: {
     to: string
     children: React.ReactNode
     className?: string
+    'aria-busy'?: boolean
   }) => (
-    <a href={to} className={className}>
+    <a href={to} className={className} {...rest}>
       {children}
     </a>
   ),
   useRouterState: ({
     select,
   }: {
-    select: (state: { location: { pathname: string } }) => string
-  }) => select({ location: { pathname: mockPathname } }),
+    select: (state: MockRouterState) => unknown
+  }) => select(mockRouterState),
   useNavigate: () => mockNavigate,
   useRouter: () => ({ invalidate: mockInvalidate }),
 }))
@@ -44,7 +58,12 @@ vi.mock('@/server/auth', () => ({
 
 describe('ThemeProvider & AppShell', () => {
   beforeEach(() => {
-    mockPathname = '/'
+    mockRouterState = {
+      location: { pathname: '/' },
+      resolvedLocation: { pathname: '/' },
+      status: 'idle',
+      isLoading: false,
+    }
     mockNavigate.mockReset()
     mockInvalidate.mockReset()
     mockLogoutFn.mockReset()
@@ -136,7 +155,12 @@ describe('ThemeProvider & AppShell', () => {
       screen.getByRole('navigation', { name: /mobile navigation/i }),
     ).toBeInTheDocument()
 
-    mockPathname = '/login'
+    mockRouterState = {
+      location: { pathname: '/login' },
+      resolvedLocation: { pathname: '/login' },
+      status: 'idle',
+      isLoading: false,
+    }
     rerender(
       <ThemeProvider>
         <AppShell>
@@ -172,5 +196,84 @@ describe('ThemeProvider & AppShell', () => {
       expect(mockInvalidate).toHaveBeenCalled()
       expect(mockNavigate).toHaveBeenCalledWith({ to: '/login' })
     })
+  })
+
+  it('shows nav link spinner feedback and centered main spinner during pending navigation, then restores content when settled', () => {
+    const { rerender } = render(
+      <ThemeProvider>
+        <AppShell>
+          <div>Dashboard body</div>
+        </AppShell>
+      </ThemeProvider>,
+    )
+
+    // Idle state: children visible, no loading status, no busy nav links
+    expect(screen.getByText('Dashboard body')).toBeInTheDocument()
+    expect(
+      screen.queryByRole('status', { name: /loading page/i }),
+    ).not.toBeInTheDocument()
+    expect(
+      screen.getByRole('link', { name: /feeds/i }),
+    ).not.toHaveAttribute('aria-busy')
+
+    // Pending navigation to /feeds
+    mockRouterState = {
+      location: { pathname: '/feeds' },
+      resolvedLocation: { pathname: '/' },
+      status: 'pending',
+      isLoading: true,
+    }
+    rerender(
+      <ThemeProvider>
+        <AppShell>
+          <div>Dashboard body</div>
+        </AppShell>
+      </ThemeProvider>,
+    )
+
+    expect(screen.queryByText('Dashboard body')).not.toBeInTheDocument()
+    const loadingStatus = screen.getByRole('status', { name: /loading page/i })
+    expect(loadingStatus).toBeInTheDocument()
+    expect(loadingStatus.querySelector('svg')).toHaveClass('animate-spin')
+
+    // Open mobile menu to verify both desktop and mobile nav links reflect pending state
+    fireEvent.click(screen.getByRole('button', { name: /open menu/i }))
+
+    const feedsLinks = screen.getAllByRole('link', { name: /feeds/i })
+    expect(feedsLinks).toHaveLength(2)
+    for (const link of feedsLinks) {
+      expect(link).toHaveAttribute('aria-busy', 'true')
+      expect(link.querySelector('svg')).toHaveClass('animate-spin')
+    }
+
+    const dashboardLinks = screen.getAllByRole('link', { name: /dashboard/i })
+    for (const link of dashboardLinks) {
+      expect(link).not.toHaveAttribute('aria-busy')
+      expect(link.querySelector('svg')).not.toHaveClass('animate-spin')
+    }
+
+    // Settled on /feeds
+    mockRouterState = {
+      location: { pathname: '/feeds' },
+      resolvedLocation: { pathname: '/feeds' },
+      status: 'idle',
+      isLoading: false,
+    }
+    rerender(
+      <ThemeProvider>
+        <AppShell>
+          <div>Feeds body</div>
+        </AppShell>
+      </ThemeProvider>,
+    )
+
+    expect(
+      screen.queryByRole('status', { name: /loading page/i }),
+    ).not.toBeInTheDocument()
+    expect(screen.getByText('Feeds body')).toBeInTheDocument()
+    for (const link of screen.getAllByRole('link', { name: /feeds/i })) {
+      expect(link).not.toHaveAttribute('aria-busy')
+      expect(link.querySelector('svg')).not.toHaveClass('animate-spin')
+    }
   })
 })

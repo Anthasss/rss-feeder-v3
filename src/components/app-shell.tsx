@@ -8,6 +8,7 @@ import {
 import {
   History,
   LayoutDashboard,
+  Loader2,
   LogOut,
   Menu,
   Moon,
@@ -30,20 +31,33 @@ export const NAV_ITEMS = [
 
 function NavLinks({
   pathname,
+  resolvedPathname,
+  isNavigating,
   variant,
 }: {
   pathname: string
+  resolvedPathname?: string
+  isNavigating: boolean
   variant: 'desktop' | 'mobile'
 }) {
+  const activePathname = resolvedPathname ?? pathname
+
   return (
     <>
       {NAV_ITEMS.map(({ to, label, icon: Icon }) => {
         const isActive =
-          to === '/' ? pathname === '/' : pathname.startsWith(to)
+          to === '/'
+            ? activePathname === '/'
+            : activePathname.startsWith(to)
+        const isPendingDestination =
+          isNavigating &&
+          (to === '/' ? pathname === '/' : pathname.startsWith(to))
+
         return (
           <Link
             key={to}
             to={to}
+            aria-busy={isPendingDestination ? true : undefined}
             className={cn(
               'flex items-center text-sm font-medium transition-colors',
               variant === 'desktop'
@@ -53,10 +67,16 @@ function NavLinks({
                 ? variant === 'desktop'
                   ? 'border-primary text-foreground bg-secondary/60'
                   : 'border-primary bg-secondary text-foreground'
-                : 'border-transparent text-muted-foreground hover:text-foreground hover:bg-secondary/40',
+                : isPendingDestination
+                  ? 'border-transparent text-foreground bg-secondary/40'
+                  : 'border-transparent text-muted-foreground hover:text-foreground hover:bg-secondary/40',
             )}
           >
-            <Icon className="h-4 w-4" />
+            {isPendingDestination ? (
+              <Loader2 className="h-4 w-4 animate-spin" aria-hidden="true" />
+            ) : (
+              <Icon className="h-4 w-4" aria-hidden="true" />
+            )}
             <span>{label}</span>
           </Link>
         )
@@ -73,6 +93,12 @@ export function AppShell({ children }: { children: React.ReactNode }) {
   const [isLoggingOut, setIsLoggingOut] = React.useState(false)
   const pathname = useRouterState({
     select: (s) => s.location.pathname,
+  })
+  const resolvedPathname = useRouterState({
+    select: (s) => s.resolvedLocation?.pathname,
+  })
+  const isNavigating = useRouterState({
+    select: (s) => s.status === 'pending' || Boolean(s.isLoading),
   })
 
   const isLoginRoute = pathname === '/login'
@@ -112,7 +138,12 @@ export function AppShell({ children }: { children: React.ReactNode }) {
                 aria-label="Primary navigation"
                 className="hidden md:flex items-center gap-1"
               >
-                <NavLinks pathname={pathname} variant="desktop" />
+                <NavLinks
+                  pathname={pathname}
+                  resolvedPathname={resolvedPathname}
+                  isNavigating={isNavigating}
+                  variant="desktop"
+                />
               </nav>
             )}
           </div>
@@ -184,14 +215,33 @@ export function AppShell({ children }: { children: React.ReactNode }) {
             className="border-t border-border bg-card md:hidden"
           >
             <div className="flex flex-col divide-y divide-border">
-              <NavLinks pathname={pathname} variant="mobile" />
+              <NavLinks
+                pathname={pathname}
+                resolvedPathname={resolvedPathname}
+                isNavigating={isNavigating}
+                variant="mobile"
+              />
             </div>
           </nav>
         )}
       </header>
 
       <main className="flex-1 mx-auto w-full max-w-7xl px-4 py-6 sm:px-6">
-        {children}
+        {isNavigating ? (
+          <div
+            role="status"
+            aria-label="Loading page..."
+            className="flex min-h-[50vh] items-center justify-center"
+          >
+            <Loader2
+              className="h-8 w-8 animate-spin text-muted-foreground"
+              aria-hidden="true"
+            />
+            <span className="sr-only">Loading page...</span>
+          </div>
+        ) : (
+          children
+        )}
       </main>
     </div>
   )
