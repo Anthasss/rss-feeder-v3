@@ -78,4 +78,31 @@ describe('fetchAndParseFeed', () => {
       fetchAndParseFeed('https://example.com/bad.xml', { fetch: mockFetch }),
     ).rejects.toThrow(FeedParseError)
   })
+
+  it('sends a User-Agent header so CDN/WAF endpoints do not reject default runtime requests with 403', async () => {
+    const rssXml = `<?xml version="1.0"?><rss version="2.0"><channel><title>CNN Tech</title></channel></rss>`
+    const mockFetch = vi.fn(
+      async (_input: string | URL | Request, init?: RequestInit) => {
+        const headers = new Headers(init?.headers)
+        if (!headers.get('user-agent')) {
+          return new Response('Attention Required! | Cloudflare', {
+            status: 403,
+            statusText: 'Forbidden',
+          })
+        }
+        return new Response(rssXml, { status: 200 })
+      },
+    )
+
+    const result = await fetchAndParseFeed(
+      'https://www.cnnindonesia.com/teknologi/rss',
+      { fetch: mockFetch },
+    )
+
+    expect(result.title).toBe('CNN Tech')
+    const [, init] = mockFetch.mock.calls[0]
+    const headers = new Headers(init?.headers)
+    expect(headers.get('user-agent')).toBeTruthy()
+    expect(headers.get('user-agent')).not.toBe('node')
+  })
 })

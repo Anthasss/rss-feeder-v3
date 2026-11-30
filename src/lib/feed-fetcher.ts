@@ -25,6 +25,7 @@ export interface FetchFeedOptions {
 const DEFAULT_TIMEOUT_MS = 8000
 const FEED_ACCEPT_HEADER =
   'application/rss+xml, application/atom+xml, application/xml, text/xml;q=0.9, */*;q=0.8'
+const FEED_USER_AGENT = 'Mozilla/5.0 (compatible; RSSFeedCollector/1.0)'
 
 /**
  * Safely fetches an RSS/Atom feed from a public HTTP(S) URL via an injectable
@@ -49,6 +50,7 @@ export async function fetchAndParseFeed(
       method: 'GET',
       headers: {
         Accept: FEED_ACCEPT_HEADER,
+        'User-Agent': FEED_USER_AGENT,
       },
       redirect: 'follow',
       signal,
