@@ -104,74 +104,178 @@ describe('FeedsPage', () => {
     expect(screen.getByText(/no feeds added yet/i)).toBeInTheDocument()
   })
 
-  it('adds a new Feed with URL and optional custom title, then clears the form', async () => {
+  it('opens the Add Feed modal from Configured Feeds header and adds a new Feed, then closes and resets', async () => {
     const created = makeFeed({
       id: 10,
       url: 'https://news.example.com/rss.xml',
       title: 'Custom News Title',
+      description: 'Daily tech news',
       lastFetchedAt: null,
     })
     mockCreateFeedFn.mockResolvedValue(created)
 
     render(<FeedsPage initialFeeds={[]} />)
 
-    const urlInput = screen.getByLabelText(/feed url/i)
-    const titleInput = screen.getByLabelText(/custom title/i)
+    expect(
+      screen.queryByRole('dialog', { name: /add feed/i }),
+    ).not.toBeInTheDocument()
+
+    fireEvent.click(screen.getByRole('button', { name: /add feed/i }))
+
+    const dialog = screen.getByRole('dialog', { name: /add feed/i })
+    const urlInput = within(dialog).getByLabelText(/feed url/i)
+    const titleInput = within(dialog).getByLabelText(/custom title/i)
+    const descriptionInput = within(dialog).getByLabelText(/description/i)
 
     fireEvent.change(urlInput, {
       target: { value: 'https://news.example.com/rss.xml' },
     })
     fireEvent.change(titleInput, { target: { value: 'Custom News Title' } })
-    fireEvent.click(screen.getByRole('button', { name: /add feed/i }))
+    fireEvent.change(descriptionInput, { target: { value: 'Daily tech news' } })
+    fireEvent.click(within(dialog).getByRole('button', { name: /add feed/i }))
 
     await waitFor(() => {
       expect(mockCreateFeedFn).toHaveBeenCalledWith({
         data: {
           url: 'https://news.example.com/rss.xml',
           title: 'Custom News Title',
-          description: undefined,
+          description: 'Daily tech news',
         },
       })
     })
 
+    await waitFor(() => {
+      expect(
+        screen.queryByRole('dialog', { name: /add feed/i }),
+      ).not.toBeInTheDocument()
+    })
     expect(await screen.findByText('Custom News Title')).toBeInTheDocument()
     expect(
       screen.getByText('https://news.example.com/rss.xml'),
     ).toBeInTheDocument()
-    expect(urlInput).toHaveValue('')
-    expect(titleInput).toHaveValue('')
+
+    fireEvent.click(screen.getByRole('button', { name: /add feed/i }))
+    const reopenedDialog = screen.getByRole('dialog', { name: /add feed/i })
+    expect(within(reopenedDialog).getByLabelText(/feed url/i)).toHaveValue('')
+    expect(within(reopenedDialog).getByLabelText(/custom title/i)).toHaveValue(
+      '',
+    )
+    expect(within(reopenedDialog).getByLabelText(/description/i)).toHaveValue(
+      '',
+    )
   })
 
-  it('shows an inline validation error when the URL is invalid without calling the server', async () => {
+  it('closes the Add Feed modal on Cancel, Escape, and backdrop click when not submitting', () => {
     render(<FeedsPage initialFeeds={[]} />)
 
-    fireEvent.change(screen.getByLabelText(/feed url/i), {
+    fireEvent.click(screen.getByRole('button', { name: /add feed/i }))
+    let dialog = screen.getByRole('dialog', { name: /add feed/i })
+    fireEvent.change(within(dialog).getByLabelText(/feed url/i), {
+      target: { value: 'https://example.com/draft.xml' },
+    })
+    fireEvent.click(within(dialog).getByRole('button', { name: /cancel/i }))
+    expect(
+      screen.queryByRole('dialog', { name: /add feed/i }),
+    ).not.toBeInTheDocument()
+    expect(mockCreateFeedFn).not.toHaveBeenCalled()
+
+    fireEvent.click(screen.getByRole('button', { name: /add feed/i }))
+    dialog = screen.getByRole('dialog', { name: /add feed/i })
+    expect(within(dialog).getByLabelText(/feed url/i)).toHaveValue('')
+
+    fireEvent.keyDown(window, { key: 'Escape' })
+    expect(
+      screen.queryByRole('dialog', { name: /add feed/i }),
+    ).not.toBeInTheDocument()
+
+    fireEvent.click(screen.getByRole('button', { name: /add feed/i }))
+    dialog = screen.getByRole('dialog', { name: /add feed/i })
+    const backdrop = dialog.parentElement as HTMLElement
+    fireEvent.click(backdrop)
+    expect(
+      screen.queryByRole('dialog', { name: /add feed/i }),
+    ).not.toBeInTheDocument()
+  })
+
+  it('does not dismiss the Add Feed modal on Escape or backdrop click while submitting', async () => {
+    let resolveCreate!: (value: Feed) => void
+    mockCreateFeedFn.mockImplementation(
+      () =>
+        new Promise<Feed>((resolve) => {
+          resolveCreate = resolve
+        }),
+    )
+
+    render(<FeedsPage initialFeeds={[]} />)
+
+    fireEvent.click(screen.getByRole('button', { name: /add feed/i }))
+    const dialog = screen.getByRole('dialog', { name: /add feed/i })
+    fireEvent.change(within(dialog).getByLabelText(/feed url/i), {
+      target: { value: 'https://news.example.com/rss.xml' },
+    })
+    fireEvent.click(within(dialog).getByRole('button', { name: /add feed/i }))
+
+    expect(
+      within(dialog).getByRole('button', { name: /adding feed/i }),
+    ).toBeDisabled()
+
+    fireEvent.keyDown(window, { key: 'Escape' })
+    fireEvent.click(dialog.parentElement as HTMLElement)
+    expect(screen.getByRole('dialog', { name: /add feed/i })).toBeInTheDocument()
+
+    resolveCreate(
+      makeFeed({
+        id: 11,
+        url: 'https://news.example.com/rss.xml',
+        title: 'Resolved Feed',
+      }),
+    )
+
+    await waitFor(() => {
+      expect(
+        screen.queryByRole('dialog', { name: /add feed/i }),
+      ).not.toBeInTheDocument()
+    })
+  })
+
+  it('shows an inline validation error in the Add Feed modal when the URL is invalid without calling the server', async () => {
+    render(<FeedsPage initialFeeds={[]} />)
+
+    fireEvent.click(screen.getByRole('button', { name: /add feed/i }))
+    const dialog = screen.getByRole('dialog', { name: /add feed/i })
+
+    fireEvent.change(within(dialog).getByLabelText(/feed url/i), {
       target: { value: 'not-a-valid-url' },
     })
-    fireEvent.click(screen.getByRole('button', { name: /add feed/i }))
+    fireEvent.click(within(dialog).getByRole('button', { name: /add feed/i }))
 
-    expect(await screen.findByRole('alert')).toHaveTextContent(
+    expect(await within(dialog).findByRole('alert')).toHaveTextContent(
       /valid http:\/\/ or https:\/\/ url/i,
     )
+    expect(screen.getByRole('dialog', { name: /add feed/i })).toBeInTheDocument()
     expect(mockCreateFeedFn).not.toHaveBeenCalled()
   })
 
-  it('shows an inline validation error when the server rejects a non-RSS/Atom feed', async () => {
+  it('keeps the Add Feed modal open and shows an error alert when the server rejects a non-RSS/Atom feed', async () => {
     mockCreateFeedFn.mockRejectedValue(
       new Error('Feed URL did not return valid RSS or Atom XML.'),
     )
 
     render(<FeedsPage initialFeeds={[]} />)
 
-    const urlInput = screen.getByLabelText(/feed url/i)
+    fireEvent.click(screen.getByRole('button', { name: /add feed/i }))
+    const dialog = screen.getByRole('dialog', { name: /add feed/i })
+    const urlInput = within(dialog).getByLabelText(/feed url/i)
+
     fireEvent.change(urlInput, {
       target: { value: 'https://example.com/not-a-feed.html' },
     })
-    fireEvent.click(screen.getByRole('button', { name: /add feed/i }))
+    fireEvent.click(within(dialog).getByRole('button', { name: /add feed/i }))
 
-    expect(await screen.findByRole('alert')).toHaveTextContent(
+    expect(await within(dialog).findByRole('alert')).toHaveTextContent(
       'Feed URL did not return valid RSS or Atom XML.',
     )
+    expect(screen.getByRole('dialog', { name: /add feed/i })).toBeInTheDocument()
     expect(urlInput).toHaveValue('https://example.com/not-a-feed.html')
   })
 
