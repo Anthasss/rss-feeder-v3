@@ -361,4 +361,47 @@ describe('HistoryPage', () => {
       })
     })
   })
+
+  it('shows Clear filters inline when filters are active and resets on click without a standalone filter card', async () => {
+    const initialHistory = makeHistoryResult([
+      makeFetchRunItem({ id: 1, feedTitle: 'Initial Run', status: 'success' }),
+    ])
+    const filteredHistory = makeHistoryResult([
+      makeFetchRunItem({ id: 2, feedTitle: 'Errored Run', status: 'error' }),
+    ])
+    mockListFetchRunsFn
+      .mockResolvedValueOnce(filteredHistory)
+      .mockResolvedValueOnce(initialHistory)
+
+    render(<HistoryPage initialHistory={initialHistory} feeds={[makeFeed()]} />)
+
+    expect(screen.queryByText(/filter fetch runs/i)).not.toBeInTheDocument()
+    expect(
+      screen.queryByRole('button', { name: /clear filters/i }),
+    ).not.toBeInTheDocument()
+
+    fireEvent.change(screen.getByLabelText(/^status$/i), {
+      target: { value: 'error' },
+    })
+
+    const clearButton = await screen.findByRole('button', {
+      name: /clear filters/i,
+    })
+    expect(clearButton).toBeInTheDocument()
+
+    fireEvent.click(clearButton)
+
+    await waitFor(() => {
+      expect(mockListFetchRunsFn).toHaveBeenLastCalledWith({
+        feedId: undefined,
+        status: undefined,
+        from: undefined,
+        to: undefined,
+        page: 1,
+      })
+    })
+    expect(
+      screen.queryByRole('button', { name: /clear filters/i }),
+    ).not.toBeInTheDocument()
+  })
 })
