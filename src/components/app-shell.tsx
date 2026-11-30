@@ -226,12 +226,12 @@ export function AppShell({ children }: { children: React.ReactNode }) {
         )}
       </header>
 
-      <main className="flex-1 mx-auto w-full max-w-7xl px-4 py-6 sm:px-6">
+      <main className="flex-1 flex flex-col mx-auto w-full max-w-7xl px-4 py-6 sm:px-6">
         {isNavigating ? (
           <div
             role="status"
             aria-label="Loading page..."
-            className="flex min-h-[50vh] items-center justify-center"
+            className="flex flex-1 items-center justify-center"
           >
             <Loader2
               className="h-8 w-8 animate-spin text-muted-foreground"
