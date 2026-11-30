@@ -48,7 +48,7 @@ const EMPTY_ARTICLES_RESULT: ListArticlesResult = {
 }
 
 const INPUT_CLASS =
-  'flex h-9 w-full rounded-none border border-input bg-background px-3 py-1 text-sm text-foreground placeholder:text-muted-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring disabled:opacity-50'
+  'h-8 rounded-none border border-input bg-background px-2.5 py-1 text-xs text-foreground placeholder:text-muted-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring disabled:opacity-50'
 
 interface ArticleFilterState {
   query: string
@@ -280,172 +280,135 @@ export function ArticlesPage({
       </div>
 
       <Card>
-        <CardContent className="pt-5">
-          <form onSubmit={handleSearchSubmit} className="space-y-4">
-            <div className="flex flex-col gap-2 sm:flex-row">
-              <div className="flex-1 space-y-1.5">
-                <label
-                  htmlFor="article-search"
-                  className="text-xs font-medium uppercase tracking-wider text-muted-foreground"
-                >
-                  Search Articles
-                </label>
-                <div className="relative">
-                  <input
-                    id="article-search"
-                    type="search"
-                    value={searchInput}
-                    onChange={(e) => setSearchInput(e.target.value)}
-                    placeholder="Search title, content, or author..."
-                    className={INPUT_CLASS}
-                  />
-                </div>
-              </div>
-              <div className="flex items-end gap-2">
-                <Button type="submit" disabled={isLoading}>
+        <CardHeader className="border-b border-border">
+          <div className="flex flex-col gap-3 xl:flex-row xl:items-center xl:justify-between">
+            <div className="flex items-baseline gap-2.5">
+              <CardTitle>Articles</CardTitle>
+              <CardDescription>
+                {articlesResult.totalCount}{' '}
+                {articlesResult.totalCount === 1 ? 'Article' : 'Articles'}{' '}
+                matched
+              </CardDescription>
+              {isLoading && (
+                <span className="font-mono text-xs text-primary">
+                  Loading...
+                </span>
+              )}
+            </div>
+
+            <form
+              onSubmit={handleSearchSubmit}
+              className="flex flex-wrap items-center gap-2"
+            >
+              <div className="flex min-w-[200px] flex-1 items-center gap-1.5 sm:max-w-xs">
+                <input
+                  id="article-search"
+                  type="search"
+                  aria-label="Search Articles"
+                  value={searchInput}
+                  onChange={(e) => setSearchInput(e.target.value)}
+                  placeholder="Search title, content, or author..."
+                  className={`${INPUT_CLASS} w-full`}
+                />
+                <Button type="submit" size="sm" disabled={isLoading}>
                   <Search />
                   Search
                 </Button>
-                {hasActiveFilters && (
-                  <Button
-                    type="button"
-                    variant="outline"
-                    onClick={handleClearFilters}
-                    disabled={isLoading}
-                  >
-                    <X />
-                    Clear filters
-                  </Button>
-                )}
-              </div>
-            </div>
-
-            <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-5">
-              <div className="space-y-1.5">
-                <label
-                  htmlFor="article-feed"
-                  className="text-xs font-medium uppercase tracking-wider text-muted-foreground"
-                >
-                  Feed
-                </label>
-                <select
-                  id="article-feed"
-                  value={filters.feedId}
-                  onChange={(e) => updateAndFetch({ feedId: e.target.value })}
-                  className={INPUT_CLASS}
-                >
-                  <option value="">All Feeds</option>
-                  {feeds.map((feed) => (
-                    <option key={feed.id} value={String(feed.id)}>
-                      {feed.title}
-                    </option>
-                  ))}
-                </select>
               </div>
 
-              <div className="space-y-1.5">
-                <label
-                  htmlFor="article-from"
-                  className="text-xs font-medium uppercase tracking-wider text-muted-foreground"
-                >
-                  From Date
-                </label>
+              <select
+                id="article-feed"
+                aria-label="Feed"
+                value={filters.feedId}
+                onChange={(e) => updateAndFetch({ feedId: e.target.value })}
+                className={`${INPUT_CLASS} w-auto max-w-[160px]`}
+              >
+                <option value="">All Feeds</option>
+                {feeds.map((feed) => (
+                  <option key={feed.id} value={String(feed.id)}>
+                    {feed.title}
+                  </option>
+                ))}
+              </select>
+
+              <div className="flex items-center gap-1.5">
+                <span className="text-xs text-muted-foreground">From</span>
                 <input
                   id="article-from"
                   type="date"
+                  aria-label="From Date"
                   value={filters.from}
                   onChange={(e) => updateAndFetch({ from: e.target.value })}
-                  className={INPUT_CLASS}
+                  className={`${INPUT_CLASS} w-auto`}
                 />
               </div>
 
-              <div className="space-y-1.5">
-                <label
-                  htmlFor="article-to"
-                  className="text-xs font-medium uppercase tracking-wider text-muted-foreground"
-                >
-                  To Date
-                </label>
+              <div className="flex items-center gap-1.5">
+                <span className="text-xs text-muted-foreground">To</span>
                 <input
                   id="article-to"
                   type="date"
+                  aria-label="To Date"
                   value={filters.to}
                   onChange={(e) => updateAndFetch({ to: e.target.value })}
-                  className={INPUT_CLASS}
+                  className={`${INPUT_CLASS} w-auto`}
                 />
               </div>
 
-              <div className="space-y-1.5">
-                <label
-                  htmlFor="article-sort-by"
-                  className="text-xs font-medium uppercase tracking-wider text-muted-foreground"
-                >
-                  Sort By
-                </label>
-                <select
-                  id="article-sort-by"
-                  value={filters.sortBy}
-                  onChange={(e) =>
-                    updateAndFetch({
-                      sortBy: e.target.value as ArticleSortField,
-                    })
-                  }
-                  className={INPUT_CLASS}
-                >
-                  <option value="publishedAt">Published date</option>
-                  <option value="collectedAt">Collected date</option>
-                </select>
-              </div>
-
-              <div className="space-y-1.5">
-                <label
-                  htmlFor="article-sort-order"
-                  className="text-xs font-medium uppercase tracking-wider text-muted-foreground"
-                >
-                  Sort Order
-                </label>
-                <select
-                  id="article-sort-order"
-                  value={filters.sortOrder}
-                  onChange={(e) =>
-                    updateAndFetch({
-                      sortOrder: e.target.value as SortDirection,
-                    })
-                  }
-                  className={INPUT_CLASS}
-                >
-                  <option value="desc">Newest first</option>
-                  <option value="asc">Oldest first</option>
-                </select>
-              </div>
-            </div>
-
-            {listError && (
-              <p
-                role="alert"
-                className="border border-destructive/50 bg-destructive/10 px-3 py-2 text-xs text-destructive"
+              <select
+                id="article-sort-by"
+                aria-label="Sort By"
+                value={filters.sortBy}
+                onChange={(e) =>
+                  updateAndFetch({
+                    sortBy: e.target.value as ArticleSortField,
+                  })
+                }
+                className={`${INPUT_CLASS} w-auto`}
               >
-                {listError}
-              </p>
-            )}
-          </form>
-        </CardContent>
-      </Card>
+                <option value="publishedAt">Published date</option>
+                <option value="collectedAt">Collected date</option>
+              </select>
 
-      <Card>
-        <CardHeader className="flex flex-row items-center justify-between space-y-0">
-          <div className="space-y-1.5">
-            <CardTitle>Collected Articles</CardTitle>
-            <CardDescription>
-              {articlesResult.totalCount}{' '}
-              {articlesResult.totalCount === 1 ? 'Article' : 'Articles'} matched
-            </CardDescription>
+              <select
+                id="article-sort-order"
+                aria-label="Sort Order"
+                value={filters.sortOrder}
+                onChange={(e) =>
+                  updateAndFetch({
+                    sortOrder: e.target.value as SortDirection,
+                  })
+                }
+                className={`${INPUT_CLASS} w-auto`}
+              >
+                <option value="desc">Newest first</option>
+                <option value="asc">Oldest first</option>
+              </select>
+
+              {hasActiveFilters && (
+                <Button
+                  type="button"
+                  variant="outline"
+                  size="sm"
+                  onClick={handleClearFilters}
+                  disabled={isLoading}
+                >
+                  <X />
+                  Clear filters
+                </Button>
+              )}
+            </form>
           </div>
-          {isLoading && (
-            <span className="font-mono text-xs text-primary">Loading...</span>
-          )}
         </CardHeader>
-        <CardContent>
+        <CardContent className="pt-5">
+          {listError && (
+            <p
+              role="alert"
+              className="mb-4 border border-destructive/50 bg-destructive/10 px-3 py-2 text-xs text-destructive"
+            >
+              {listError}
+            </p>
+          )}
           {articlesResult.items.length === 0 ? (
             <div className="border border-dashed border-border p-8 text-center text-sm text-muted-foreground">
               No Articles found. Try adjusting your filters or run a Fetch Run

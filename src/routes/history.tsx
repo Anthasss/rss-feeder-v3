@@ -37,7 +37,7 @@ function HistoryRouteComponent() {
 }
 
 const INPUT_CLASS =
-  'flex h-9 w-full rounded-none border border-input bg-background px-3 py-1 text-sm text-foreground placeholder:text-muted-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring disabled:opacity-50'
+  'h-8 rounded-none border border-input bg-background px-2.5 py-1 text-xs text-foreground placeholder:text-muted-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring disabled:opacity-50'
 
 function formatDuration(durationMs: number | null | undefined): string {
   if (durationMs === null || durationMs === undefined) return '—'
@@ -164,110 +164,6 @@ export function HistoryPage({
         </p>
       </div>
 
-      <Card>
-        <CardHeader className="border-b border-border">
-          <div className="flex flex-wrap items-center justify-between gap-4">
-            <div>
-              <CardTitle>Filter Fetch Runs</CardTitle>
-              <CardDescription>
-                Narrow Fetch Runs by Feed, status, and date range.
-              </CardDescription>
-            </div>
-            {hasActiveFilters && (
-              <Button
-                type="button"
-                variant="outline"
-                size="sm"
-                onClick={handleClearFilters}
-              >
-                Clear filters
-              </Button>
-            )}
-          </div>
-        </CardHeader>
-        <CardContent className="pt-5">
-          <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
-            <div className="space-y-1.5">
-              <label
-                htmlFor="history-feed-filter"
-                className="block text-xs font-medium uppercase tracking-wider text-muted-foreground"
-              >
-                Feed
-              </label>
-              <select
-                id="history-feed-filter"
-                className={INPUT_CLASS}
-                value={filters.feedId}
-                onChange={(e) => updateFilter('feedId', e.target.value)}
-              >
-                <option value="">All Feeds</option>
-                {feeds.map((feed) => (
-                  <option key={feed.id} value={String(feed.id)}>
-                    {feed.title}
-                  </option>
-                ))}
-              </select>
-            </div>
-
-            <div className="space-y-1.5">
-              <label
-                htmlFor="history-status-filter"
-                className="block text-xs font-medium uppercase tracking-wider text-muted-foreground"
-              >
-                Status
-              </label>
-              <select
-                id="history-status-filter"
-                className={INPUT_CLASS}
-                value={filters.status}
-                onChange={(e) =>
-                  updateFilter(
-                    'status',
-                    e.target.value as 'all' | FetchRunStatus,
-                  )
-                }
-              >
-                <option value="all">All</option>
-                <option value="success">success</option>
-                <option value="error">error</option>
-              </select>
-            </div>
-
-            <div className="space-y-1.5">
-              <label
-                htmlFor="history-from-filter"
-                className="block text-xs font-medium uppercase tracking-wider text-muted-foreground"
-              >
-                From
-              </label>
-              <input
-                id="history-from-filter"
-                type="date"
-                className={INPUT_CLASS}
-                value={filters.from}
-                onChange={(e) => updateFilter('from', e.target.value)}
-              />
-            </div>
-
-            <div className="space-y-1.5">
-              <label
-                htmlFor="history-to-filter"
-                className="block text-xs font-medium uppercase tracking-wider text-muted-foreground"
-              >
-                To
-              </label>
-              <input
-                id="history-to-filter"
-                type="date"
-                className={INPUT_CLASS}
-                value={filters.to}
-                onChange={(e) => updateFilter('to', e.target.value)}
-              />
-            </div>
-          </div>
-        </CardContent>
-      </Card>
-
       {loadError && (
         <div
           role="alert"
@@ -279,17 +175,88 @@ export function HistoryPage({
 
       <Card>
         <CardHeader className="border-b border-border">
-          <div className="flex flex-wrap items-center justify-between gap-2">
-            <div>
+          <div className="flex flex-col gap-3 xl:flex-row xl:items-center xl:justify-between">
+            <div className="flex items-baseline gap-2.5">
               <CardTitle>Fetch Runs</CardTitle>
               <CardDescription>
                 {history.totalCount} Fetch{' '}
                 {history.totalCount === 1 ? 'Run' : 'Runs'} recorded
               </CardDescription>
+              {isLoading && (
+                <span className="text-xs text-muted-foreground">
+                  Loading...
+                </span>
+              )}
             </div>
-            {isLoading && (
-              <span className="text-xs text-muted-foreground">Loading...</span>
-            )}
+
+            <div className="flex flex-wrap items-center gap-2">
+              <select
+                id="history-feed-filter"
+                aria-label="Feed"
+                className={`${INPUT_CLASS} w-auto max-w-[160px]`}
+                value={filters.feedId}
+                onChange={(e) => updateFilter('feedId', e.target.value)}
+              >
+                <option value="">All Feeds</option>
+                {feeds.map((feed) => (
+                  <option key={feed.id} value={String(feed.id)}>
+                    {feed.title}
+                  </option>
+                ))}
+              </select>
+
+              <select
+                id="history-status-filter"
+                aria-label="Status"
+                className={`${INPUT_CLASS} w-auto`}
+                value={filters.status}
+                onChange={(e) =>
+                  updateFilter(
+                    'status',
+                    e.target.value as 'all' | FetchRunStatus,
+                  )
+                }
+              >
+                <option value="all">All statuses</option>
+                <option value="success">success</option>
+                <option value="error">error</option>
+              </select>
+
+              <div className="flex items-center gap-1.5">
+                <span className="text-xs text-muted-foreground">From</span>
+                <input
+                  id="history-from-filter"
+                  type="date"
+                  aria-label="From"
+                  className={`${INPUT_CLASS} w-auto`}
+                  value={filters.from}
+                  onChange={(e) => updateFilter('from', e.target.value)}
+                />
+              </div>
+
+              <div className="flex items-center gap-1.5">
+                <span className="text-xs text-muted-foreground">To</span>
+                <input
+                  id="history-to-filter"
+                  type="date"
+                  aria-label="To"
+                  className={`${INPUT_CLASS} w-auto`}
+                  value={filters.to}
+                  onChange={(e) => updateFilter('to', e.target.value)}
+                />
+              </div>
+
+              {hasActiveFilters && (
+                <Button
+                  type="button"
+                  variant="outline"
+                  size="sm"
+                  onClick={handleClearFilters}
+                >
+                  Clear filters
+                </Button>
+              )}
+            </div>
           </div>
         </CardHeader>
         <CardContent className="p-0">
