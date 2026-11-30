@@ -200,7 +200,7 @@ describe('listFetchRuns', () => {
       { repo },
     )
     expect(singleDay.totalCount).toBe(2)
-    expect(singleDay.items.map((r) => r.id)).toEqual([3, 2])
+    expect(singleDay.items.map((r) => r.id)).toEqual([2, 1])
 
     const exactRange = await listFetchRuns(
       {

@@ -182,12 +182,18 @@ describe('DashboardPage', () => {
     expect(within(recentSection).getByText('success')).toBeInTheDocument()
     expect(within(recentSection).getByText('manual')).toBeInTheDocument()
     expect(
+      within(recentSection).getByText(/2026-03-15 18:30 GMT\+8/),
+    ).toBeInTheDocument()
+    expect(
       within(recentSection).getByText(/4 added, 2 skipped/i),
     ).toBeInTheDocument()
 
     expect(within(recentSection).getByText('Paused Feed')).toBeInTheDocument()
     expect(within(recentSection).getByText('error')).toBeInTheDocument()
     expect(within(recentSection).getByText('cron')).toBeInTheDocument()
+    expect(
+      within(recentSection).getByText(/2026-03-15 08:00 GMT\+8/),
+    ).toBeInTheDocument()
     expect(
       within(recentSection).getByText('HTTP 502 Bad Gateway'),
     ).toBeInTheDocument()

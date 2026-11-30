@@ -11,6 +11,7 @@ import {
   CardTitle,
 } from '@/components/ui/card'
 import { useFanoutFetch } from '@/hooks/use-fanout-fetch'
+import { formatGmt8Timestamp } from '@/lib/date-time'
 import type { FeedFetchProgress } from '@/lib/fanout-fetch'
 import {
   getDashboardDataFn,
@@ -26,13 +27,6 @@ export const Route = createFileRoute('/')({
 function DashboardRouteComponent() {
   const initialData = Route.useLoaderData()
   return <DashboardPage initialData={initialData} />
-}
-
-function formatUtcTimestamp(value: Date | string | null): string {
-  if (!value) return 'Never'
-  const date = value instanceof Date ? value : new Date(value)
-  if (Number.isNaN(date.getTime())) return 'Never'
-  return `${date.toISOString().slice(0, 16).replace('T', ' ')} UTC`
 }
 
 function formatDuration(durationMs: number | null): string {
@@ -309,7 +303,7 @@ export function DashboardPage({ initialData }: DashboardPageProps) {
                           <span>
                             Last fetched:{' '}
                             <span className="font-mono">
-                              {formatUtcTimestamp(feed.lastFetchedAt)}
+                              {formatGmt8Timestamp(feed.lastFetchedAt, 'Never')}
                             </span>
                           </span>
                           {progress?.status === 'succeeded' && (
@@ -387,7 +381,7 @@ export function DashboardPage({ initialData }: DashboardPageProps) {
                     </div>
                     <div className="flex flex-wrap items-center justify-between gap-2 font-mono text-xs text-muted-foreground">
                       <span>
-                        {formatUtcTimestamp(run.startedAt)} ·{' '}
+                        {formatGmt8Timestamp(run.startedAt, 'Never')} ·{' '}
                         {formatDuration(run.durationMs)}
                       </span>
                       <span className="text-foreground">

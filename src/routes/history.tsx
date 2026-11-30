@@ -11,6 +11,7 @@ import {
   CardTitle,
 } from '@/components/ui/card'
 import type { Feed } from '@/db/schema'
+import { formatGmt8Timestamp } from '@/lib/date-time'
 import { listFeedsFn } from '@/server/feeds'
 import { listFetchRunsFn } from '@/server/history'
 import {
@@ -37,13 +38,6 @@ function HistoryRouteComponent() {
 
 const INPUT_CLASS =
   'flex h-9 w-full rounded-none border border-input bg-background px-3 py-1 text-sm text-foreground placeholder:text-muted-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring disabled:opacity-50'
-
-function formatTimestamp(value: Date | string | null | undefined): string {
-  if (!value) return '—'
-  const date = value instanceof Date ? value : new Date(value)
-  if (Number.isNaN(date.getTime())) return '—'
-  return `${date.toISOString().slice(0, 16).replace('T', ' ')} UTC`
-}
 
 function formatDuration(durationMs: number | null | undefined): string {
   if (durationMs === null || durationMs === undefined) return '—'
@@ -349,7 +343,7 @@ export function HistoryPage({
                             <Badge variant="outline">{run.trigger}</Badge>
                           </td>
                           <td className="px-4 py-3 font-mono text-xs text-muted-foreground whitespace-nowrap">
-                            {formatTimestamp(run.startedAt)}
+                            {formatGmt8Timestamp(run.startedAt, '—')}
                           </td>
                           <td className="px-4 py-3 font-mono text-xs text-muted-foreground whitespace-nowrap">
                             {formatDuration(run.durationMs)}

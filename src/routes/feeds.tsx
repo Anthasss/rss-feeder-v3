@@ -12,6 +12,7 @@ import {
 } from '@/components/ui/card'
 import type { Feed } from '@/db/schema'
 import { useFanoutFetch } from '@/hooks/use-fanout-fetch'
+import { formatGmt8Timestamp } from '@/lib/date-time'
 import type { FeedFetchProgress } from '@/lib/fanout-fetch'
 import {
   createFeedFn,
@@ -32,13 +33,6 @@ export const Route = createFileRoute('/feeds')({
 function FeedsRouteComponent() {
   const { feeds } = Route.useLoaderData()
   return <FeedsPage initialFeeds={feeds} />
-}
-
-function formatLastFetchedAt(value: Date | string | null): string {
-  if (!value) return 'Never'
-  const date = value instanceof Date ? value : new Date(value)
-  if (Number.isNaN(date.getTime())) return 'Never'
-  return `${date.toISOString().slice(0, 16).replace('T', ' ')} UTC`
 }
 
 function validateHttpUrl(rawUrl: string): string | null {
@@ -531,7 +525,7 @@ export function FeedsPage({ initialFeeds = [] }: FeedsPageProps) {
                           </Badge>
                         </td>
                         <td className="px-4 py-3 align-top font-mono text-xs text-muted-foreground whitespace-nowrap">
-                          {formatLastFetchedAt(feed.lastFetchedAt)}
+                          {formatGmt8Timestamp(feed.lastFetchedAt, 'Never')}
                         </td>
                         <td className="px-4 py-3 align-top text-right whitespace-nowrap">
                           <div className="inline-flex items-center justify-end gap-2">
@@ -548,9 +542,8 @@ export function FeedsPage({ initialFeeds = [] }: FeedsPageProps) {
                               onClick={() => void fetchSingleFeed(feed)}
                             >
                               <RefreshCw
-                                className={`h-3.5 w-3.5 ${
-                                  isFetchingFeed ? 'animate-spin' : ''
-                                }`}
+                                className={`h-3.5 w-3.5 ${isFetchingFeed ? 'animate-spin' : ''
+                                  }`}
                               />
                               {isFetchingFeed ? 'Fetching...' : 'Fetch'}
                             </Button>
