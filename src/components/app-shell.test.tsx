@@ -1,10 +1,19 @@
 import '@testing-library/jest-dom/vitest'
-import { cleanup, fireEvent, render, screen } from '@testing-library/react'
+import {
+  cleanup,
+  fireEvent,
+  render,
+  screen,
+  waitFor,
+} from '@testing-library/react'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { AppShell } from './app-shell'
 import { ThemeProvider } from './theme-provider'
 
 let mockPathname = '/'
+const mockNavigate = vi.fn()
+const mockInvalidate = vi.fn()
+const mockLogoutFn = vi.fn()
 
 vi.mock('@tanstack/react-router', () => ({
   Link: ({
@@ -25,11 +34,23 @@ vi.mock('@tanstack/react-router', () => ({
   }: {
     select: (state: { location: { pathname: string } }) => string
   }) => select({ location: { pathname: mockPathname } }),
+  useNavigate: () => mockNavigate,
+  useRouter: () => ({ invalidate: mockInvalidate }),
+}))
+
+vi.mock('@/server/auth', () => ({
+  logoutFn: () => mockLogoutFn(),
 }))
 
 describe('ThemeProvider & AppShell', () => {
   beforeEach(() => {
     mockPathname = '/'
+    mockNavigate.mockReset()
+    mockInvalidate.mockReset()
+    mockLogoutFn.mockReset()
+    mockInvalidate.mockResolvedValue(undefined)
+    mockNavigate.mockResolvedValue(undefined)
+    mockLogoutFn.mockResolvedValue({ ok: true })
     window.localStorage.clear()
     document.documentElement.classList.remove('dark')
   })
@@ -127,5 +148,29 @@ describe('ThemeProvider & AppShell', () => {
     expect(
       screen.queryByRole('navigation', { name: /primary navigation/i }),
     ).not.toBeInTheDocument()
+    expect(
+      screen.queryByRole('button', { name: /logout/i }),
+    ).not.toBeInTheDocument()
+  })
+
+  it('calls logoutFn and redirects to /login when clicking Logout', async () => {
+    render(
+      <ThemeProvider>
+        <AppShell>
+          <div>Body</div>
+        </AppShell>
+      </ThemeProvider>,
+    )
+
+    const logoutButton = screen.getByRole('button', { name: /logout/i })
+    fireEvent.click(logoutButton)
+
+    await waitFor(() => {
+      expect(mockLogoutFn).toHaveBeenCalled()
+    })
+    await waitFor(() => {
+      expect(mockInvalidate).toHaveBeenCalled()
+      expect(mockNavigate).toHaveBeenCalledWith({ to: '/login' })
+    })
   })
 })

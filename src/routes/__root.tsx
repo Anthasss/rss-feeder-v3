@@ -3,17 +3,29 @@ import {
   Outlet,
   Scripts,
   createRootRoute,
+  redirect,
 } from '@tanstack/react-router'
 import { TanStackRouterDevtoolsPanel } from '@tanstack/react-router-devtools'
 import { TanStackDevtools } from '@tanstack/react-devtools'
 
 import { AppShell } from '@/components/app-shell'
 import { THEME_STORAGE_KEY, ThemeProvider } from '@/components/theme-provider'
+import { getSessionFn } from '@/server/auth'
 import appCss from '../styles.css?url'
 
 const THEME_INIT_SCRIPT = `(function(){try{var t=localStorage.getItem('${THEME_STORAGE_KEY}');if(t==='light'){document.documentElement.classList.remove('dark');}else{document.documentElement.classList.add('dark');}}catch(e){document.documentElement.classList.add('dark');}})();`
 
 export const Route = createRootRoute({
+  beforeLoad: async ({ location }) => {
+    const { authenticated } = await getSessionFn()
+    if (!authenticated && location.pathname !== '/login') {
+      throw redirect({ to: '/login' })
+    }
+    if (authenticated && location.pathname === '/login') {
+      throw redirect({ to: '/' })
+    }
+    return { authenticated }
+  },
   head: () => ({
     meta: [
       {

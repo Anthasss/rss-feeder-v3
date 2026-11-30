@@ -1,8 +1,14 @@
 import * as React from 'react'
-import { Link, useRouterState } from '@tanstack/react-router'
+import {
+  Link,
+  useNavigate,
+  useRouter,
+  useRouterState,
+} from '@tanstack/react-router'
 import {
   History,
   LayoutDashboard,
+  LogOut,
   Menu,
   Moon,
   Newspaper,
@@ -13,6 +19,7 @@ import {
 import { Button } from '@/components/ui/button'
 import { useTheme } from '@/components/theme-provider'
 import { cn } from '@/lib/utils'
+import { logoutFn } from '@/server/auth'
 
 export const NAV_ITEMS = [
   { to: '/', label: 'Dashboard', icon: LayoutDashboard },
@@ -60,7 +67,10 @@ function NavLinks({
 
 export function AppShell({ children }: { children: React.ReactNode }) {
   const { theme, toggleTheme } = useTheme()
+  const navigate = useNavigate()
+  const router = useRouter()
   const [mobileMenuOpen, setMobileMenuOpen] = React.useState(false)
+  const [isLoggingOut, setIsLoggingOut] = React.useState(false)
   const pathname = useRouterState({
     select: (s) => s.location.pathname,
   })
@@ -70,6 +80,17 @@ export function AppShell({ children }: { children: React.ReactNode }) {
   React.useEffect(() => {
     setMobileMenuOpen(false)
   }, [pathname])
+
+  async function handleLogout() {
+    setIsLoggingOut(true)
+    try {
+      await logoutFn()
+      await router.invalidate()
+      await navigate({ to: '/login' })
+    } finally {
+      setIsLoggingOut(false)
+    }
+  }
 
   return (
     <div className="min-h-screen flex flex-col bg-background text-foreground">
@@ -119,6 +140,23 @@ export function AppShell({ children }: { children: React.ReactNode }) {
                 <Moon className="h-4 w-4" />
               )}
             </Button>
+
+            {!isLoginRoute && (
+              <Button
+                type="button"
+                variant="outline"
+                size="sm"
+                onClick={handleLogout}
+                disabled={isLoggingOut}
+                aria-label="Logout"
+                className="gap-1.5"
+              >
+                <LogOut className="h-4 w-4" />
+                <span className="hidden sm:inline">
+                  {isLoggingOut ? 'Logging out...' : 'Logout'}
+                </span>
+              </Button>
+            )}
 
             {!isLoginRoute && (
               <Button
