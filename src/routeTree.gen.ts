@@ -14,6 +14,7 @@ import { Route as ArticlesRouteImport } from './routes/articles'
 import { Route as FeedsRouteImport } from './routes/feeds'
 import { Route as HistoryRouteImport } from './routes/history'
 import { Route as LoginRouteImport } from './routes/login'
+import { Route as ApiCronFetchRouteImport } from './routes/api/cron/fetch'
 
 const IndexRoute = IndexRouteImport.update({
   id: '/',
@@ -40,6 +41,11 @@ const LoginRoute = LoginRouteImport.update({
   path: '/login',
   getParentRoute: () => rootRouteImport,
 } as any)
+const ApiCronFetchRoute = ApiCronFetchRouteImport.update({
+  id: '/api/cron/fetch',
+  path: '/api/cron/fetch',
+  getParentRoute: () => rootRouteImport,
+} as any)
 
 export interface FileRoutesByFullPath {
   '/': typeof IndexRoute
@@ -47,6 +53,7 @@ export interface FileRoutesByFullPath {
   '/feeds': typeof FeedsRoute
   '/history': typeof HistoryRoute
   '/login': typeof LoginRoute
+  '/api/cron/fetch': typeof ApiCronFetchRoute
 }
 export interface FileRoutesByTo {
   '/': typeof IndexRoute
@@ -54,6 +61,7 @@ export interface FileRoutesByTo {
   '/feeds': typeof FeedsRoute
   '/history': typeof HistoryRoute
   '/login': typeof LoginRoute
+  '/api/cron/fetch': typeof ApiCronFetchRoute
 }
 export interface FileRoutesById {
   __root__: typeof rootRouteImport
@@ -62,13 +70,22 @@ export interface FileRoutesById {
   '/feeds': typeof FeedsRoute
   '/history': typeof HistoryRoute
   '/login': typeof LoginRoute
+  '/api/cron/fetch': typeof ApiCronFetchRoute
 }
 export interface FileRouteTypes {
   fileRoutesByFullPath: FileRoutesByFullPath
-  fullPaths: '/' | '/articles' | '/feeds' | '/history' | '/login'
+  fullPaths:
+    '/' | '/articles' | '/feeds' | '/history' | '/login' | '/api/cron/fetch'
   fileRoutesByTo: FileRoutesByTo
-  to: '/' | '/articles' | '/feeds' | '/history' | '/login'
-  id: '__root__' | '/' | '/articles' | '/feeds' | '/history' | '/login'
+  to: '/' | '/articles' | '/feeds' | '/history' | '/login' | '/api/cron/fetch'
+  id:
+    | '__root__'
+    | '/'
+    | '/articles'
+    | '/feeds'
+    | '/history'
+    | '/login'
+    | '/api/cron/fetch'
   fileRoutesById: FileRoutesById
 }
 export interface RootRouteChildren {
@@ -77,6 +94,7 @@ export interface RootRouteChildren {
   FeedsRoute: typeof FeedsRoute
   HistoryRoute: typeof HistoryRoute
   LoginRoute: typeof LoginRoute
+  ApiCronFetchRoute: typeof ApiCronFetchRoute
 }
 
 declare module '@tanstack/react-router' {
@@ -116,6 +134,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof LoginRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/api/cron/fetch': {
+      id: '/api/cron/fetch'
+      path: '/api/cron/fetch'
+      fullPath: '/api/cron/fetch'
+      preLoaderRoute: typeof ApiCronFetchRouteImport
+      parentRoute: typeof rootRouteImport
+    }
   }
 }
 
@@ -125,6 +150,7 @@ const rootRouteChildren: RootRouteChildren = {
   FeedsRoute: FeedsRoute,
   HistoryRoute: HistoryRoute,
   LoginRoute: LoginRoute,
+  ApiCronFetchRoute: ApiCronFetchRoute,
 }
 export const routeTree = rootRouteImport
   ._addFileChildren(rootRouteChildren)
