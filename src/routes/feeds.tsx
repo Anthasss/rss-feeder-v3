@@ -67,6 +67,7 @@ export interface FeedsPageProps {
 
 export function FeedsPage({ initialFeeds = [] }: FeedsPageProps) {
   const [feeds, setFeeds] = React.useState<Feed[]>(initialFeeds)
+  const [isAddOpen, setIsAddOpen] = React.useState(false)
   const [addUrl, setAddUrl] = React.useState('')
   const [addTitle, setAddTitle] = React.useState('')
   const [addDescription, setAddDescription] = React.useState('')
@@ -234,6 +235,38 @@ export function FeedsPage({ initialFeeds = [] }: FeedsPageProps) {
     }
   }
 
+  function openAddDialog() {
+    setAddUrl('')
+    setAddTitle('')
+    setAddDescription('')
+    setAddError(null)
+    setIsAddOpen(true)
+  }
+
+  function closeAddDialog() {
+    if (isAdding) return
+    setIsAddOpen(false)
+    setAddUrl('')
+    setAddTitle('')
+    setAddDescription('')
+    setAddError(null)
+  }
+
+  React.useEffect(() => {
+    if (!isAddOpen) return
+    function handleKeyDown(event: KeyboardEvent) {
+      if (event.key === 'Escape' && !isAdding) {
+        setIsAddOpen(false)
+        setAddUrl('')
+        setAddTitle('')
+        setAddDescription('')
+        setAddError(null)
+      }
+    }
+    window.addEventListener('keydown', handleKeyDown)
+    return () => window.removeEventListener('keydown', handleKeyDown)
+  }, [isAddOpen, isAdding])
+
   async function handleAddFeed(event: React.FormEvent<HTMLFormElement>) {
     event.preventDefault()
     const urlError = validateHttpUrl(addUrl)
@@ -256,9 +289,11 @@ export function FeedsPage({ initialFeeds = [] }: FeedsPageProps) {
         },
       })
       setFeeds((prev) => [...prev, created])
+      setIsAddOpen(false)
       setAddUrl('')
       setAddTitle('')
       setAddDescription('')
+      setAddError(null)
     } catch (error) {
       setAddError(
         getErrorMessage(error, 'Unable to add Feed. Please check the URL.'),
@@ -279,94 +314,6 @@ export function FeedsPage({ initialFeeds = [] }: FeedsPageProps) {
       </div>
 
       <Card>
-        <CardHeader>
-          <CardTitle>Add Feed</CardTitle>
-          <CardDescription>
-            Enter an RSS or Atom Feed URL. Title and description are
-            auto-populated from the Feed if left blank.
-          </CardDescription>
-        </CardHeader>
-        <CardContent>
-          <form noValidate className="space-y-4" onSubmit={handleAddFeed}>
-            <div className="grid gap-4 sm:grid-cols-2">
-              <div className="space-y-1.5 sm:col-span-2">
-                <label
-                  htmlFor="add-feed-url"
-                  className="text-xs font-medium uppercase tracking-wider text-muted-foreground"
-                >
-                  Feed URL
-                </label>
-                <input
-                  id="add-feed-url"
-                  name="url"
-                  type="url"
-                  value={addUrl}
-                  onChange={(e) => setAddUrl(e.target.value)}
-                  placeholder="https://example.com/feed.xml"
-                  disabled={isAdding}
-                  className={INPUT_CLASS}
-                />
-              </div>
-
-              <div className="space-y-1.5">
-                <label
-                  htmlFor="add-feed-title"
-                  className="text-xs font-medium uppercase tracking-wider text-muted-foreground"
-                >
-                  Custom Title (Optional)
-                </label>
-                <input
-                  id="add-feed-title"
-                  name="title"
-                  type="text"
-                  value={addTitle}
-                  onChange={(e) => setAddTitle(e.target.value)}
-                  placeholder="Auto-detected if blank"
-                  disabled={isAdding}
-                  className={INPUT_CLASS}
-                />
-              </div>
-
-              <div className="space-y-1.5">
-                <label
-                  htmlFor="add-feed-description"
-                  className="text-xs font-medium uppercase tracking-wider text-muted-foreground"
-                >
-                  Description (Optional)
-                </label>
-                <input
-                  id="add-feed-description"
-                  name="description"
-                  type="text"
-                  value={addDescription}
-                  onChange={(e) => setAddDescription(e.target.value)}
-                  placeholder="Auto-detected if blank"
-                  disabled={isAdding}
-                  className={INPUT_CLASS}
-                />
-              </div>
-            </div>
-
-            {addError && (
-              <p
-                role="alert"
-                className="border border-destructive/50 bg-destructive/10 px-3 py-2 text-xs text-destructive"
-              >
-                {addError}
-              </p>
-            )}
-
-            <div className="flex justify-end">
-              <Button type="submit" disabled={isAdding}>
-                <Plus className="h-4 w-4" />
-                {isAdding ? 'Adding Feed...' : 'Add Feed'}
-              </Button>
-            </div>
-          </form>
-        </CardContent>
-      </Card>
-
-      <Card>
         <CardHeader className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
           <div>
             <CardTitle>Configured Feeds</CardTitle>
@@ -375,20 +322,31 @@ export function FeedsPage({ initialFeeds = [] }: FeedsPageProps) {
               in this workspace.
             </CardDescription>
           </div>
-          <Button
-            type="button"
-            variant="default"
-            size="sm"
-            disabled={isBulkFetching || activeFeedCount === 0}
-            onClick={() => void fetchAllActiveFeeds(feeds)}
-          >
-            <RefreshCw
-              className={`h-3.5 w-3.5 ${isBulkFetching ? 'animate-spin' : ''}`}
-            />
-            {isBulkFetching
-              ? 'Fetching Active Feeds...'
-              : 'Fetch All Active Feeds'}
-          </Button>
+          <div className="flex flex-wrap items-center gap-2">
+            <Button
+              type="button"
+              variant="default"
+              size="sm"
+              onClick={openAddDialog}
+            >
+              <Plus className="h-3.5 w-3.5" />
+              Add Feed
+            </Button>
+            <Button
+              type="button"
+              variant="outline"
+              size="sm"
+              disabled={isBulkFetching || activeFeedCount === 0}
+              onClick={() => void fetchAllActiveFeeds(feeds)}
+            >
+              <RefreshCw
+                className={`h-3.5 w-3.5 ${isBulkFetching ? 'animate-spin' : ''}`}
+              />
+              {isBulkFetching
+                ? 'Fetching Active Feeds...'
+                : 'Fetch All Active Feeds'}
+            </Button>
+          </div>
         </CardHeader>
         <CardContent>
           {bulkProgressItems.length > 0 && (
@@ -590,6 +548,124 @@ export function FeedsPage({ initialFeeds = [] }: FeedsPageProps) {
           )}
         </CardContent>
       </Card>
+
+      {isAddOpen && (
+        <div
+          className="fixed inset-0 z-50 flex items-center justify-center bg-black/70 p-4"
+          onClick={(e) => {
+            if (e.target === e.currentTarget) {
+              closeAddDialog()
+            }
+          }}
+        >
+          <div
+            role="dialog"
+            aria-modal="true"
+            aria-labelledby="add-feed-dialog-title"
+            className="w-full max-w-lg rounded-none border border-border bg-card text-card-foreground shadow-lg"
+          >
+            <div className="border-b border-border px-5 py-4">
+              <h2
+                id="add-feed-dialog-title"
+                className="text-base font-semibold tracking-tight"
+              >
+                Add Feed
+              </h2>
+              <p className="mt-1 text-xs text-muted-foreground">
+                Enter an RSS or Atom Feed URL. Title and description are
+                auto-populated from the Feed if left blank.
+              </p>
+            </div>
+
+            <form
+              noValidate
+              className="space-y-4 p-5"
+              onSubmit={handleAddFeed}
+            >
+              <div className="space-y-1.5">
+                <label
+                  htmlFor="add-feed-url"
+                  className="text-xs font-medium uppercase tracking-wider text-muted-foreground"
+                >
+                  Feed URL
+                </label>
+                <input
+                  id="add-feed-url"
+                  name="url"
+                  type="url"
+                  value={addUrl}
+                  onChange={(e) => setAddUrl(e.target.value)}
+                  placeholder="https://example.com/feed.xml"
+                  disabled={isAdding}
+                  className={INPUT_CLASS}
+                />
+              </div>
+
+              <div className="space-y-1.5">
+                <label
+                  htmlFor="add-feed-title"
+                  className="text-xs font-medium uppercase tracking-wider text-muted-foreground"
+                >
+                  Custom Title (Optional)
+                </label>
+                <input
+                  id="add-feed-title"
+                  name="title"
+                  type="text"
+                  value={addTitle}
+                  onChange={(e) => setAddTitle(e.target.value)}
+                  placeholder="Auto-detected if blank"
+                  disabled={isAdding}
+                  className={INPUT_CLASS}
+                />
+              </div>
+
+              <div className="space-y-1.5">
+                <label
+                  htmlFor="add-feed-description"
+                  className="text-xs font-medium uppercase tracking-wider text-muted-foreground"
+                >
+                  Description (Optional)
+                </label>
+                <input
+                  id="add-feed-description"
+                  name="description"
+                  type="text"
+                  value={addDescription}
+                  onChange={(e) => setAddDescription(e.target.value)}
+                  placeholder="Auto-detected if blank"
+                  disabled={isAdding}
+                  className={INPUT_CLASS}
+                />
+              </div>
+
+              {addError && (
+                <p
+                  role="alert"
+                  className="border border-destructive/50 bg-destructive/10 px-3 py-2 text-xs text-destructive"
+                >
+                  {addError}
+                </p>
+              )}
+
+              <div className="flex items-center justify-end gap-2 border-t border-border pt-4">
+                <Button
+                  type="button"
+                  variant="outline"
+                  onClick={closeAddDialog}
+                  disabled={isAdding}
+                >
+                  Cancel
+                </Button>
+                <Button type="submit" disabled={isAdding}>
+                  <Plus className="h-4 w-4" />
+                  {isAdding ? 'Adding Feed...' : 'Add Feed'}
+                </Button>
+              </div>
+            </form>
+          </div>
+        </div>
+      )}
 
       {editingFeed && (
         <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/70 p-4">
