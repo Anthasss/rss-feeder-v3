@@ -1,0 +1,328 @@
+import '@testing-library/jest-dom/vitest'
+import {
+  cleanup,
+  fireEvent,
+  render,
+  screen,
+  waitFor,
+  within,
+} from '@testing-library/react'
+import type * as React from 'react'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import type { CollectFeedResult } from '@/server/collect-core'
+import type { DashboardData } from '@/server/dashboard-core'
+
+const mockGetDashboardDataFn = vi.fn()
+const mockCollectFeedFn = vi.fn()
+
+vi.mock('@tanstack/react-router', () => ({
+  createFileRoute: () => (opts: Record<string, unknown>) => opts,
+  Link: ({
+    to,
+    children,
+    ...props
+  }: {
+    to: string
+    children: React.ReactNode
+  } & React.AnchorHTMLAttributes<HTMLAnchorElement>) => (
+    <a href={to} {...props}>
+      {children}
+    </a>
+  ),
+}))
+
+vi.mock('@/server/dashboard', () => ({
+  getDashboardDataFn: () => mockGetDashboardDataFn(),
+}))
+
+vi.mock('@/server/collect', () => ({
+  collectFeedFn: (args: unknown) => mockCollectFeedFn(args),
+}))
+
+import { DashboardPage } from './index'
+
+function makeDashboardData(
+  overrides: Partial<DashboardData> = {},
+): DashboardData {
+  return {
+    metrics: {
+      feeds: {
+        total: 3,
+        active: 2,
+        disabled: 1,
+      },
+      articles: {
+        total: 128,
+      },
+    },
+    feeds: [
+      {
+        id: 1,
+        title: 'Example Tech Blog',
+        url: 'https://example.com/feed.xml',
+        isActive: true,
+        lastFetchedAt: new Date('2026-03-15T10:30:00.000Z'),
+      },
+      {
+        id: 2,
+        title: 'Release Notes',
+        url: 'https://releases.example.org/atom.xml',
+        isActive: true,
+        lastFetchedAt: new Date('2026-03-15T09:00:00.000Z'),
+      },
+      {
+        id: 3,
+        title: 'Paused Feed',
+        url: 'https://paused.example.net/rss.xml',
+        isActive: false,
+        lastFetchedAt: null,
+      },
+    ],
+    recentFetchRuns: [
+      {
+        id: 50,
+        feedId: 1,
+        feedTitle: 'Example Tech Blog',
+        status: 'success',
+        trigger: 'manual',
+        startedAt: new Date('2026-03-15T10:30:00.000Z'),
+        finishedAt: new Date('2026-03-15T10:30:01.000Z'),
+        durationMs: 1000,
+        addedCount: 4,
+        skippedCount: 2,
+        errorMessage: null,
+      },
+      {
+        id: 49,
+        feedId: 3,
+        feedTitle: 'Paused Feed',
+        status: 'error',
+        trigger: 'cron',
+        startedAt: new Date('2026-03-15T00:00:00.000Z'),
+        finishedAt: new Date('2026-03-15T00:00:02.000Z'),
+        durationMs: 2000,
+        addedCount: 0,
+        skippedCount: 0,
+        errorMessage: 'HTTP 502 Bad Gateway',
+      },
+    ],
+    ...overrides,
+  }
+}
+
+function makeCollectResult(
+  overrides: Partial<CollectFeedResult> = {},
+): CollectFeedResult {
+  const feedId = overrides.feedId ?? 1
+  const status = overrides.status ?? 'success'
+  const addedCount = overrides.addedCount ?? 0
+  const skippedCount = overrides.skippedCount ?? 0
+  const errorMessage = overrides.errorMessage ?? null
+  const lastFetchedAt =
+    overrides.lastFetchedAt === undefined
+      ? new Date('2026-03-15T11:00:00.000Z')
+      : overrides.lastFetchedAt
+
+  return {
+    feedId,
+    status,
+    trigger: 'manual',
+    fetchRun: {
+      id: 50,
+      feedId,
+      status,
+      trigger: 'manual',
+      startedAt: new Date('2026-03-15T11:00:00.000Z'),
+      finishedAt: new Date('2026-03-15T11:00:01.000Z'),
+      durationMs: 1000,
+      addedCount,
+      skippedCount,
+      errorMessage,
+    },
+    addedCount,
+    skippedCount,
+    errorMessage,
+    lastFetchedAt,
+    ...overrides,
+  }
+}
+
+describe('DashboardPage', () => {
+  beforeEach(() => {
+    mockGetDashboardDataFn.mockReset()
+    mockCollectFeedFn.mockReset()
+  })
+
+  afterEach(() => {
+    cleanup()
+  })
+
+  it('renders Feed counts (active vs disabled), total Article count, and recent Fetch Runs', () => {
+    const data = makeDashboardData()
+
+    render(<DashboardPage initialData={data} />)
+
+    const feedsCard = screen.getByTestId('metric-card-feeds')
+    expect(within(feedsCard).getByText('3')).toBeInTheDocument()
+    expect(within(feedsCard).getByText(/2 active/i)).toBeInTheDocument()
+    expect(within(feedsCard).getByText(/1 disabled/i)).toBeInTheDocument()
+
+    const articlesCard = screen.getByTestId('metric-card-articles')
+    expect(within(articlesCard).getByText('128')).toBeInTheDocument()
+
+    const runsCard = screen.getByTestId('metric-card-fetch-runs')
+    expect(within(runsCard).getByText('2')).toBeInTheDocument()
+    expect(within(runsCard).getByText(/1 succeeded/i)).toBeInTheDocument()
+    expect(within(runsCard).getByText(/1 failed/i)).toBeInTheDocument()
+
+    const recentSection = screen.getByLabelText(/recent fetch runs/i)
+    expect(
+      within(recentSection).getByText('Example Tech Blog'),
+    ).toBeInTheDocument()
+    expect(within(recentSection).getByText('success')).toBeInTheDocument()
+    expect(within(recentSection).getByText('manual')).toBeInTheDocument()
+    expect(
+      within(recentSection).getByText(/4 added, 2 skipped/i),
+    ).toBeInTheDocument()
+
+    expect(within(recentSection).getByText('Paused Feed')).toBeInTheDocument()
+    expect(within(recentSection).getByText('error')).toBeInTheDocument()
+    expect(within(recentSection).getByText('cron')).toBeInTheDocument()
+    expect(
+      within(recentSection).getByText('HTTP 502 Bad Gateway'),
+    ).toBeInTheDocument()
+  })
+
+  it('renders empty states and disables Fetch All Active Feeds when there are no active Feeds', () => {
+    const emptyData = makeDashboardData({
+      metrics: {
+        feeds: { total: 0, active: 0, disabled: 0 },
+        articles: { total: 0 },
+      },
+      feeds: [],
+      recentFetchRuns: [],
+    })
+
+    render(<DashboardPage initialData={emptyData} />)
+
+    expect(
+      screen.getByRole('button', { name: /fetch all active feeds/i }),
+    ).toBeDisabled()
+    expect(screen.getByText(/no feeds configured yet/i)).toBeInTheDocument()
+    expect(screen.getByText(/no fetch runs recorded yet/i)).toBeInTheDocument()
+  })
+
+  it('fans out Fetch All Active Feeds with live progress and refreshes metrics and recent Fetch Runs on completion', async () => {
+    const initialData = makeDashboardData()
+    const refreshedData = makeDashboardData({
+      metrics: {
+        feeds: { total: 3, active: 2, disabled: 1 },
+        articles: { total: 135 },
+      },
+      recentFetchRuns: [
+        {
+          id: 51,
+          feedId: 2,
+          feedTitle: 'Release Notes',
+          status: 'success',
+          trigger: 'manual',
+          startedAt: new Date('2026-03-15T11:00:00.000Z'),
+          finishedAt: new Date('2026-03-15T11:00:01.000Z'),
+          durationMs: 900,
+          addedCount: 7,
+          skippedCount: 1,
+          errorMessage: null,
+        },
+        ...initialData.recentFetchRuns,
+      ],
+    })
+
+    mockCollectFeedFn.mockImplementation(
+      async ({ data }: { data: { feedId: number } }) =>
+        data.feedId === 1
+          ? makeCollectResult({
+              feedId: 1,
+              addedCount: 0,
+              skippedCount: 3,
+            })
+          : makeCollectResult({
+              feedId: 2,
+              addedCount: 7,
+              skippedCount: 1,
+            }),
+    )
+    mockGetDashboardDataFn.mockResolvedValue(refreshedData)
+
+    render(<DashboardPage initialData={initialData} />)
+
+    fireEvent.click(
+      screen.getByRole('button', { name: /fetch all active feeds/i }),
+    )
+
+    await waitFor(() => {
+      expect(mockCollectFeedFn).toHaveBeenCalledTimes(2)
+    })
+    expect(mockCollectFeedFn).toHaveBeenCalledWith({ data: { feedId: 1 } })
+    expect(mockCollectFeedFn).toHaveBeenCalledWith({ data: { feedId: 2 } })
+    expect(mockCollectFeedFn).not.toHaveBeenCalledWith({ data: { feedId: 3 } })
+
+    const progressRegion = await screen.findByLabelText(/bulk fetch progress/i)
+    expect(
+      within(progressRegion).getByText(/2 \/ 2 completed/i),
+    ).toBeInTheDocument()
+    expect(
+      within(progressRegion).getByText(/0 added, 3 skipped/i),
+    ).toBeInTheDocument()
+    expect(
+      within(progressRegion).getByText(/7 added, 1 skipped/i),
+    ).toBeInTheDocument()
+
+    await waitFor(() => {
+      expect(mockGetDashboardDataFn).toHaveBeenCalledTimes(1)
+      expect(
+        within(screen.getByTestId('metric-card-articles')).getByText('135'),
+      ).toBeInTheDocument()
+    })
+  })
+
+  it('fetches an individual Feed via quick-fetch and refreshes Dashboard data when complete', async () => {
+    const initialData = makeDashboardData()
+    const refreshedData = makeDashboardData({
+      metrics: {
+        feeds: { total: 3, active: 2, disabled: 1 },
+        articles: { total: 131 },
+      },
+    })
+
+    mockCollectFeedFn.mockResolvedValue(
+      makeCollectResult({
+        feedId: 1,
+        addedCount: 3,
+        skippedCount: 4,
+        lastFetchedAt: new Date('2026-03-15T11:05:00.000Z'),
+      }),
+    )
+    mockGetDashboardDataFn.mockResolvedValue(refreshedData)
+
+    render(<DashboardPage initialData={initialData} />)
+
+    const feedRow = screen.getByTestId('dashboard-feed-row-1')
+    fireEvent.click(within(feedRow).getByRole('button', { name: /fetch now/i }))
+
+    await waitFor(() => {
+      expect(mockCollectFeedFn).toHaveBeenCalledWith({ data: { feedId: 1 } })
+    })
+
+    await waitFor(() => {
+      expect(mockGetDashboardDataFn).toHaveBeenCalledTimes(1)
+      expect(
+        within(screen.getByTestId('metric-card-articles')).getByText('131'),
+      ).toBeInTheDocument()
+    })
+    expect(
+      within(screen.getByTestId('dashboard-feed-row-1')).getByText(
+        /3 added, 4 skipped/i,
+      ),
+    ).toBeInTheDocument()
+  })
+})

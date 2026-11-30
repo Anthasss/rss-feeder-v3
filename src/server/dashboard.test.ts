@@ -1,0 +1,146 @@
+import { describe, expect, it, vi } from 'vitest'
+import {
+  RECENT_FETCH_RUNS_LIMIT,
+  getDashboardData,
+  type DashboardFeedItem,
+  type DashboardRepository,
+} from './dashboard-core'
+import type { FetchRunHistoryItem } from './history-core'
+
+function makeFeedItem(
+  overrides: Partial<DashboardFeedItem> = {},
+): DashboardFeedItem {
+  return {
+    id: 1,
+    title: 'Example Tech Blog',
+    url: 'https://example.com/feed.xml',
+    isActive: true,
+    lastFetchedAt: new Date('2026-03-15T10:30:00.000Z'),
+    ...overrides,
+  }
+}
+
+function makeFetchRun(
+  overrides: Partial<FetchRunHistoryItem> = {},
+): FetchRunHistoryItem {
+  return {
+    id: 100,
+    feedId: 1,
+    feedTitle: 'Example Tech Blog',
+    status: 'success',
+    trigger: 'manual',
+    startedAt: new Date('2026-03-15T10:30:00.000Z'),
+    finishedAt: new Date('2026-03-15T10:30:01.000Z'),
+    durationMs: 1000,
+    addedCount: 4,
+    skippedCount: 2,
+    errorMessage: null,
+    ...overrides,
+  }
+}
+
+describe('getDashboardData', () => {
+  it('returns Feed counts (total, active, disabled), total Article count, Feeds list, and recent Fetch Runs', async () => {
+    const feeds: DashboardFeedItem[] = [
+      makeFeedItem({ id: 1, title: 'Active Feed', isActive: true }),
+      makeFeedItem({
+        id: 2,
+        title: 'Disabled Feed',
+        url: 'https://disabled.example.com/rss.xml',
+        isActive: false,
+        lastFetchedAt: null,
+      }),
+    ]
+    const recentFetchRuns: FetchRunHistoryItem[] = [
+      makeFetchRun({ id: 201, feedId: 1, status: 'success', addedCount: 5 }),
+      makeFetchRun({
+        id: 200,
+        feedId: 2,
+        feedTitle: 'Disabled Feed',
+        status: 'error',
+        trigger: 'cron',
+        addedCount: 0,
+        skippedCount: 0,
+        errorMessage: 'HTTP 503 Service Unavailable',
+      }),
+    ]
+
+    const repo: DashboardRepository = {
+      getFeedCounts: vi.fn().mockResolvedValue({
+        total: 2,
+        active: 1,
+        disabled: 1,
+      }),
+      getArticleCount: vi.fn().mockResolvedValue(42),
+      listFeeds: vi.fn().mockResolvedValue(feeds),
+      listRecentFetchRuns: vi.fn().mockResolvedValue(recentFetchRuns),
+    }
+
+    const result = await getDashboardData({ repo })
+
+    expect(repo.listRecentFetchRuns).toHaveBeenCalledWith(
+      RECENT_FETCH_RUNS_LIMIT,
+    )
+    expect(result).toEqual({
+      metrics: {
+        feeds: {
+          total: 2,
+          active: 1,
+          disabled: 1,
+        },
+        articles: {
+          total: 42,
+        },
+      },
+      feeds,
+      recentFetchRuns,
+    })
+  })
+
+  it('returns zeroed metrics and empty lists when the workspace has no data', async () => {
+    const repo: DashboardRepository = {
+      getFeedCounts: vi.fn().mockResolvedValue({
+        total: 0,
+        active: 0,
+        disabled: 0,
+      }),
+      getArticleCount: vi.fn().mockResolvedValue(0),
+      listFeeds: vi.fn().mockResolvedValue([]),
+      listRecentFetchRuns: vi.fn().mockResolvedValue([]),
+    }
+
+    const result = await getDashboardData({ repo })
+
+    expect(result).toEqual({
+      metrics: {
+        feeds: {
+          total: 0,
+          active: 0,
+          disabled: 0,
+        },
+        articles: {
+          total: 0,
+        },
+      },
+      feeds: [],
+      recentFetchRuns: [],
+    })
+  })
+
+  it('respects a custom recentLimit when provided', async () => {
+    const repo: DashboardRepository = {
+      getFeedCounts: vi.fn().mockResolvedValue({
+        total: 1,
+        active: 1,
+        disabled: 0,
+      }),
+      getArticleCount: vi.fn().mockResolvedValue(3),
+      listFeeds: vi.fn().mockResolvedValue([makeFeedItem()]),
+      listRecentFetchRuns: vi.fn().mockResolvedValue([]),
+    }
+
+    await getDashboardData({ repo, recentLimit: 5 })
+
+    expect(repo.listRecentFetchRuns).toHaveBeenCalledWith(5)
+  })
+})
