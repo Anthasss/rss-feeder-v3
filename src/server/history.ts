@@ -29,6 +29,7 @@ export const listFetchRunsFn = createServerFn({ method: 'GET' })
       throw new HistoryValidationError('Invalid history query payload.')
     }
     return {
+      query: data.query,
       feedId: data.feedId,
       status: data.status,
       from: data.from,

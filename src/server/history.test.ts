@@ -52,6 +52,16 @@ function createInMemoryHistoryRepo(
     async listFetchRuns(filters: HistoryQueryFilters) {
       const filtered = initialRuns
         .filter((run) => {
+          if (filters.query !== undefined) {
+            const needle = filters.query.toLowerCase()
+            const feedTitle = (
+              feedMap.get(run.feedId)?.title ?? ''
+            ).toLowerCase()
+            const errMsg = (run.errorMessage ?? '').toLowerCase()
+            if (!feedTitle.includes(needle) && !errMsg.includes(needle)) {
+              return false
+            }
+          }
           if (filters.feedId !== undefined && run.feedId !== filters.feedId) {
             return false
           }
@@ -262,5 +272,28 @@ describe('listFetchRuns', () => {
     expect(page2.items).toHaveLength(5)
     expect(page2.items[0]?.id).toBe(5)
     expect(page2.items[4]?.id).toBe(1)
+  })
+
+  it('filters Fetch Runs by keyword query across Feed title and errorMessage', async () => {
+    const feed1 = makeFeed({ id: 1, title: 'Tech News' })
+    const feed2 = makeFeed({ id: 2, title: 'Design Weekly' })
+    const runs = [
+      makeFetchRun({ id: 1, feedId: 1, status: 'success', errorMessage: null }),
+      makeFetchRun({
+        id: 2,
+        feedId: 2,
+        status: 'error',
+        errorMessage: 'HTTP 503 timeout',
+      }),
+    ]
+    const repo = createInMemoryHistoryRepo([feed1, feed2], runs)
+
+    const byFeedTitle = await listFetchRuns({ query: '  tech  ' }, { repo })
+    expect(byFeedTitle.totalCount).toBe(1)
+    expect(byFeedTitle.items[0]?.id).toBe(1)
+
+    const byError = await listFetchRuns({ query: '503' }, { repo })
+    expect(byError.totalCount).toBe(1)
+    expect(byError.items[0]?.id).toBe(2)
   })
 })

@@ -1,14 +1,13 @@
 import * as React from 'react'
 import { createFileRoute } from '@tanstack/react-router'
+import { Search, X } from 'lucide-react'
 import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
 import {
   Card,
   CardContent,
-  CardDescription,
   CardFooter,
   CardHeader,
-  CardTitle,
 } from '@/components/ui/card'
 import type { Feed } from '@/db/schema'
 import { formatGmt8Timestamp } from '@/lib/date-time'
@@ -53,6 +52,7 @@ function getErrorMessage(error: unknown, fallback: string): string {
 }
 
 interface FilterState {
+  query: string
   feedId: string
   status: 'all' | FetchRunStatus
   from: string
@@ -60,6 +60,7 @@ interface FilterState {
 }
 
 const DEFAULT_FILTERS: FilterState = {
+  query: '',
   feedId: '',
   status: 'all',
   from: '',
@@ -85,6 +86,7 @@ export function HistoryPage({
 }: HistoryPageProps) {
   const [history, setHistory] =
     React.useState<ListFetchRunsResult>(initialHistory)
+  const [searchInput, setSearchInput] = React.useState('')
   const [filters, setFilters] = React.useState<FilterState>(DEFAULT_FILTERS)
   const [expandedRunIds, setExpandedRunIds] = React.useState<Set<number>>(
     () => new Set(),
@@ -94,6 +96,7 @@ export function HistoryPage({
   const requestSeqRef = React.useRef(0)
 
   const hasActiveFilters =
+    filters.query !== '' ||
     filters.feedId !== '' ||
     filters.status !== 'all' ||
     filters.from !== '' ||
@@ -107,6 +110,7 @@ export function HistoryPage({
     try {
       const result = await listFetchRunsFn({
         data: {
+          query: nextFilters.query || undefined,
           feedId: nextFilters.feedId ? Number(nextFilters.feedId) : undefined,
           status: nextFilters.status === 'all' ? undefined : nextFilters.status,
           from: nextFilters.from || undefined,
@@ -150,18 +154,35 @@ export function HistoryPage({
     void loadPage(nextFilters, 1)
   }
 
+  function handleSearchSubmit(event: React.FormEvent<HTMLFormElement>) {
+    event.preventDefault()
+    updateFilter('query', searchInput.trim())
+  }
+
   function handleClearFilters() {
+    setSearchInput('')
     setFilters(DEFAULT_FILTERS)
     void loadPage(DEFAULT_FILTERS, 1)
   }
 
   return (
     <div className="space-y-6">
-      <div className="border-b border-border pb-4">
-        <h1 className="text-2xl font-semibold tracking-tight">History</h1>
-        <p className="text-sm text-muted-foreground">
-          Audit manual and scheduled Fetch Runs, timings, and Article counts.
-        </p>
+      <div className="flex flex-wrap items-baseline justify-between gap-2 border-b border-border pb-4">
+        <div>
+          <h1 className="text-2xl font-semibold tracking-tight">History</h1>
+          <p className="text-sm text-muted-foreground">
+            Audit manual and scheduled Fetch Runs, timings, and Article counts.
+          </p>
+        </div>
+        <div className="flex items-baseline gap-2.5 text-sm text-muted-foreground">
+          <span>
+            {history.totalCount} Fetch{' '}
+            {history.totalCount === 1 ? 'Run' : 'Runs'} recorded
+          </span>
+          {isLoading && (
+            <span className="font-mono text-xs text-primary">Loading...</span>
+          )}
+        </div>
       </div>
 
       {loadError && (
@@ -175,28 +196,33 @@ export function HistoryPage({
 
       <Card>
         <CardHeader className="border-b border-border">
-          <div className="flex flex-col gap-3 xl:flex-row xl:items-center xl:justify-between">
-            <div className="flex items-baseline gap-2.5">
-              <CardTitle>Fetch Runs</CardTitle>
-              <CardDescription>
-                {history.totalCount} Fetch{' '}
-                {history.totalCount === 1 ? 'Run' : 'Runs'} recorded
-              </CardDescription>
-              {isLoading && (
-                <span className="text-xs text-muted-foreground">
-                  Loading...
-                </span>
-              )}
+          <form
+            onSubmit={handleSearchSubmit}
+            className="flex flex-wrap items-center gap-2"
+          >
+            <div className="flex min-w-[200px] flex-1 items-center gap-1.5">
+              <input
+                id="history-search"
+                type="search"
+                aria-label="Search Fetch Runs"
+                value={searchInput}
+                onChange={(e) => setSearchInput(e.target.value)}
+                placeholder="Search Feed or error message..."
+                className={`${INPUT_CLASS} w-full`}
+              />
+              <Button type="submit" size="sm" disabled={isLoading}>
+                <Search />
+                Search
+              </Button>
             </div>
 
-            <div className="flex flex-wrap items-center gap-2">
-              <select
-                id="history-feed-filter"
-                aria-label="Feed"
-                className={`${INPUT_CLASS} w-auto max-w-[160px]`}
-                value={filters.feedId}
-                onChange={(e) => updateFilter('feedId', e.target.value)}
-              >
+            <select
+              id="history-feed-filter"
+              aria-label="Feed"
+              className={`${INPUT_CLASS} w-auto max-w-[160px]`}
+              value={filters.feedId}
+              onChange={(e) => updateFilter('feedId', e.target.value)}
+            >
                 <option value="">All Feeds</option>
                 {feeds.map((feed) => (
                   <option key={feed.id} value={String(feed.id)}>
@@ -252,12 +278,13 @@ export function HistoryPage({
                   variant="outline"
                   size="sm"
                   onClick={handleClearFilters}
+                  disabled={isLoading}
                 >
+                  <X />
                   Clear filters
                 </Button>
               )}
-            </div>
-          </div>
+          </form>
         </CardHeader>
         <CardContent className="p-0">
           {history.items.length === 0 ? (

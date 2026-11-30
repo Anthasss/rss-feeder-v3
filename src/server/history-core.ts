@@ -1,4 +1,4 @@
-import { and, desc, eq, gte, lte, sql, type SQL } from 'drizzle-orm'
+import { and, desc, eq, gte, ilike, lte, or, sql, type SQL } from 'drizzle-orm'
 import { feeds, fetchRuns, getDb } from '@/db'
 import { parseGmt8DateBoundary } from '@/lib/date-time'
 
@@ -8,6 +8,7 @@ export type FetchRunStatus = 'success' | 'error'
 export type FetchRunTrigger = 'manual' | 'cron'
 
 export interface ListFetchRunsInput {
+  query?: string | null
   feedId?: number | null
   status?: FetchRunStatus | null
   from?: Date | string | null
@@ -38,6 +39,7 @@ export interface ListFetchRunsResult {
 }
 
 export interface HistoryQueryFilters {
+  query?: string
   feedId?: number
   status?: FetchRunStatus
   from?: Date
@@ -72,6 +74,16 @@ export function createDrizzleHistoryRepository(
   return {
     async listFetchRuns(filters) {
       const conditions: SQL[] = []
+      if (filters.query !== undefined) {
+        const pattern = `%${filters.query}%`
+        const searchCondition = or(
+          ilike(feeds.title, pattern),
+          ilike(fetchRuns.errorMessage, pattern),
+        )
+        if (searchCondition) {
+          conditions.push(searchCondition)
+        }
+      }
       if (filters.feedId !== undefined) {
         conditions.push(eq(fetchRuns.feedId, filters.feedId))
       }
@@ -111,6 +123,7 @@ export function createDrizzleHistoryRepository(
         db
           .select({ count: sql<number>`count(*)::int` })
           .from(fetchRuns)
+          .innerJoin(feeds, eq(fetchRuns.feedId, feeds.id))
           .where(whereClause),
       ])
 
@@ -165,10 +178,15 @@ export async function listFetchRuns(
     throw new HistoryValidationError('Status must be "success" or "error".')
   }
 
+  const trimmedQuery = input.query?.trim()
+  const query =
+    trimmedQuery && trimmedQuery.length > 0 ? trimmedQuery : undefined
+
   const from = parseDateBoundary(input.from, 'from')
   const to = parseDateBoundary(input.to, 'to')
 
   const { items, totalCount } = await deps.repo.listFetchRuns({
+    query,
     feedId,
     status,
     from,

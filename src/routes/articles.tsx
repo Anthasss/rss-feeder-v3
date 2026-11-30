@@ -6,9 +6,7 @@ import { Button } from '@/components/ui/button'
 import {
   Card,
   CardContent,
-  CardDescription,
   CardHeader,
-  CardTitle,
 } from '@/components/ui/card'
 import type { Feed } from '@/db/schema'
 import { formatGmt8Timestamp } from '@/lib/date-time'
@@ -271,36 +269,32 @@ export function ArticlesPage({
 
   return (
     <div className="space-y-6">
-      <div className="border-b border-border pb-4">
-        <h1 className="text-2xl font-semibold tracking-tight">Articles</h1>
-        <p className="text-sm text-muted-foreground">
-          Search, filter, and inspect collected Articles from {feeds.length}{' '}
-          {feeds.length === 1 ? 'Feed' : 'Feeds'}.
-        </p>
+      <div className="flex flex-wrap items-baseline justify-between gap-2 border-b border-border pb-4">
+        <div>
+          <h1 className="text-2xl font-semibold tracking-tight">Articles</h1>
+          <p className="text-sm text-muted-foreground">
+            Search, filter, and inspect collected Articles from {feeds.length}{' '}
+            {feeds.length === 1 ? 'Feed' : 'Feeds'}.
+          </p>
+        </div>
+        <div className="flex items-baseline gap-2.5 text-sm text-muted-foreground">
+          <span>
+            {articlesResult.totalCount}{' '}
+            {articlesResult.totalCount === 1 ? 'Article' : 'Articles'} matched
+          </span>
+          {isLoading && (
+            <span className="font-mono text-xs text-primary">Loading...</span>
+          )}
+        </div>
       </div>
 
       <Card>
         <CardHeader className="border-b border-border">
-          <div className="flex flex-col gap-3 xl:flex-row xl:items-center xl:justify-between">
-            <div className="flex items-baseline gap-2.5">
-              <CardTitle>Articles</CardTitle>
-              <CardDescription>
-                {articlesResult.totalCount}{' '}
-                {articlesResult.totalCount === 1 ? 'Article' : 'Articles'}{' '}
-                matched
-              </CardDescription>
-              {isLoading && (
-                <span className="font-mono text-xs text-primary">
-                  Loading...
-                </span>
-              )}
-            </div>
-
-            <form
-              onSubmit={handleSearchSubmit}
-              className="flex flex-wrap items-center gap-2"
-            >
-              <div className="flex min-w-[200px] flex-1 items-center gap-1.5 sm:max-w-xs">
+          <form
+            onSubmit={handleSearchSubmit}
+            className="flex flex-wrap items-center gap-2"
+          >
+              <div className="flex min-w-[200px] flex-1 items-center gap-1.5">
                 <input
                   id="article-search"
                   type="search"
@@ -398,7 +392,6 @@ export function ArticlesPage({
                 </Button>
               )}
             </form>
-          </div>
         </CardHeader>
         <CardContent className="pt-5">
           {listError && (

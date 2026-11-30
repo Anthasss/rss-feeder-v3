@@ -393,6 +393,7 @@ describe('HistoryPage', () => {
 
     await waitFor(() => {
       expect(mockListFetchRunsFn).toHaveBeenLastCalledWith({
+        query: undefined,
         feedId: undefined,
         status: undefined,
         from: undefined,
@@ -403,5 +404,54 @@ describe('HistoryPage', () => {
     expect(
       screen.queryByRole('button', { name: /clear filters/i }),
     ).not.toBeInTheDocument()
+  })
+
+  it('searches Fetch Runs by keyword and clears search on Clear filters', async () => {
+    const initialHistory = makeHistoryResult([
+      makeFetchRunItem({ id: 1, feedTitle: 'Initial Run', status: 'success' }),
+    ])
+    const searchedHistory = makeHistoryResult([
+      makeFetchRunItem({
+        id: 2,
+        feedTitle: 'Broken Feed',
+        status: 'error',
+        errorMessage: 'HTTP 503 timeout',
+      }),
+    ])
+    mockListFetchRunsFn
+      .mockResolvedValueOnce(searchedHistory)
+      .mockResolvedValueOnce(initialHistory)
+
+    render(<HistoryPage initialHistory={initialHistory} feeds={[makeFeed()]} />)
+
+    const searchBox = screen.getByLabelText(/search fetch runs/i)
+    fireEvent.change(searchBox, { target: { value: '503' } })
+    fireEvent.click(screen.getByRole('button', { name: /^search$/i }))
+
+    await waitFor(() => {
+      expect(mockListFetchRunsFn).toHaveBeenCalledWith({
+        query: '503',
+        feedId: undefined,
+        status: undefined,
+        from: undefined,
+        to: undefined,
+        page: 1,
+      })
+    })
+    expect(await screen.findByText('Broken Feed')).toBeInTheDocument()
+
+    fireEvent.click(screen.getByRole('button', { name: /clear filters/i }))
+
+    await waitFor(() => {
+      expect(mockListFetchRunsFn).toHaveBeenLastCalledWith({
+        query: undefined,
+        feedId: undefined,
+        status: undefined,
+        from: undefined,
+        to: undefined,
+        page: 1,
+      })
+    })
+    expect((searchBox as HTMLInputElement).value).toBe('')
   })
 })
