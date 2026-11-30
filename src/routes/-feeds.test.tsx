@@ -410,7 +410,7 @@ describe('FeedsPage', () => {
     })
 
     expect(await screen.findByText(/5 added, 2 skipped/i)).toBeInTheDocument()
-    expect(screen.getByText(/2026-04-01 08:15 UTC/i)).toBeInTheDocument()
+    expect(screen.getByText(/2026-04-01 16:15 GMT\+8/i)).toBeInTheDocument()
     expect(fetchButton).not.toBeDisabled()
   })
 

@@ -263,6 +263,42 @@ describe('listArticles', () => {
     expect(result.items[0]?.feedTitle).toBe('Feed One')
   })
 
+  it('interprets YYYY-MM-DD date-only from/to filters as GMT+8 calendar day boundaries', async () => {
+    const repo = createInMemoryArticlesRepo(
+      [
+        makeArticle({
+          id: 1,
+          feedId: 1,
+          publishedAt: new Date('2026-01-09T15:59:59.999Z'), // 2026-01-09 23:59:59.999 GMT+8
+        }),
+        makeArticle({
+          id: 2,
+          feedId: 1,
+          publishedAt: new Date('2026-01-09T16:00:00.000Z'), // 2026-01-10 00:00:00.000 GMT+8
+        }),
+        makeArticle({
+          id: 3,
+          feedId: 1,
+          publishedAt: new Date('2026-01-10T15:59:59.999Z'), // 2026-01-10 23:59:59.999 GMT+8
+        }),
+        makeArticle({
+          id: 4,
+          feedId: 1,
+          publishedAt: new Date('2026-01-10T16:00:00.000Z'), // 2026-01-11 00:00:00.000 GMT+8
+        }),
+      ],
+      [makeFeed({ id: 1, title: 'Feed One' })],
+    )
+
+    const result = await listArticles(
+      { from: '2026-01-10', to: '2026-01-10' },
+      { repo },
+    )
+
+    expect(result.totalCount).toBe(2)
+    expect(result.items.map((item) => item.id)).toEqual([3, 2])
+  })
+
   it('sorts by publishedAt or collectedAt in ascending or descending order', async () => {
     const repo = createInMemoryArticlesRepo([
       makeArticle({

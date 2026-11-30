@@ -11,6 +11,7 @@ import {
   CardTitle,
 } from '@/components/ui/card'
 import type { Feed } from '@/db/schema'
+import { formatGmt8Timestamp } from '@/lib/date-time'
 import {
   getArticleFn,
   listArticlesFn,
@@ -65,13 +66,6 @@ const DEFAULT_FILTERS: ArticleFilterState = {
   to: '',
   sortBy: 'publishedAt',
   sortOrder: 'desc',
-}
-
-function formatUtcTimestamp(value: Date | string | null): string {
-  if (!value) return 'Unknown date'
-  const date = value instanceof Date ? value : new Date(value)
-  if (Number.isNaN(date.getTime())) return 'Unknown date'
-  return `${date.toISOString().slice(0, 16).replace('T', ' ')} UTC`
 }
 
 function buildExcerpt(contentText: string | null, maxLength = 220): string {
@@ -184,10 +178,8 @@ export function ArticlesPage({
             parsedFeedId !== undefined && Number.isFinite(parsedFeedId)
               ? parsedFeedId
               : undefined,
-          from: nextFilters.from
-            ? `${nextFilters.from}T00:00:00.000Z`
-            : undefined,
-          to: nextFilters.to ? `${nextFilters.to}T23:59:59.999Z` : undefined,
+          from: nextFilters.from || undefined,
+          to: nextFilters.to || undefined,
           sortBy: nextFilters.sortBy,
           sortOrder: nextFilters.sortOrder,
           page,
@@ -480,8 +472,9 @@ export function ArticlesPage({
                           )}
                         </div>
                         <span className="font-mono text-xs text-muted-foreground">
-                          {formatUtcTimestamp(
+                          {formatGmt8Timestamp(
                             article.publishedAt ?? article.collectedAt,
+                            'Unknown date',
                           )}
                         </span>
                       </div>
@@ -568,12 +561,18 @@ export function ArticlesPage({
                   {activeDrawerMeta.publishedAt && (
                     <span>
                       Published:{' '}
-                      {formatUtcTimestamp(activeDrawerMeta.publishedAt)}
+                      {formatGmt8Timestamp(
+                        activeDrawerMeta.publishedAt,
+                        'Unknown date',
+                      )}
                     </span>
                   )}
                   <span>
                     Collected:{' '}
-                    {formatUtcTimestamp(activeDrawerMeta.collectedAt)}
+                    {formatGmt8Timestamp(
+                      activeDrawerMeta.collectedAt,
+                      'Unknown date',
+                    )}
                   </span>
                 </div>
               </div>

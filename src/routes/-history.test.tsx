@@ -136,7 +136,7 @@ describe('HistoryPage', () => {
     expect(firstRow.getByText('Example Tech Blog')).toBeInTheDocument()
     expect(firstRow.getByText('success')).toBeInTheDocument()
     expect(firstRow.getByText('manual')).toBeInTheDocument()
-    expect(firstRow.getByText(/2026-03-15 10:30/)).toBeInTheDocument()
+    expect(firstRow.getByText(/2026-03-15 18:30 GMT\+8/)).toBeInTheDocument()
     expect(firstRow.getByText('245 ms')).toBeInTheDocument()
     expect(firstRow.getByText('4')).toBeInTheDocument()
     expect(firstRow.getByText('2')).toBeInTheDocument()
@@ -145,7 +145,7 @@ describe('HistoryPage', () => {
     expect(secondRow.getByText('Science Daily')).toBeInTheDocument()
     expect(secondRow.getByText('error')).toBeInTheDocument()
     expect(secondRow.getByText('cron')).toBeInTheDocument()
-    expect(secondRow.getByText(/2026-03-14 00:00/)).toBeInTheDocument()
+    expect(secondRow.getByText(/2026-03-14 08:00 GMT\+8/)).toBeInTheDocument()
     expect(secondRow.getByText('8.01 s')).toBeInTheDocument()
   })
 

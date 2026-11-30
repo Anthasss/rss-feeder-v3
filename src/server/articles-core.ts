@@ -12,6 +12,7 @@ import {
   type SQL,
 } from 'drizzle-orm'
 import { articles, feeds, getDb } from '@/db'
+import { parseGmt8DateBoundary } from '@/lib/date-time'
 
 export const ARTICLE_PAGE_SIZE = 25
 
@@ -100,22 +101,14 @@ function escapeLikePattern(value: string): string {
 
 function parseOptionalDate(
   value: Date | string | undefined,
+  bound: 'from' | 'to',
   label: string,
 ): Date | undefined {
-  if (value === undefined) return undefined
-  if (value instanceof Date) {
-    if (Number.isNaN(value.getTime())) {
-      throw new ArticleValidationError(`${label} must be a valid date.`)
-    }
-    return value
-  }
-  const trimmed = value.trim()
-  if (trimmed.length === 0) return undefined
-  const parsed = new Date(trimmed)
-  if (Number.isNaN(parsed.getTime())) {
+  try {
+    return parseGmt8DateBoundary(value, bound)
+  } catch {
     throw new ArticleValidationError(`${label} must be a valid date.`)
   }
-  return parsed
 }
 
 function parsePositiveInt(
@@ -133,8 +126,8 @@ export function normalizeArticleQuery(input: ListArticlesInput): ArticleQuery {
   const trimmedQuery = input.query?.trim()
   const query = trimmedQuery && trimmedQuery.length > 0 ? trimmedQuery : undefined
   const feedId = parsePositiveInt(input.feedId, 'Feed id')
-  const from = parseOptionalDate(input.from, 'From date')
-  const to = parseOptionalDate(input.to, 'To date')
+  const from = parseOptionalDate(input.from, 'from', 'From date')
+  const to = parseOptionalDate(input.to, 'to', 'To date')
 
   if (from && to && from.getTime() > to.getTime()) {
     throw new ArticleValidationError(

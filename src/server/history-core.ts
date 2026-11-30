@@ -1,5 +1,6 @@
 import { and, desc, eq, gte, lte, sql, type SQL } from 'drizzle-orm'
 import { feeds, fetchRuns, getDb } from '@/db'
+import { parseGmt8DateBoundary } from '@/lib/date-time'
 
 export const FETCH_RUNS_PAGE_SIZE = 25
 
@@ -121,37 +122,15 @@ export function createDrizzleHistoryRepository(
   }
 }
 
-const DATE_ONLY_PATTERN = /^\d{4}-\d{2}-\d{2}$/
-
 function parseDateBoundary(
   value: Date | string | null | undefined,
   bound: 'from' | 'to',
 ): Date | undefined {
-  if (value === undefined || value === null) {
-    return undefined
+  try {
+    return parseGmt8DateBoundary(value, bound)
+  } catch {
+    throw new HistoryValidationError(`Invalid "${bound}" date.`)
   }
-  if (value instanceof Date) {
-    if (Number.isNaN(value.getTime())) {
-      throw new HistoryValidationError(`Invalid "${bound}" date.`)
-    }
-    return value
-  }
-  if (typeof value === 'string') {
-    const trimmed = value.trim()
-    if (!trimmed) {
-      return undefined
-    }
-    const isoInput =
-      bound === 'to' && DATE_ONLY_PATTERN.test(trimmed)
-        ? `${trimmed}T23:59:59.999Z`
-        : trimmed
-    const parsed = new Date(isoInput)
-    if (Number.isNaN(parsed.getTime())) {
-      throw new HistoryValidationError(`Invalid "${bound}" date.`)
-    }
-    return parsed
-  }
-  throw new HistoryValidationError(`Invalid "${bound}" date.`)
 }
 
 /**

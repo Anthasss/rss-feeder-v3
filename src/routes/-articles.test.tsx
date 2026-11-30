@@ -246,7 +246,7 @@ describe('ArticlesPage', () => {
         data: {
           query: undefined,
           feedId: 2,
-          from: '2026-03-01T00:00:00.000Z',
+          from: '2026-03-01',
           to: undefined,
           sortBy: 'publishedAt',
           sortOrder: 'desc',
@@ -264,8 +264,8 @@ describe('ArticlesPage', () => {
         data: {
           query: undefined,
           feedId: 2,
-          from: '2026-03-01T00:00:00.000Z',
-          to: '2026-03-15T23:59:59.999Z',
+          from: '2026-03-01',
+          to: '2026-03-15',
           sortBy: 'publishedAt',
           sortOrder: 'desc',
           page: 1,
@@ -282,8 +282,8 @@ describe('ArticlesPage', () => {
         data: {
           query: undefined,
           feedId: 2,
-          from: '2026-03-01T00:00:00.000Z',
-          to: '2026-03-15T23:59:59.999Z',
+          from: '2026-03-01',
+          to: '2026-03-15',
           sortBy: 'collectedAt',
           sortOrder: 'desc',
           page: 1,
@@ -300,8 +300,8 @@ describe('ArticlesPage', () => {
         data: {
           query: undefined,
           feedId: 2,
-          from: '2026-03-01T00:00:00.000Z',
-          to: '2026-03-15T23:59:59.999Z',
+          from: '2026-03-01',
+          to: '2026-03-15',
           sortBy: 'collectedAt',
           sortOrder: 'asc',
           page: 1,
@@ -536,8 +536,8 @@ describe('ArticlesPage', () => {
     ).toBeInTheDocument()
     expect(drawer.getByText('Example Tech Blog')).toBeInTheDocument()
     expect(drawer.getByText('Grace Hopper')).toBeInTheDocument()
-    expect(drawer.getByText(/2026-03-15 12:00 UTC/)).toBeInTheDocument()
-    expect(drawer.getByText(/2026-03-15 13:30 UTC/)).toBeInTheDocument()
+    expect(drawer.getByText(/2026-03-15 20:00 GMT\+8/)).toBeInTheDocument()
+    expect(drawer.getByText(/2026-03-15 21:30 GMT\+8/)).toBeInTheDocument()
     expect(drawer.getByText('sanitized')).toBeInTheDocument()
     expect(drawer.getByText('Second paragraph.')).toBeInTheDocument()
 
