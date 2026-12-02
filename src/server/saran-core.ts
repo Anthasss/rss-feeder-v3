@@ -451,15 +451,6 @@ function formatArticleDate(article: Article): string {
 }
 
 /**
- * Returns the ordered list of Article IDs whose saranStatus is 'pending'.
- */
-export async function listPendingArticleIds(
-  repo: Pick<SaranRepository, 'listPendingArticleIds'>,
-): Promise<number[]> {
-  return repo.listPendingArticleIds()
-}
-
-/**
  * Generates, verifies, and persists Saran for a single unprocessed (or retried error) Article.
  */
 export async function generateSaranForArticle(

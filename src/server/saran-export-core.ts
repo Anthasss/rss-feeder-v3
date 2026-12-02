@@ -1,7 +1,8 @@
-import { and, asc, eq, gte, ilike, lte, or, sql, type SQL } from 'drizzle-orm'
+import { asc, eq } from 'drizzle-orm'
 import { articles, getDb, saran } from '@/db'
 import {
   ArticleValidationError,
+  buildArticleWhereClause,
   normalizeArticleQuery,
   type ArticleSortField,
 } from './articles-core'
@@ -112,47 +113,12 @@ export function formatSaranJsonl(rows: SaranExportRow[]): string {
     .join('\n')}\n`
 }
 
-function escapeLikePattern(value: string): string {
-  return value.replace(/[\\%_]/g, (ch) => `\\${ch}`)
-}
-
 export function createDrizzleSaranExportRepository(
   db = getDb(),
 ): SaranExportRepository {
   return {
     async listSaranForExport(query) {
-      const conditions: SQL[] = []
-
-      if (query.feedId !== undefined) {
-        conditions.push(eq(articles.feedId, query.feedId))
-      }
-
-      if (query.query !== undefined) {
-        const pattern = `%${escapeLikePattern(query.query)}%`
-        const searchCondition = or(
-          ilike(articles.title, pattern),
-          ilike(articles.contentText, pattern),
-          ilike(articles.author, pattern),
-        )
-        if (searchCondition) {
-          conditions.push(searchCondition)
-        }
-      }
-
-      const dateColumn: SQL<Date> =
-        query.sortBy === 'collectedAt'
-          ? sql<Date>`${articles.collectedAt}`
-          : sql<Date>`COALESCE(${articles.publishedAt}, ${articles.collectedAt})`
-
-      if (query.from !== undefined) {
-        conditions.push(gte(dateColumn, query.from))
-      }
-
-      if (query.to !== undefined) {
-        conditions.push(lte(dateColumn, query.to))
-      }
-
-      const whereClause = conditions.length > 0 ? and(...conditions) : undefined
+      const whereClause = buildArticleWhereClause(query)
 
       const rows = await db
         .select({

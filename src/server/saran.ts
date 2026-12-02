@@ -4,7 +4,6 @@ import {
   SaranValidationError,
   createDrizzleSaranRepository,
   generateSaranForArticle,
-  listPendingArticleIds,
   type GenerateArticleSaranResult,
   type SaranItemDto,
 } from './saran-core'
@@ -14,7 +13,7 @@ export type { GenerateArticleSaranResult, SaranItemDto }
 export const listPendingSaranArticleIdsFn = createServerFn({ method: 'GET' })
   .middleware([authMiddleware])
   .handler(async () => {
-    return listPendingArticleIds(createDrizzleSaranRepository())
+    return createDrizzleSaranRepository().listPendingArticleIds()
   })
 
 export interface GenerateArticleSaranInput {

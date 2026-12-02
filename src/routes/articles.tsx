@@ -5,11 +5,12 @@ import {
   ChevronRight,
   Download,
   ExternalLink,
-  RotateCw,
   Search,
   Sparkles,
   X,
 } from 'lucide-react'
+import { ArticleSaranSection } from '@/components/article-saran-section'
+import { SaranBatchProgressBanner } from '@/components/saran-batch-progress-banner'
 import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
 import {
@@ -456,67 +457,12 @@ export function ArticlesPage({
         </div>
       </div>
 
-      {(saranBatch.status !== 'idle' || saranBatchLoadError) && (
-        <section
-          aria-label="Saran batch progress"
-          className="space-y-2 border border-border bg-secondary/30 p-3 text-xs"
-        >
-          <div className="flex flex-wrap items-center justify-between gap-2">
-            <div className="flex flex-wrap items-center gap-3 font-mono">
-              <span className="font-medium text-foreground">
-                {saranBatch.total === 0 && saranBatch.status === 'completed'
-                  ? 'No pending Articles to process.'
-                  : `Saran Batch: ${saranBatch.processed} / ${saranBatch.total} processed`}
-              </span>
-              {saranBatch.total > 0 && (
-                <>
-                  <span className="text-foreground">
-                    {saranBatch.completedCount} completed
-                  </span>
-                  <span className="text-muted-foreground">
-                    {saranBatch.noProblemCount} no_problem
-                  </span>
-                  <span
-                    className={
-                      saranBatch.errorCount > 0
-                        ? 'text-destructive'
-                        : 'text-muted-foreground'
-                    }
-                  >
-                    {saranBatch.errorCount} error
-                  </span>
-                </>
-              )}
-            </div>
-            {!isBatchGeneratingSaran && (
-              <Button
-                type="button"
-                variant="ghost"
-                size="sm"
-                onClick={clearSaranBatchProgress}
-              >
-                Dismiss
-              </Button>
-            )}
-          </div>
-          {saranBatch.rateLimitMessage && (
-            <p
-              role="alert"
-              className="border border-destructive/50 bg-destructive/10 px-3 py-2 text-destructive"
-            >
-              {saranBatch.rateLimitMessage}
-            </p>
-          )}
-          {saranBatchLoadError && (
-            <p
-              role="alert"
-              className="border border-destructive/50 bg-destructive/10 px-3 py-2 text-destructive"
-            >
-              {saranBatchLoadError}
-            </p>
-          )}
-        </section>
-      )}
+      <SaranBatchProgressBanner
+        progress={saranBatch}
+        isRunning={isBatchGeneratingSaran}
+        loadError={saranBatchLoadError}
+        onDismiss={clearSaranBatchProgress}
+      />
 
       <Card>
         <CardHeader className="border-b border-border">
@@ -833,109 +779,17 @@ export function ArticlesPage({
 
               {!isDetailLoading && !detailError && articleDetail && (
                 <div className="space-y-6">
-                  <section
-                    aria-label="Saran"
-                    className="space-y-3 border border-border bg-muted/20 p-4"
-                  >
-                    <div className="flex flex-wrap items-center justify-between gap-2">
-                      <div className="flex items-center gap-2">
-                        <h3 className="text-xs font-semibold uppercase tracking-wider text-foreground">
-                          Saran
-                        </h3>
-                        <span className="font-mono text-xs text-muted-foreground">
-                          {articleDetail.saran.length} saved
-                        </span>
-                      </div>
-
-                      {articleDetail.saranStatus === 'pending' && (
-                        <Button
-                          type="button"
-                          size="sm"
-                          disabled={isGeneratingSaran}
-                          onClick={() =>
-                            void handleGenerateSaran(articleDetail.id, false)
-                          }
-                        >
-                          <Sparkles />
-                          {isGeneratingSaran
-                            ? 'Generating...'
-                            : 'Generate Saran'}
-                        </Button>
-                      )}
-
-                      {articleDetail.saranStatus === 'error' && (
-                        <Button
-                          type="button"
-                          size="sm"
-                          variant="outline"
-                          disabled={isGeneratingSaran}
-                          onClick={() =>
-                            void handleGenerateSaran(articleDetail.id, true)
-                          }
-                        >
-                          <RotateCw />
-                          {isGeneratingSaran ? 'Retrying...' : 'Retry'}
-                        </Button>
-                      )}
-                    </div>
-
-                    {saranActionError && (
-                      <p
-                        role="alert"
-                        className="border border-destructive/50 bg-destructive/10 px-3 py-2 text-xs text-destructive"
-                      >
-                        {saranActionError}
-                      </p>
-                    )}
-
-                    {articleDetail.saranStatus === 'error' &&
-                      articleDetail.saranError && (
-                        <p className="border border-destructive/40 bg-destructive/10 px-3 py-2 text-xs text-destructive">
-                          {articleDetail.saranError}
-                        </p>
-                      )}
-
-                    {articleDetail.saranStatus === 'no_problem' && (
-                      <p className="text-xs text-muted-foreground">
-                        No public or civic problem found in this Article.
-                      </p>
-                    )}
-
-                    {articleDetail.saranStatus === 'pending' &&
-                      articleDetail.saran.length === 0 && (
-                        <p className="text-xs text-muted-foreground">
-                          Not processed yet. Click Generate Saran to extract
-                          citizen suggestions from this Article.
-                        </p>
-                      )}
-
-                    {articleDetail.saran.length > 0 && (
-                      <ul className="space-y-3">
-                        {articleDetail.saran.map((item) => (
-                          <li
-                            key={item.id}
-                            className="space-y-2 border border-border bg-card p-3 text-xs"
-                          >
-                            <div className="flex flex-wrap items-center justify-between gap-2">
-                              <Badge variant="outline">{item.persona}</Badge>
-                            </div>
-                            <p className="text-sm font-medium text-foreground">
-                              {item.saran}
-                            </p>
-                            <p className="text-muted-foreground">
-                              <span className="font-semibold text-foreground">
-                                Masalah:
-                              </span>{' '}
-                              {item.masalah}
-                            </p>
-                            <blockquote className="border-l-2 border-primary pl-2.5 italic text-muted-foreground">
-                              “{item.buktiKutipan}”
-                            </blockquote>
-                          </li>
-                        ))}
-                      </ul>
-                    )}
-                  </section>
+                  <ArticleSaranSection
+                    articleId={articleDetail.id}
+                    saranStatus={articleDetail.saranStatus}
+                    saranError={articleDetail.saranError}
+                    saran={articleDetail.saran}
+                    isGenerating={isGeneratingSaran}
+                    actionError={saranActionError}
+                    onGenerate={(articleId, retry) =>
+                      void handleGenerateSaran(articleId, retry)
+                    }
+                  />
 
                   {articleDetail.contentHtml ? (
                     <div

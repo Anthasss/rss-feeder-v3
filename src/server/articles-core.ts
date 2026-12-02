@@ -110,8 +110,55 @@ export class ArticleNotFoundError extends Error {
   }
 }
 
-function escapeLikePattern(value: string): string {
+export function escapeLikePattern(value: string): string {
   return value.replace(/[\\%_]/g, (ch) => `\\${ch}`)
+}
+
+export function getArticleDateColumn(sortBy: ArticleSortField): SQL<Date> {
+  return sortBy === 'collectedAt'
+    ? sql<Date>`${articles.collectedAt}`
+    : sql<Date>`COALESCE(${articles.publishedAt}, ${articles.collectedAt})`
+}
+
+export function buildArticleWhereClause(
+  query: Pick<
+    ArticleQuery,
+    'query' | 'feedId' | 'saranStatus' | 'from' | 'to' | 'sortBy'
+  >,
+): SQL | undefined {
+  const conditions: SQL[] = []
+
+  if (query.feedId !== undefined) {
+    conditions.push(eq(articles.feedId, query.feedId))
+  }
+
+  if (query.saranStatus !== undefined) {
+    conditions.push(eq(articles.saranStatus, query.saranStatus))
+  }
+
+  if (query.query !== undefined) {
+    const pattern = `%${escapeLikePattern(query.query)}%`
+    const searchCondition = or(
+      ilike(articles.title, pattern),
+      ilike(articles.contentText, pattern),
+      ilike(articles.author, pattern),
+    )
+    if (searchCondition) {
+      conditions.push(searchCondition)
+    }
+  }
+
+  const dateColumn = getArticleDateColumn(query.sortBy)
+
+  if (query.from !== undefined) {
+    conditions.push(gte(dateColumn, query.from))
+  }
+
+  if (query.to !== undefined) {
+    conditions.push(lte(dateColumn, query.to))
+  }
+
+  return conditions.length > 0 ? and(...conditions) : undefined
 }
 
 function parseOptionalDate(
@@ -192,42 +239,8 @@ export function createDrizzleArticlesRepository(
 ): ArticlesRepository {
   return {
     async listArticles(query) {
-      const conditions: SQL[] = []
-
-      if (query.feedId !== undefined) {
-        conditions.push(eq(articles.feedId, query.feedId))
-      }
-
-      if (query.saranStatus !== undefined) {
-        conditions.push(eq(articles.saranStatus, query.saranStatus))
-      }
-
-      if (query.query !== undefined) {
-        const pattern = `%${escapeLikePattern(query.query)}%`
-        const searchCondition = or(
-          ilike(articles.title, pattern),
-          ilike(articles.contentText, pattern),
-          ilike(articles.author, pattern),
-        )
-        if (searchCondition) {
-          conditions.push(searchCondition)
-        }
-      }
-
-      const dateColumn: SQL<Date> =
-        query.sortBy === 'collectedAt'
-          ? sql<Date>`${articles.collectedAt}`
-          : sql<Date>`COALESCE(${articles.publishedAt}, ${articles.collectedAt})`
-
-      if (query.from !== undefined) {
-        conditions.push(gte(dateColumn, query.from))
-      }
-
-      if (query.to !== undefined) {
-        conditions.push(lte(dateColumn, query.to))
-      }
-
-      const whereClause = conditions.length > 0 ? and(...conditions) : undefined
+      const dateColumn = getArticleDateColumn(query.sortBy)
+      const whereClause = buildArticleWhereClause(query)
       const orderByClauses =
         query.sortOrder === 'asc'
           ? [asc(dateColumn), asc(articles.id)]

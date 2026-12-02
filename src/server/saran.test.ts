@@ -9,7 +9,6 @@ import {
   filterAndValidateSaran,
   generateSaranForArticle,
   isQuoteVerified,
-  listPendingArticleIds,
   planSaranForArticle,
   type GenerateSaranFn,
   type SaranRepository,
@@ -351,7 +350,7 @@ describe('listPendingArticleIds', () => {
       makeArticle({ id: 7, saranStatus: 'pending' }),
     ])
 
-    const ids = await listPendingArticleIds(repo)
+    const ids = await repo.listPendingArticleIds()
     expect(ids).toEqual([4, 7, 15])
   })
 })
