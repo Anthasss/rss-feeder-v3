@@ -117,4 +117,91 @@ describe('fanoutGenerateSaran', () => {
       rateLimitMessage: null,
     })
   })
+
+  it('finishes an in-flight Article request cleanly when aborted, then stops without sleeping or processing remaining Articles', async () => {
+    const controller = new AbortController()
+    const order: number[] = []
+    const sleep = vi.fn(async () => {})
+    const onArticleDone = vi.fn()
+
+    let resolveFirst!: (value: GenerateArticleSaranResult) => void
+    const generate = vi.fn((articleId: number) => {
+      order.push(articleId)
+      if (articleId === 10) {
+        return new Promise<GenerateArticleSaranResult>((resolve) => {
+          resolveFirst = resolve
+        })
+      }
+      return Promise.resolve(makeSaranResult(articleId, 'completed'))
+    })
+
+    const runPromise = fanoutGenerateSaran([10, 20, 30], generate, {
+      sleep,
+      signal: controller.signal,
+      onArticleDone,
+    })
+
+    // Abort while article 10 is in-flight
+    controller.abort()
+    resolveFirst(makeSaranResult(10, 'completed'))
+
+    const final = await runPromise
+
+    expect(order).toEqual([10])
+    expect(sleep).not.toHaveBeenCalled()
+    expect(onArticleDone).toHaveBeenCalledTimes(1)
+    expect(final).toEqual({
+      status: 'stopped',
+      total: 3,
+      processed: 1,
+      completedCount: 1,
+      noProblemCount: 0,
+      errorCount: 0,
+      remainingCount: 2,
+      currentArticleId: null,
+      rateLimitMessage: null,
+    })
+  })
+
+  it('cancels the between-request pacing delay immediately when aborted', async () => {
+    vi.useFakeTimers()
+    try {
+      const controller = new AbortController()
+      const order: number[] = []
+
+      const generate = vi.fn(async (articleId: number) => {
+        order.push(articleId)
+        return makeSaranResult(articleId, 'no_problem')
+      })
+
+      const runPromise = fanoutGenerateSaran([10, 20, 30], generate, {
+        pacingMs: DEFAULT_SARAN_PACING_MS,
+        signal: controller.signal,
+      })
+
+      // Flush microtasks so article 10 completes and runner enters defaultSleep(4300)
+      await Promise.resolve()
+      await Promise.resolve()
+      expect(order).toEqual([10])
+
+      // Abort during pacing delay without advancing the 4.3s timer
+      controller.abort()
+      const final = await runPromise
+
+      expect(order).toEqual([10])
+      expect(final).toEqual({
+        status: 'stopped',
+        total: 3,
+        processed: 1,
+        completedCount: 0,
+        noProblemCount: 1,
+        errorCount: 0,
+        remainingCount: 2,
+        currentArticleId: null,
+        rateLimitMessage: null,
+      })
+    } finally {
+      vi.useRealTimers()
+    }
+  })
 })

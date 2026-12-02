@@ -11,6 +11,7 @@ export type SaranBatchStatus =
   | 'running'
   | 'completed'
   | 'paused_rate_limit'
+  | 'stopped'
 
 export interface SaranBatchProgress {
   status: SaranBatchStatus
@@ -30,7 +31,8 @@ export type GenerateSaranInvoker = (
 
 export interface FanoutSaranOptions {
   pacingMs?: number
-  sleep?: (ms: number) => Promise<void>
+  sleep?: (ms: number, signal?: AbortSignal) => Promise<void>
+  signal?: AbortSignal
   onProgress?: (progress: SaranBatchProgress) => void
   onArticleDone?: (
     articleId: number,
@@ -38,8 +40,24 @@ export interface FanoutSaranOptions {
   ) => void
 }
 
-function defaultSleep(ms: number): Promise<void> {
-  return new Promise((resolve) => setTimeout(resolve, ms))
+function defaultSleep(ms: number, signal?: AbortSignal): Promise<void> {
+  if (signal?.aborted) {
+    return Promise.resolve()
+  }
+
+  return new Promise((resolve) => {
+    const onAbort = () => {
+      clearTimeout(timer)
+      resolve()
+    }
+
+    const timer = setTimeout(() => {
+      signal?.removeEventListener('abort', onAbort)
+      resolve()
+    }, ms)
+
+    signal?.addEventListener('abort', onAbort, { once: true })
+  })
 }
 
 export const IDLE_SARAN_BATCH_PROGRESS: SaranBatchProgress = {
@@ -91,6 +109,13 @@ export async function fanoutGenerateSaran(
   options.onProgress?.({ ...progress })
 
   for (let idx = 0; idx < total; idx += 1) {
+    if (options.signal?.aborted) {
+      progress.status = 'stopped'
+      progress.currentArticleId = null
+      options.onProgress?.({ ...progress })
+      return { ...progress }
+    }
+
     const articleId = articleIds[idx]
     progress.currentArticleId = articleId
     options.onProgress?.({ ...progress })
@@ -122,8 +147,21 @@ export async function fanoutGenerateSaran(
       options.onProgress?.({ ...progress })
     }
 
+    if (options.signal?.aborted) {
+      progress.status = 'stopped'
+      progress.currentArticleId = null
+      options.onProgress?.({ ...progress })
+      return { ...progress }
+    }
+
     if (idx < total - 1 && pacingMs > 0) {
-      await sleep(pacingMs)
+      await sleep(pacingMs, options.signal)
+      if (options.signal?.aborted) {
+        progress.status = 'stopped'
+        progress.currentArticleId = null
+        options.onProgress?.({ ...progress })
+        return { ...progress }
+      }
     }
   }
 
