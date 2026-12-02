@@ -50,8 +50,11 @@ function createInMemoryCollectionRepo(initialFeeds: Feed[] = []): {
     async insertArticlesIgnoreDuplicates(feedId, items: NewArticle[]) {
       let addedCount = 0
       for (const item of items) {
+        const normalizedUrl = item.url ?? null
         const exists = articles.some(
-          (a) => a.feedId === feedId && a.externalId === item.externalId,
+          (a) =>
+            (a.feedId === feedId && a.externalId === item.externalId) ||
+            (normalizedUrl !== null && a.url === normalizedUrl),
         )
         if (exists) continue
         articles.push({
@@ -349,10 +352,213 @@ describe('collectFeed', () => {
     ).rejects.toBeInstanceOf(FeedNotFoundError)
     expect(fetchRuns).toHaveLength(0)
   })
+
+  it('skips cross-Feed duplicate URLs ("first Feed wins"), preserves Feed A Article/Saran state, and increments skippedCount for Feed B', async () => {
+    const feedA = makeFeed({
+      id: 1,
+      url: 'https://example.com/main.xml',
+      title: 'Feed A',
+    })
+    const feedB = makeFeed({
+      id: 2,
+      url: 'https://example.com/category.xml',
+      title: 'Feed B',
+    })
+    const { repo, articles: storedArticles, fetchRuns } =
+      createInMemoryCollectionRepo([feedA, feedB])
+
+    const rssFeedA = `<?xml version="1.0" encoding="UTF-8"?>
+<rss version="2.0">
+  <channel>
+    <title>Feed A</title>
+    <item>
+      <guid>guid-a-1</guid>
+      <title>Original Story From Feed A</title>
+      <link>https://example.com/shared-story?utm_source=feedA</link>
+    </item>
+  </channel>
+</rss>`
+
+    const rssFeedB = `<?xml version="1.0" encoding="UTF-8"?>
+<rss version="2.0">
+  <channel>
+    <title>Feed B</title>
+    <item>
+      <guid>guid-b-1</guid>
+      <title>Same Story Re-tagged By Feed B</title>
+      <link>https://example.com/shared-story?fbclid=123#top</link>
+    </item>
+    <item>
+      <guid>guid-b-2</guid>
+      <title>Exclusive Story From Feed B</title>
+      <link>https://example.com/feed-b-only</link>
+    </item>
+  </channel>
+</rss>`
+
+    const fetchMock = vi
+      .fn()
+      .mockResolvedValueOnce(new Response(rssFeedA, { status: 200 }))
+      .mockResolvedValueOnce(new Response(rssFeedB, { status: 200 }))
+
+    const resultA = await collectFeed({ feedId: feedA.id }, { repo, fetch: fetchMock })
+    expect(resultA.status).toBe('success')
+    expect(resultA.addedCount).toBe(1)
+    expect(resultA.skippedCount).toBe(0)
+
+    // Simulate Saran already progressed on Feed A's Article
+    storedArticles[0].saranStatus = 'completed'
+
+    const resultB = await collectFeed({ feedId: feedB.id }, { repo, fetch: fetchMock })
+    expect(resultB.status).toBe('success')
+    expect(resultB.addedCount).toBe(1)
+    expect(resultB.skippedCount).toBe(1)
+
+    expect(storedArticles).toHaveLength(2)
+    expect(storedArticles[0]).toMatchObject({
+      feedId: feedA.id,
+      externalId: 'guid-a-1',
+      title: 'Original Story From Feed A',
+      url: 'https://example.com/shared-story',
+      saranStatus: 'completed',
+    })
+    expect(storedArticles[1]).toMatchObject({
+      feedId: feedB.id,
+      externalId: 'guid-b-2',
+      title: 'Exclusive Story From Feed B',
+      url: 'https://example.com/feed-b-only',
+    })
+
+    expect(fetchRuns).toHaveLength(2)
+    expect(fetchRuns[1]).toMatchObject({
+      feedId: feedB.id,
+      status: 'success',
+      addedCount: 1,
+      skippedCount: 1,
+    })
+  })
+
+  it('skips intra-batch duplicate URLs within a single Fetch Run and keeps the first item', async () => {
+    const feed = makeFeed()
+    const { repo, articles: storedArticles, fetchRuns } =
+      createInMemoryCollectionRepo([feed])
+
+    const rssIntraBatchDup = `<?xml version="1.0" encoding="UTF-8"?>
+<rss version="2.0">
+  <channel>
+    <title>Example Feed</title>
+    <item>
+      <guid>guid-1</guid>
+      <title>First Entry</title>
+      <link>https://example.com/story?utm_source=rss</link>
+    </item>
+    <item>
+      <guid>guid-2</guid>
+      <title>Duplicate URL Entry</title>
+      <link>https://example.com/story/?fbclid=abc#section</link>
+    </item>
+    <item>
+      <guid>guid-3</guid>
+      <title>Distinct Entry</title>
+      <link>https://example.com/other-story</link>
+    </item>
+  </channel>
+</rss>`
+
+    const fetchMock = vi
+      .fn()
+      .mockResolvedValue(new Response(rssIntraBatchDup, { status: 200 }))
+
+    const result = await collectFeed({ feedId: feed.id }, { repo, fetch: fetchMock })
+
+    expect(result.status).toBe('success')
+    expect(result.addedCount).toBe(2)
+    expect(result.skippedCount).toBe(1)
+    expect(storedArticles).toHaveLength(2)
+    expect(storedArticles[0]).toMatchObject({
+      externalId: 'guid-1',
+      title: 'First Entry',
+      url: 'https://example.com/story',
+    })
+    expect(storedArticles[1]).toMatchObject({
+      externalId: 'guid-3',
+      title: 'Distinct Entry',
+      url: 'https://example.com/other-story',
+    })
+    expect(fetchRuns[0]).toMatchObject({
+      status: 'success',
+      addedCount: 2,
+      skippedCount: 1,
+    })
+  })
+
+  it('stores multiple NULL-URL Articles across different Feeds and external_ids without false conflicts', async () => {
+    const feedA = makeFeed({
+      id: 1,
+      url: 'https://example.com/a.xml',
+      title: 'Feed A',
+    })
+    const feedB = makeFeed({
+      id: 2,
+      url: 'https://example.com/b.xml',
+      title: 'Feed B',
+    })
+    const { repo, articles: storedArticles } = createInMemoryCollectionRepo([
+      feedA,
+      feedB,
+    ])
+
+    const rssNullUrlA = `<?xml version="1.0" encoding="UTF-8"?>
+<rss version="2.0">
+  <channel>
+    <title>Feed A</title>
+    <item>
+      <guid>no-link-1</guid>
+      <title>URL-less Article A1</title>
+    </item>
+    <item>
+      <guid>no-link-2</guid>
+      <title>URL-less Article A2</title>
+    </item>
+  </channel>
+</rss>`
+
+    const rssNullUrlB = `<?xml version="1.0" encoding="UTF-8"?>
+<rss version="2.0">
+  <channel>
+    <title>Feed B</title>
+    <item>
+      <guid>no-link-1</guid>
+      <title>URL-less Article B1</title>
+    </item>
+  </channel>
+</rss>`
+
+    const fetchMock = vi
+      .fn()
+      .mockResolvedValueOnce(new Response(rssNullUrlA, { status: 200 }))
+      .mockResolvedValueOnce(new Response(rssNullUrlB, { status: 200 }))
+
+    const resultA = await collectFeed({ feedId: feedA.id }, { repo, fetch: fetchMock })
+    const resultB = await collectFeed({ feedId: feedB.id }, { repo, fetch: fetchMock })
+
+    expect(resultA).toMatchObject({
+      status: 'success',
+      addedCount: 2,
+      skippedCount: 0,
+    })
+    expect(resultB).toMatchObject({
+      status: 'success',
+      addedCount: 1,
+      skippedCount: 0,
+    })
+    expect(storedArticles).toHaveLength(3)
+    expect(storedArticles.every((a) => a.url === null)).toBe(true)
+  })
 })
 
 describe('createDrizzleCollectionRepository', () => {
-  it('uses onConflictDoNothing on (feedId, externalId) and skips insert when items are empty', async () => {
+  it('uses targetless onConflictDoNothing() to ignore conflicts on any unique constraint and skips insert when items are empty', async () => {
     const returning = vi.fn().mockResolvedValue([{ id: 10 }, { id: 11 }])
     const onConflictDoNothing = vi.fn().mockReturnValue({ returning })
     const values = vi.fn().mockReturnValue({ onConflictDoNothing })
@@ -377,8 +583,6 @@ describe('createDrizzleCollectionRepository', () => {
     expect(result).toEqual({ addedCount: 2 })
     expect(insert).toHaveBeenCalledWith(articles)
     expect(values).toHaveBeenCalledWith(items)
-    expect(onConflictDoNothing).toHaveBeenCalledWith({
-      target: [articles.feedId, articles.externalId],
-    })
+    expect(onConflictDoNothing).toHaveBeenCalledWith()
   })
 })

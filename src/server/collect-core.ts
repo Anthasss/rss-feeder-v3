@@ -70,9 +70,7 @@ export function createDrizzleCollectionRepository(
       const inserted = await db
         .insert(articles)
         .values(items)
-        .onConflictDoNothing({
-          target: [articles.feedId, articles.externalId],
-        })
+        .onConflictDoNothing()
         .returning({ id: articles.id })
       return { addedCount: inserted.length }
     },
@@ -92,7 +90,7 @@ export function createDrizzleCollectionRepository(
 }
 
 /**
- * Collects Articles for a single Feed, deduplicating on (feed_id, external_id),
+ * Collects Articles for a single Feed, deduplicating on (feed_id, external_id) and url,
  * updating `lastFetchedAt` on success, and always recording a Fetch Run.
  */
 export async function collectFeed(
