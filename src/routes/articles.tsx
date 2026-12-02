@@ -648,6 +648,19 @@ export function ArticlesPage({
                       <div className="flex flex-wrap items-center justify-between gap-2">
                         <div className="flex flex-wrap items-center gap-2">
                           <Badge variant="secondary">{article.feedTitle}</Badge>
+                          {article.author && (
+                            <span className="text-xs font-medium text-muted-foreground">
+                              {article.author}
+                            </span>
+                          )}
+                        </div>
+                        <div className="flex items-center gap-2">
+                          <span className="font-mono text-xs text-muted-foreground">
+                            {formatGmt8Timestamp(
+                              article.publishedAt ?? article.collectedAt,
+                              'Unknown date',
+                            )}
+                          </span>
                           <Badge
                             variant={getSaranBadgeVariant(article.saranStatus)}
                             className={getSaranBadgeClassName(
@@ -656,18 +669,7 @@ export function ArticlesPage({
                           >
                             {article.saranStatus}
                           </Badge>
-                          {article.author && (
-                            <span className="text-xs font-medium text-muted-foreground">
-                              {article.author}
-                            </span>
-                          )}
                         </div>
-                        <span className="font-mono text-xs text-muted-foreground">
-                          {formatGmt8Timestamp(
-                            article.publishedAt ?? article.collectedAt,
-                            'Unknown date',
-                          )}
-                        </span>
                       </div>
                       <h2 className="mt-2 text-base font-semibold tracking-tight text-foreground">
                         {article.title}
