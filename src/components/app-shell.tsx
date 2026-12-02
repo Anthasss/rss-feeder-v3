@@ -18,6 +18,8 @@ import {
   X,
 } from 'lucide-react'
 import { Button } from '@/components/ui/button'
+import { SaranBatchProgressBanner } from '@/components/saran-batch-progress-banner'
+import { useSaranBatchOptional } from '@/components/saran-batch-provider'
 import { useTheme } from '@/components/theme-provider'
 import { cn } from '@/lib/utils'
 import { logoutFn } from '@/server/auth'
@@ -87,6 +89,7 @@ function NavLinks({
 
 export function AppShell({ children }: { children: React.ReactNode }) {
   const { theme, toggleTheme } = useTheme()
+  const saranBatch = useSaranBatchOptional()
   const navigate = useNavigate()
   const router = useRouter()
   const [mobileMenuOpen, setMobileMenuOpen] = React.useState(false)
@@ -243,6 +246,16 @@ export function AppShell({ children }: { children: React.ReactNode }) {
           children
         )}
       </main>
+
+      {!isLoginRoute && saranBatch && (
+        <SaranBatchProgressBanner
+          progress={saranBatch.progress}
+          isRunning={saranBatch.isRunning}
+          loadError={saranBatch.loadError}
+          onDismiss={saranBatch.clearProgress}
+          className="fixed bottom-4 right-4 z-40 w-[min(24rem,calc(100vw-2rem))] bg-card shadow-lg"
+        />
+      )}
     </div>
   )
 }

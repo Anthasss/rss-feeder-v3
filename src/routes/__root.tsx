@@ -9,6 +9,7 @@ import { TanStackRouterDevtoolsPanel } from '@tanstack/react-router-devtools'
 import { TanStackDevtools } from '@tanstack/react-devtools'
 
 import { AppShell } from '@/components/app-shell'
+import { SaranBatchProvider } from '@/components/saran-batch-provider'
 import { THEME_STORAGE_KEY, ThemeProvider } from '@/components/theme-provider'
 import { getSessionFn } from '@/server/auth'
 import appCss from '../styles.css?url'
@@ -58,9 +59,11 @@ export const Route = createRootRoute({
 function RootComponent() {
   return (
     <ThemeProvider>
-      <AppShell>
-        <Outlet />
-      </AppShell>
+      <SaranBatchProvider>
+        <AppShell>
+          <Outlet />
+        </AppShell>
+      </SaranBatchProvider>
     </ThemeProvider>
   )
 }

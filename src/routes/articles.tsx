@@ -10,7 +10,7 @@ import {
   X,
 } from 'lucide-react'
 import { ArticleSaranSection } from '@/components/article-saran-section'
-import { SaranBatchProgressBanner } from '@/components/saran-batch-progress-banner'
+import { useSaranBatch } from '@/components/saran-batch-provider'
 import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
 import {
@@ -19,7 +19,6 @@ import {
   CardHeader,
 } from '@/components/ui/card'
 import type { Feed, SaranStatus } from '@/db/schema'
-import { useFanoutSaran } from '@/hooks/use-fanout-saran'
 import { formatGmt8Timestamp } from '@/lib/date-time'
 import {
   getArticleFn,
@@ -173,22 +172,42 @@ export function ArticlesPage({
   const feeds = initialFeeds
 
   const {
-    progress: saranBatch,
     isRunning: isBatchGeneratingSaran,
-    loadError: saranBatchLoadError,
+    completedArticleStatuses,
     startBatchGeneration,
-    clearProgress: clearSaranBatchProgress,
-  } = useFanoutSaran({
-    pacingMs: saranPacingMs,
-    onArticleDone: (articleId, result) => {
+    subscribeArticleDone,
+  } = useSaranBatch()
+
+  React.useEffect(() => {
+    setArticlesResult(initialArticles)
+  }, [initialArticles])
+
+  React.useEffect(() => {
+    if (completedArticleStatuses.size === 0) return
+    setArticlesResult((prev) => {
+      let changed = false
+      const nextItems = prev.items.map((item) => {
+        const nextStatus = completedArticleStatuses.get(item.id)
+        if (nextStatus && nextStatus !== item.saranStatus) {
+          changed = true
+          return { ...item, saranStatus: nextStatus }
+        }
+        return item
+      })
+      return changed ? { ...prev, items: nextItems } : prev
+    })
+  }, [completedArticleStatuses, initialArticles])
+
+  React.useEffect(() => {
+    return subscribeArticleDone((articleId, result) => {
       setArticlesResult((prev) => ({
         ...prev,
         items: prev.items.map((item) =>
           item.id === articleId ? { ...item, saranStatus: result.status } : item,
         ),
       }))
-    },
-  })
+    })
+  }, [subscribeArticleDone])
 
   const closeArticleDrawer = React.useCallback(() => {
     detailSeqRef.current += 1
@@ -447,7 +466,13 @@ export function ArticlesPage({
             variant="default"
             size="sm"
             disabled={isBatchGeneratingSaran}
-            onClick={() => void startBatchGeneration()}
+            onClick={() =>
+              void startBatchGeneration(
+                saranPacingMs !== undefined
+                  ? { pacingMs: saranPacingMs }
+                  : undefined,
+              )
+            }
           >
             <Sparkles
               className={`h-3.5 w-3.5 ${isBatchGeneratingSaran ? 'animate-pulse' : ''}`}
@@ -456,13 +481,6 @@ export function ArticlesPage({
           </Button>
         </div>
       </div>
-
-      <SaranBatchProgressBanner
-        progress={saranBatch}
-        isRunning={isBatchGeneratingSaran}
-        loadError={saranBatchLoadError}
-        onDismiss={clearSaranBatchProgress}
-      />
 
       <Card>
         <CardHeader className="border-b border-border">

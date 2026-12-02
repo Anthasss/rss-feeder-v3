@@ -8,6 +8,8 @@ import {
   within,
 } from '@testing-library/react'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import { SaranBatchProgressBanner } from '@/components/saran-batch-progress-banner'
+import { SaranBatchProvider, useSaranBatch } from '@/components/saran-batch-provider'
 import type { Feed } from '@/db/schema'
 import type {
   ArticleDetail,
@@ -89,6 +91,30 @@ function makeListResult(
   }
 }
 
+function SaranToastHarness() {
+  const { progress, isRunning, loadError, clearProgress } = useSaranBatch()
+  return (
+    <SaranBatchProgressBanner
+      progress={progress}
+      isRunning={isRunning}
+      loadError={loadError}
+      onDismiss={clearProgress}
+    />
+  )
+}
+
+function renderWithBatchProvider(
+  ui: React.ReactElement,
+  { withToast = false }: { withToast?: boolean } = {},
+) {
+  return render(
+    <SaranBatchProvider>
+      {ui}
+      {withToast && <SaranToastHarness />}
+    </SaranBatchProvider>,
+  )
+}
+
 describe('ArticlesPage', () => {
   beforeEach(() => {
     mockListArticlesFn.mockReset()
@@ -123,7 +149,7 @@ describe('ArticlesPage', () => {
       }),
     ]
 
-    render(
+    renderWithBatchProvider(
       <ArticlesPage
         initialArticles={makeListResult(articles)}
         initialFeeds={[
@@ -154,7 +180,7 @@ describe('ArticlesPage', () => {
   })
 
   it('displays an empty state when no Articles match', () => {
-    render(
+    renderWithBatchProvider(
       <ArticlesPage
         initialArticles={makeListResult([])}
         initialFeeds={[makeFeed()]}
@@ -177,7 +203,7 @@ describe('ArticlesPage', () => {
     ])
     mockListArticlesFn.mockResolvedValue(filtered)
 
-    render(
+    renderWithBatchProvider(
       <ArticlesPage
         initialArticles={initial}
         initialFeeds={[makeFeed()]}
@@ -227,7 +253,7 @@ describe('ArticlesPage', () => {
       ]),
     )
 
-    render(<ArticlesPage initialArticles={initial} initialFeeds={feeds} />)
+    renderWithBatchProvider(<ArticlesPage initialArticles={initial} initialFeeds={feeds} />)
 
     fireEvent.change(screen.getByLabelText(/feed/i), {
       target: { value: '2' },
@@ -329,7 +355,7 @@ describe('ArticlesPage', () => {
       makeListResult([makeArticle({ id: 1, title: 'Initial Article' })]),
     )
 
-    render(
+    renderWithBatchProvider(
       <ArticlesPage
         initialArticles={makeListResult([
           makeArticle({ id: 1, title: 'Initial Article' }),
@@ -416,7 +442,7 @@ describe('ArticlesPage', () => {
         }),
       )
 
-    render(
+    renderWithBatchProvider(
       <ArticlesPage
         initialArticles={makeListResult(page1Items, {
           totalCount: 52,
@@ -517,7 +543,7 @@ describe('ArticlesPage', () => {
     mockListArticlesFn.mockResolvedValue(makeListResult([article]))
     mockGetArticleFn.mockResolvedValue(detail)
 
-    render(
+    renderWithBatchProvider(
       <ArticlesPage
         initialArticles={makeListResult([article])}
         initialFeeds={[makeFeed({ id: 1, title: 'Example Tech Blog' })]}
@@ -580,7 +606,7 @@ describe('ArticlesPage', () => {
     const article = makeArticle({ id: 77, title: 'Failing Article' })
     mockGetArticleFn.mockRejectedValue(new Error('Article 77 was not found.'))
 
-    render(
+    renderWithBatchProvider(
       <ArticlesPage
         initialArticles={makeListResult([article])}
         initialFeeds={[makeFeed()]}
@@ -634,7 +660,7 @@ describe('ArticlesPage', () => {
       ],
     })
 
-    render(
+    renderWithBatchProvider(
       <ArticlesPage
         initialArticles={makeListResult([article])}
         initialFeeds={[makeFeed()]}
@@ -697,7 +723,7 @@ describe('ArticlesPage', () => {
       saran: [],
     })
 
-    render(
+    renderWithBatchProvider(
       <ArticlesPage
         initialArticles={makeListResult([erroredArticle])}
         initialFeeds={[makeFeed()]}
@@ -734,7 +760,7 @@ describe('ArticlesPage', () => {
   it('provides Export CSV and Export JSONL download links matching active filters', async () => {
     mockListArticlesFn.mockResolvedValue(makeListResult([makeArticle()]))
 
-    render(
+    renderWithBatchProvider(
       <ArticlesPage
         initialArticles={makeListResult([makeArticle()])}
         initialFeeds={[makeFeed({ id: 3, title: 'Civic News' })]}
@@ -809,12 +835,13 @@ describe('ArticlesPage', () => {
       },
     )
 
-    render(
+    renderWithBatchProvider(
       <ArticlesPage
         initialArticles={makeListResult(articles)}
         initialFeeds={[makeFeed()]}
         saranPacingMs={0}
       />,
+      { withToast: true },
     )
 
     fireEvent.click(screen.getByRole('button', { name: /generate saran/i }))
@@ -868,12 +895,13 @@ describe('ArticlesPage', () => {
       },
     )
 
-    render(
+    renderWithBatchProvider(
       <ArticlesPage
         initialArticles={makeListResult(articles)}
         initialFeeds={[makeFeed()]}
         saranPacingMs={0}
       />,
+      { withToast: true },
     )
 
     fireEvent.click(screen.getByRole('button', { name: /generate saran/i }))
@@ -920,7 +948,7 @@ describe('ArticlesPage', () => {
       )
       .mockResolvedValueOnce(makeListResult(articles))
 
-    render(
+    renderWithBatchProvider(
       <ArticlesPage
         initialArticles={makeListResult(articles)}
         initialFeeds={[makeFeed()]}
@@ -984,5 +1012,117 @@ describe('ArticlesPage', () => {
       expect(mockListArticlesFn).toHaveBeenCalledTimes(2)
     })
     expect(statusSelect).toHaveValue('all')
+  })
+
+  it('keeps Generate Saran disabled and syncs Article statuses when unmounting and returning while a batch is running', async () => {
+    const articles = [
+      makeArticle({ id: 101, title: 'Pending One', saranStatus: 'pending' }),
+      makeArticle({ id: 102, title: 'Pending Two', saranStatus: 'pending' }),
+    ]
+
+    let resolveFirst!: (value: {
+      articleId: number
+      status: 'completed'
+      error: null
+      processedAt: Date
+      saran: []
+    }) => void
+    let resolveSecond!: (value: {
+      articleId: number
+      status: 'no_problem'
+      error: null
+      processedAt: Date
+      saran: []
+    }) => void
+
+    mockListPendingSaranArticleIdsFn.mockResolvedValue([101, 102])
+    mockGenerateArticleSaranFn.mockImplementation(
+      ({ data }: { data: { articleId: number } }) => {
+        if (data.articleId === 101) {
+          return new Promise((resolve) => {
+            resolveFirst = resolve
+          })
+        }
+        return new Promise((resolve) => {
+          resolveSecond = resolve
+        })
+      },
+    )
+
+    const { rerender } = render(
+      <SaranBatchProvider pacingMs={0}>
+        <ArticlesPage
+          initialArticles={makeListResult(articles)}
+          initialFeeds={[makeFeed()]}
+          saranPacingMs={0}
+        />
+      </SaranBatchProvider>,
+    )
+
+    const startButton = screen.getByRole('button', { name: /generate saran/i })
+    fireEvent.click(startButton)
+
+    await waitFor(() => {
+      expect(
+        screen.getByRole('button', { name: /generating saran/i }),
+      ).toBeDisabled()
+    })
+
+    // Simulate navigating away from /articles (ArticlesPage unmounts, provider stays mounted)
+    rerender(
+      <SaranBatchProvider pacingMs={0}>
+        <div>Other Route</div>
+      </SaranBatchProvider>,
+    )
+    expect(
+      screen.queryByRole('button', { name: /generating saran/i }),
+    ).not.toBeInTheDocument()
+
+    // Complete first article while away from /articles
+    resolveFirst({
+      articleId: 101,
+      status: 'completed',
+      error: null,
+      processedAt: new Date('2026-12-02T00:00:00.000Z'),
+      saran: [],
+    })
+
+    await waitFor(() => {
+      expect(mockGenerateArticleSaranFn).toHaveBeenCalledTimes(2)
+    })
+
+    // Simulate navigating back to /articles while second article is still running
+    rerender(
+      <SaranBatchProvider pacingMs={0}>
+        <ArticlesPage
+          initialArticles={makeListResult(articles)}
+          initialFeeds={[makeFeed()]}
+          saranPacingMs={0}
+        />
+      </SaranBatchProvider>,
+    )
+
+    expect(
+      screen.getByRole('button', { name: /generating saran/i }),
+    ).toBeDisabled()
+    const firstRow = screen.getByRole('button', { name: /pending one/i })
+    expect(within(firstRow).getByText('completed')).toBeInTheDocument()
+
+    // Complete second article in real time while back on /articles
+    resolveSecond({
+      articleId: 102,
+      status: 'no_problem',
+      error: null,
+      processedAt: new Date('2026-12-02T00:00:00.000Z'),
+      saran: [],
+    })
+
+    await waitFor(() => {
+      expect(
+        screen.getByRole('button', { name: /generate saran/i }),
+      ).toBeEnabled()
+    })
+    const secondRow = screen.getByRole('button', { name: /pending two/i })
+    expect(within(secondRow).getByText('no_problem')).toBeInTheDocument()
   })
 })

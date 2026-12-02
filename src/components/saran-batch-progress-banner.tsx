@@ -1,4 +1,5 @@
 import { Button } from '@/components/ui/button'
+import { cn } from '@/lib/utils'
 import type { SaranBatchProgress } from '@/lib/fanout-saran'
 
 export interface SaranBatchProgressBannerProps {
@@ -6,6 +7,7 @@ export interface SaranBatchProgressBannerProps {
   isRunning: boolean
   loadError: string | null
   onDismiss: () => void
+  className?: string
 }
 
 /**
@@ -16,6 +18,7 @@ export function SaranBatchProgressBanner({
   isRunning,
   loadError,
   onDismiss,
+  className,
 }: SaranBatchProgressBannerProps) {
   if (progress.status === 'idle' && !loadError) {
     return null
@@ -24,7 +27,10 @@ export function SaranBatchProgressBanner({
   return (
     <section
       aria-label="Saran batch progress"
-      className="space-y-2 border border-border bg-secondary/30 p-3 text-xs"
+      className={cn(
+        'space-y-2 border border-border bg-secondary/30 p-3 text-xs',
+        className,
+      )}
     >
       <div className="flex flex-wrap items-center justify-between gap-2">
         <div className="flex flex-wrap items-center gap-3 font-mono">
