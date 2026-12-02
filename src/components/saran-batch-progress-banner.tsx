@@ -24,11 +24,47 @@ export function SaranBatchProgressBanner({
     return null
   }
 
+  const processed =
+    progress.completedCount + progress.noProblemCount + progress.errorCount
+  const remaining = Math.max(0, progress.total - processed)
+
+  const segments = [
+    {
+      key: 'completed',
+      label: 'completed',
+      count: progress.completedCount,
+      swatchClass: 'bg-emerald-600 dark:bg-emerald-500',
+      textClass: 'text-foreground',
+    },
+    {
+      key: 'no_problem',
+      label: 'no_problem',
+      count: progress.noProblemCount,
+      swatchClass: 'bg-blue-600 dark:bg-blue-500',
+      textClass: 'text-muted-foreground',
+    },
+    {
+      key: 'error',
+      label: 'error',
+      count: progress.errorCount,
+      swatchClass: 'bg-destructive',
+      textClass:
+        progress.errorCount > 0 ? 'text-destructive' : 'text-muted-foreground',
+    },
+    {
+      key: 'remaining',
+      label: 'remaining',
+      count: remaining,
+      swatchClass: 'bg-stone-300 dark:bg-stone-700',
+      textClass: 'text-muted-foreground',
+    },
+  ] as const
+
   return (
     <section
       aria-label="Saran batch progress"
       className={cn(
-        'space-y-2 border border-border bg-secondary/30 p-3 text-xs',
+        'space-y-2 rounded-none border border-border bg-secondary/30 p-3 text-xs',
         className,
       )}
     >
@@ -37,26 +73,29 @@ export function SaranBatchProgressBanner({
           <span className="font-medium text-foreground">
             {progress.total === 0 && progress.status === 'completed'
               ? 'No pending Articles to process.'
-              : `Saran Batch: ${progress.processed} / ${progress.total} processed`}
+              : `${processed} / ${progress.total}`}
           </span>
           {progress.total > 0 && (
-            <>
-              <span className="text-foreground">
-                {progress.completedCount} completed
-              </span>
-              <span className="text-muted-foreground">
-                {progress.noProblemCount} no_problem
-              </span>
-              <span
-                className={
-                  progress.errorCount > 0
-                    ? 'text-destructive'
-                    : 'text-muted-foreground'
-                }
-              >
-                {progress.errorCount} error
-              </span>
-            </>
+            <div className="flex flex-wrap items-center gap-2.5">
+              {segments.map((segment) => (
+                <span
+                  key={segment.key}
+                  className={cn(
+                    'inline-flex items-center gap-1',
+                    segment.textClass,
+                  )}
+                >
+                  <span
+                    aria-hidden="true"
+                    className={cn(
+                      'inline-block h-2 w-2 shrink-0 rounded-none',
+                      segment.swatchClass,
+                    )}
+                  />
+                  {segment.count} {segment.label}
+                </span>
+              ))}
+            </div>
           )}
         </div>
         {!isRunning && (
@@ -65,6 +104,33 @@ export function SaranBatchProgressBanner({
           </Button>
         )}
       </div>
+      {progress.total > 0 && (
+        <div
+          role="progressbar"
+          aria-label="Saran batch progress bar"
+          aria-valuenow={processed}
+          aria-valuemin={0}
+          aria-valuemax={progress.total}
+          className="flex h-2 w-full gap-0.5 rounded-none"
+        >
+          {segments
+            .filter((segment) => segment.count > 0)
+            .map((segment) => (
+              <div
+                key={segment.key}
+                data-status={segment.key}
+                title={`${segment.label}: ${segment.count}`}
+                className={cn(
+                  'h-full min-w-0 rounded-none',
+                  segment.swatchClass,
+                )}
+                style={{
+                  width: `${(segment.count / progress.total) * 100}%`,
+                }}
+              />
+            ))}
+        </div>
+      )}
       {progress.rateLimitMessage && (
         <p
           role="alert"
