@@ -1,12 +1,22 @@
-import { describe, expect, it } from 'vitest'
-import type { Article, Feed, FetchRun, NewArticle, NewFetchRun } from '@/db/schema'
+import { describe, expect, it, vi } from 'vitest'
+import type {
+  Article,
+  Feed,
+  FetchRun,
+  NewArticle,
+  NewFetchRun,
+  Saran,
+  SaranStatus,
+} from '@/db/schema'
 import type { FetchLike } from '@/lib/feed-fetcher'
 import {
+  DEFAULT_CRON_SARAN_BATCH_LIMIT,
   DEFAULT_CRON_TIMEOUT_MS,
   handleCronFetchRequest,
   runCronFetch,
   type CronRepository,
 } from './cron-core'
+import type { GenerateSaranFn } from './saran-core'
 
 function makeFeed(overrides: Partial<Feed> = {}): Feed {
   const now = new Date('2026-01-01T00:00:00.000Z')
@@ -24,17 +34,45 @@ function makeFeed(overrides: Partial<Feed> = {}): Feed {
   }
 }
 
-function createInMemoryCronRepo(initialFeeds: Feed[] = []): {
+function makeArticle(overrides: Partial<Article> = {}): Article {
+  const now = new Date('2026-01-01T00:00:00.000Z')
+  return {
+    id: 1,
+    feedId: 1,
+    externalId: 'ext-1',
+    title: 'Warga Mengeluh Jalan Rusak',
+    url: 'https://example.com/articles/1',
+    author: null,
+    contentHtml: null,
+    contentText:
+      'Warga desa mengeluhkan jalan rusak parah sejak enam bulan terakhir sehingga menghambat aktivitas ekonomi dan akses sekolah anak-anak setiap hari. Pemerintah daerah diminta segera melakukan perbaikan.',
+    publishedAt: now,
+    collectedAt: now,
+    saranStatus: 'pending',
+    saranError: null,
+    saranProcessedAt: null,
+    ...overrides,
+  }
+}
+
+function createInMemoryCronRepo(
+  initialFeeds: Feed[] = [],
+  initialArticles: Article[] = [],
+): {
   repo: CronRepository
   feeds: Map<number, Feed>
   articles: Article[]
   fetchRuns: FetchRun[]
+  saranRows: Saran[]
 } {
   const feeds = new Map<number, Feed>(initialFeeds.map((f) => [f.id, { ...f }]))
-  const articles: Article[] = []
+  const articles: Article[] = initialArticles.map((a) => ({ ...a }))
   const fetchRuns: FetchRun[] = []
-  let nextArticleId = 1
+  const saranRows: Saran[] = []
+  let nextArticleId =
+    articles.reduce((maxId, a) => Math.max(maxId, a.id), 0) + 1
   let nextFetchRunId = 1
+  let nextSaranId = 1
 
   const repo: CronRepository = {
     async listActiveFeeds() {
@@ -100,9 +138,63 @@ function createInMemoryCronRepo(initialFeeds: Feed[] = []): {
       fetchRuns.push(run)
       return { ...run }
     },
+    async listPendingSaranArticleIds(limit) {
+      return articles
+        .filter((a) => a.saranStatus === 'pending')
+        .sort((a, b) => {
+          const timeDiff = b.collectedAt.getTime() - a.collectedAt.getTime()
+          return timeDiff !== 0 ? timeDiff : b.id - a.id
+        })
+        .slice(0, limit)
+        .map((a) => a.id)
+    },
+    async findArticleForSaran(articleId) {
+      const found = articles.find((a) => a.id === articleId)
+      return found ? { ...found } : null
+    },
+    async saveCompletedSaran({ articleId, items, processedAt }) {
+      const article = articles.find((a) => a.id === articleId)
+      if (!article) throw new Error('Article missing')
+      for (let i = saranRows.length - 1; i >= 0; i -= 1) {
+        if (saranRows[i].articleId === articleId) {
+          saranRows.splice(i, 1)
+        }
+      }
+      const inserted: Saran[] = items.map((item) => ({
+        id: nextSaranId++,
+        articleId,
+        masalah: item.masalah,
+        saran: item.saran,
+        buktiKutipan: item.buktiKutipan,
+        persona: item.persona,
+        createdAt: processedAt,
+      }))
+      saranRows.push(...inserted)
+      article.saranStatus = 'completed'
+      article.saranError = null
+      article.saranProcessedAt = processedAt
+      return inserted
+    },
+    async markArticleSaranStatus({
+      articleId,
+      status,
+      error,
+      processedAt,
+    }: {
+      articleId: number
+      status: SaranStatus
+      error: string | null
+      processedAt: Date
+    }) {
+      const article = articles.find((a) => a.id === articleId)
+      if (!article) return
+      article.saranStatus = status
+      article.saranError = error
+      article.saranProcessedAt = processedAt
+    },
   }
 
-  return { repo, feeds, articles, fetchRuns }
+  return { repo, feeds, articles, fetchRuns, saranRows }
 }
 
 describe('cron-core', () => {
@@ -326,7 +418,7 @@ describe('cron-core', () => {
 
     const summary = await runCronFetch({ repo })
 
-    expect(summary).toEqual({
+    expect(summary).toMatchObject({
       ok: true,
       totalActiveFeeds: 0,
       succeededCount: 0,
@@ -334,7 +426,395 @@ describe('cron-core', () => {
       addedCount: 0,
       skippedCount: 0,
       results: [],
+      saran: {
+        attemptedCount: 0,
+        completedCount: 0,
+        noProblemCount: 0,
+        errorCount: 0,
+        generatedSaranCount: 0,
+      },
     })
     expect(fetchRuns).toHaveLength(0)
+  })
+
+  it('processes a bounded batch of pending Articles after collecting active Feeds and includes Saran counts in the summary', async () => {
+    const feed = makeFeed({
+      id: 1,
+      url: 'https://example.com/news.xml',
+      title: 'News Feed',
+    })
+    const completedArticle = makeArticle({
+      id: 1,
+      externalId: 'existing-completed',
+      title: 'Already Completed',
+      url: 'https://example.com/articles/existing-completed',
+      saranStatus: 'completed',
+      saranProcessedAt: new Date('2026-01-01T00:00:00.000Z'),
+    })
+    const noProblemArticle = makeArticle({
+      id: 2,
+      externalId: 'existing-no-problem',
+      title: 'Already No Problem',
+      url: 'https://example.com/articles/existing-no-problem',
+      saranStatus: 'no_problem',
+      saranProcessedAt: new Date('2026-01-01T00:00:00.000Z'),
+    })
+    const errorArticle = makeArticle({
+      id: 3,
+      externalId: 'existing-error',
+      title: 'Existing Error',
+      url: 'https://example.com/articles/existing-error',
+      saranStatus: 'error',
+      saranError: 'Previous failure',
+      saranProcessedAt: new Date('2026-01-01T00:00:00.000Z'),
+    })
+
+    const { repo, articles, saranRows } = createInMemoryCronRepo(
+      [feed],
+      [completedArticle, noProblemArticle, errorArticle],
+    )
+
+    const articleBodyText =
+      'Warga desa mengeluhkan jalan rusak parah sejak enam bulan terakhir sehingga menghambat aktivitas ekonomi dan akses sekolah anak-anak setiap hari.'
+
+    const itemsXml = Array.from({ length: 7 }, (_, i) => {
+      const num = i + 1
+      return `
+        <item>
+          <guid>new-item-${num}</guid>
+          <title>Berita Jalan Rusak ${num}</title>
+          <link>https://example.com/articles/new-${num}</link>
+          <description>${articleBodyText}</description>
+        </item>`
+    }).join('')
+
+    const mockFetch: FetchLike = async (input) => {
+      const url = typeof input === 'string' ? input : input.toString()
+      if (url.includes('news.xml')) {
+        return new Response(
+          `<?xml version="1.0" encoding="UTF-8"?><rss version="2.0"><channel><title>News Feed</title>${itemsXml}</channel></rss>`,
+          { status: 200, headers: { 'Content-Type': 'application/rss+xml' } },
+        )
+      }
+      return new Response(
+        `<html><body><p>${articleBodyText} Pemerintah daerah diminta segera melakukan perbaikan.</p></body></html>`,
+        { status: 200, headers: { 'Content-Type': 'text/html' } },
+      )
+    }
+
+    const generateSaran = vi.fn<GenerateSaranFn>(async () => ({
+      saran_list: [
+        {
+          masalah: 'Jalan desa mengalami kerusakan parah selama enam bulan.',
+          saran: 'Pemda sebaiknya segera memperbaiki jalan desa tersebut.',
+          bukti_kutipan: 'jalan rusak parah sejak enam bulan terakhir',
+        },
+      ],
+    }))
+
+    const res = await handleCronFetchRequest(
+      new Request('https://example.com/api/cron/fetch', {
+        headers: { Authorization: 'Bearer cron-secret-123' },
+      }),
+      {
+        repo,
+        fetch: mockFetch,
+        generateSaran,
+        cronSecret: 'cron-secret-123',
+      },
+    )
+
+    expect(res.status).toBe(200)
+    const body = (await res.json()) as {
+      ok: boolean
+      addedCount: number
+      saran: {
+        attemptedCount: number
+        completedCount: number
+        noProblemCount: number
+        errorCount: number
+        generatedSaranCount: number
+        stoppedReason: string
+      }
+    }
+
+    expect(DEFAULT_CRON_SARAN_BATCH_LIMIT).toBeGreaterThanOrEqual(3)
+    expect(DEFAULT_CRON_SARAN_BATCH_LIMIT).toBeLessThanOrEqual(5)
+    expect(body.ok).toBe(true)
+    expect(body.addedCount).toBe(7)
+    expect(body.saran).toEqual({
+      attemptedCount: DEFAULT_CRON_SARAN_BATCH_LIMIT,
+      completedCount: DEFAULT_CRON_SARAN_BATCH_LIMIT,
+      noProblemCount: 0,
+      errorCount: 0,
+      generatedSaranCount: DEFAULT_CRON_SARAN_BATCH_LIMIT,
+      stoppedReason: 'completed',
+    })
+    expect(generateSaran).toHaveBeenCalledTimes(DEFAULT_CRON_SARAN_BATCH_LIMIT)
+    expect(saranRows).toHaveLength(DEFAULT_CRON_SARAN_BATCH_LIMIT)
+    expect(articles.filter((a) => a.saranStatus === 'pending')).toHaveLength(
+      7 - DEFAULT_CRON_SARAN_BATCH_LIMIT,
+    )
+    expect(
+      articles.find((a) => a.id === completedArticle.id)?.saranStatus,
+    ).toBe('completed')
+    expect(
+      articles.find((a) => a.id === noProblemArticle.id)?.saranStatus,
+    ).toBe('no_problem')
+    expect(articles.find((a) => a.id === errorArticle.id)?.saranStatus).toBe(
+      'error',
+    )
+  })
+
+  it('stops cleanly on 429 RESOURCE_EXHAUSTED, leaving remaining Articles as pending and returning HTTP 200', async () => {
+    const feed = makeFeed({
+      id: 1,
+      url: 'https://example.com/feed.xml',
+      title: 'Feed 1',
+    })
+    const articleText =
+      'Warga desa mengeluhkan jalan rusak parah sejak enam bulan terakhir sehingga menghambat aktivitas ekonomi dan akses sekolah anak-anak setiap hari.'
+    const pendingArticles = [1, 2, 3, 4].map((id) =>
+      makeArticle({
+        id,
+        externalId: `pending-${id}`,
+        title: `Pending ${id}`,
+        url: `https://example.com/articles/${id}`,
+        contentText: articleText,
+        collectedAt: new Date(`2026-01-01T00:0${id}:00.000Z`),
+        saranStatus: 'pending',
+      }),
+    )
+
+    const { repo, articles } = createInMemoryCronRepo([feed], pendingArticles)
+
+    const mockFetch: FetchLike = async (input) => {
+      const url = typeof input === 'string' ? input : input.toString()
+      if (url.includes('feed.xml')) {
+        return new Response(
+          `<?xml version="1.0" encoding="UTF-8"?><rss version="2.0"><channel><title>Feed 1</title></channel></rss>`,
+          { status: 200 },
+        )
+      }
+      return new Response(`<p>${articleText}</p>`, { status: 200 })
+    }
+
+    let callCount = 0
+    const generateSaran = vi.fn<GenerateSaranFn>(async () => {
+      callCount++
+      if (callCount === 1) {
+        return {
+          saran_list: [
+            {
+              masalah: 'Jalan desa mengalami kerusakan parah.',
+              saran: 'Pemda perlu memperbaiki jalan desa segera.',
+              bukti_kutipan: 'jalan rusak parah sejak enam bulan terakhir',
+            },
+          ],
+        }
+      }
+      if (callCount === 2) {
+        return { saran_list: [] }
+      }
+      throw new Error('429 RESOURCE_EXHAUSTED: quota exceeded')
+    })
+
+    const res = await handleCronFetchRequest(
+      new Request('https://example.com/api/cron/fetch', {
+        headers: { Authorization: 'Bearer cron-secret-123' },
+      }),
+      {
+        repo,
+        fetch: mockFetch,
+        generateSaran,
+        cronSecret: 'cron-secret-123',
+      },
+    )
+
+    expect(res.status).toBe(200)
+    const body = (await res.json()) as {
+      ok: boolean
+      saran: {
+        attemptedCount: number
+        completedCount: number
+        noProblemCount: number
+        errorCount: number
+        generatedSaranCount: number
+        stoppedReason: string
+      }
+    }
+
+    expect(body.ok).toBe(true)
+    expect(body.saran).toEqual({
+      attemptedCount: 3,
+      completedCount: 1,
+      noProblemCount: 1,
+      errorCount: 0,
+      generatedSaranCount: 1,
+      stoppedReason: 'rate_limited',
+    })
+    expect(generateSaran).toHaveBeenCalledTimes(3)
+    expect(articles.find((a) => a.id === 4)?.saranStatus).toBe('completed')
+    expect(articles.find((a) => a.id === 3)?.saranStatus).toBe('no_problem')
+    expect(articles.find((a) => a.id === 2)?.saranStatus).toBe('pending')
+    expect(articles.find((a) => a.id === 1)?.saranStatus).toBe('pending')
+  })
+
+  it('stops cleanly on time-budget exhaustion, leaving remaining Articles as pending and returning HTTP 200', async () => {
+    const feed = makeFeed({
+      id: 1,
+      url: 'https://example.com/feed.xml',
+      title: 'Feed 1',
+    })
+    const articleText =
+      'Warga desa mengeluhkan jalan rusak parah sejak enam bulan terakhir sehingga menghambat aktivitas ekonomi dan akses sekolah anak-anak setiap hari.'
+    const pendingArticles = [1, 2, 3].map((id) =>
+      makeArticle({
+        id,
+        externalId: `budget-${id}`,
+        title: `Budget ${id}`,
+        url: `https://example.com/articles/budget-${id}`,
+        contentText: articleText,
+        collectedAt: new Date(`2026-01-01T00:0${id}:00.000Z`),
+        saranStatus: 'pending',
+      }),
+    )
+
+    const { repo, articles } = createInMemoryCronRepo([feed], pendingArticles)
+
+    const mockFetch: FetchLike = async (input) => {
+      const url = typeof input === 'string' ? input : input.toString()
+      if (url.includes('feed.xml')) {
+        return new Response(
+          `<?xml version="1.0" encoding="UTF-8"?><rss version="2.0"><channel><title>Feed 1</title></channel></rss>`,
+          { status: 200 },
+        )
+      }
+      return new Response(`<p>${articleText}</p>`, { status: 200 })
+    }
+
+    let currentMs = 1_000_000
+    const now = () => new Date(currentMs)
+
+    const generateSaran = vi.fn<GenerateSaranFn>(async () => {
+      currentMs += 30
+      return {
+        saran_list: [
+          {
+            masalah: 'Jalan desa rusak parah.',
+            saran: 'Segera perbaiki jalan desa.',
+            bukti_kutipan: 'jalan rusak parah sejak enam bulan terakhir',
+          },
+        ],
+      }
+    })
+
+    const res = await handleCronFetchRequest(
+      new Request('https://example.com/api/cron/fetch', {
+        headers: { Authorization: 'Bearer cron-secret-123' },
+      }),
+      {
+        repo,
+        fetch: mockFetch,
+        generateSaran,
+        now,
+        saranTimeBudgetMs: 50,
+        cronSecret: 'cron-secret-123',
+      },
+    )
+
+    expect(res.status).toBe(200)
+    const body = (await res.json()) as {
+      ok: boolean
+      saran: {
+        attemptedCount: number
+        completedCount: number
+        noProblemCount: number
+        errorCount: number
+        generatedSaranCount: number
+        stoppedReason: string
+      }
+    }
+
+    expect(body.ok).toBe(true)
+    expect(body.saran).toEqual({
+      attemptedCount: 2,
+      completedCount: 2,
+      noProblemCount: 0,
+      errorCount: 0,
+      generatedSaranCount: 2,
+      stoppedReason: 'time_budget',
+    })
+    expect(generateSaran).toHaveBeenCalledTimes(2)
+    expect(articles.find((a) => a.id === 1)?.saranStatus).toBe('pending')
+  })
+
+  it('isolates non-429 Saran errors per Article without aborting the batch or Feed collection', async () => {
+    const feed = makeFeed({
+      id: 1,
+      url: 'https://example.com/feed.xml',
+      title: 'Feed 1',
+    })
+    const articleText =
+      'Warga desa mengeluhkan jalan rusak parah sejak enam bulan terakhir sehingga menghambat aktivitas ekonomi dan akses sekolah anak-anak setiap hari.'
+    const pendingArticles = [1, 2].map((id) =>
+      makeArticle({
+        id,
+        externalId: `err-${id}`,
+        title: `Err ${id}`,
+        url: `https://example.com/articles/err-${id}`,
+        contentText: articleText,
+        collectedAt: new Date(`2026-01-01T00:0${id}:00.000Z`),
+        saranStatus: 'pending',
+      }),
+    )
+
+    const { repo, articles } = createInMemoryCronRepo([feed], pendingArticles)
+
+    const mockFetch: FetchLike = async (input) => {
+      const url = typeof input === 'string' ? input : input.toString()
+      if (url.includes('feed.xml')) {
+        return new Response(
+          `<?xml version="1.0" encoding="UTF-8"?><rss version="2.0"><channel><title>Feed 1</title></channel></rss>`,
+          { status: 200 },
+        )
+      }
+      return new Response(`<p>${articleText}</p>`, { status: 200 })
+    }
+
+    let callCount = 0
+    const generateSaran = vi.fn<GenerateSaranFn>(async () => {
+      callCount++
+      if (callCount === 1) {
+        throw new Error('Upstream 500 Internal Server Error')
+      }
+      return {
+        saran_list: [
+          {
+            masalah: 'Jalan desa rusak parah.',
+            saran: 'Segera perbaiki jalan desa.',
+            bukti_kutipan: 'jalan rusak parah sejak enam bulan terakhir',
+          },
+        ],
+      }
+    })
+
+    const summary = await runCronFetch({
+      repo,
+      fetch: mockFetch,
+      generateSaran,
+    })
+
+    expect(summary.ok).toBe(true)
+    expect(summary.saran).toEqual({
+      attemptedCount: 2,
+      completedCount: 1,
+      noProblemCount: 0,
+      errorCount: 1,
+      generatedSaranCount: 1,
+      stoppedReason: 'completed',
+    })
+    expect(articles.find((a) => a.id === 2)?.saranStatus).toBe('error')
+    expect(articles.find((a) => a.id === 1)?.saranStatus).toBe('completed')
   })
 })
