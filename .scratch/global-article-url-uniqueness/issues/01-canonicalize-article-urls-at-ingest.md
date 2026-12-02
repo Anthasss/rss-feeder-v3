@@ -4,8 +4,8 @@
 
 **Blocked by:** None (can start immediately)
 
-**Status:** ready-for-agent
+**Status:** done
 
-- [ ] `canonicalizeArticleUrl` strips `utm_*`, `fbclid`, `gclid`, `mc_cid`, and `mc_eid` query parameters while keeping functional parameters (`id`, `page`, `p`), lowercasing scheme/host, stripping fragments, sorting query params, and trimming non-root trailing slashes.
-- [ ] Feed parsing stores the canonicalized `url` directly on each parsed **Article** (or `null` when absent).
-- [ ] Feed-parser unit tests verify tracking parameter removal, functional parameter preservation, and canonicalized `url` output on parsed **Articles**.
+- [x] `canonicalizeArticleUrl` strips `utm_*`, `fbclid`, `gclid`, `mc_cid`, and `mc_eid` query parameters while keeping functional parameters (`id`, `page`, `p`), lowercasing scheme/host, stripping fragments, sorting query params, and trimming non-root trailing slashes.
+- [x] Feed parsing stores the canonicalized `url` directly on each parsed **Article** (or `null` when absent).
+- [x] Feed-parser unit tests verify tracking parameter removal, functional parameter preservation, and canonicalized `url` output on parsed **Articles**.
