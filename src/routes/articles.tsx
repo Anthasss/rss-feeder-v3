@@ -27,6 +27,7 @@ import {
   type ArticleListItem,
   type ArticleSortField,
   type ListArticlesResult,
+  type SaranStatusFilter,
   type SortDirection,
 } from '@/server/articles'
 import { listFeedsFn } from '@/server/feeds'
@@ -62,6 +63,7 @@ const INPUT_CLASS =
 interface ArticleFilterState {
   query: string
   feedId: string
+  saranStatus: SaranStatusFilter
   from: string
   to: string
   sortBy: ArticleSortField
@@ -71,6 +73,7 @@ interface ArticleFilterState {
 const DEFAULT_FILTERS: ArticleFilterState = {
   query: '',
   feedId: '',
+  saranStatus: 'all',
   from: '',
   to: '',
   sortBy: 'publishedAt',
@@ -211,6 +214,7 @@ export function ArticlesPage({
     searchInput.trim().length > 0 ||
     filters.query.trim().length > 0 ||
     filters.feedId !== '' ||
+    filters.saranStatus !== DEFAULT_FILTERS.saranStatus ||
     filters.from !== '' ||
     filters.to !== '' ||
     filters.sortBy !== DEFAULT_FILTERS.sortBy ||
@@ -243,6 +247,9 @@ export function ArticlesPage({
             parsedFeedId !== undefined && Number.isFinite(parsedFeedId)
               ? parsedFeedId
               : undefined,
+          ...(nextFilters.saranStatus !== 'all'
+            ? { saranStatus: nextFilters.saranStatus }
+            : {}),
           from: nextFilters.from || undefined,
           to: nextFilters.to || undefined,
           sortBy: nextFilters.sortBy,
@@ -548,6 +555,24 @@ export function ArticlesPage({
                 ))}
               </select>
 
+              <select
+                id="article-saran-status"
+                aria-label="Saran Status"
+                value={filters.saranStatus}
+                onChange={(e) =>
+                  updateAndFetch({
+                    saranStatus: e.target.value as SaranStatusFilter,
+                  })
+                }
+                className={`${INPUT_CLASS} w-auto`}
+              >
+                <option value="all">All Statuses</option>
+                <option value="pending">pending</option>
+                <option value="completed">completed</option>
+                <option value="no_problem">no_problem</option>
+                <option value="error">error</option>
+              </select>
+
               <div className="flex items-center gap-1.5">
                 <span className="text-xs text-muted-foreground">From</span>
                 <input
@@ -644,6 +669,11 @@ export function ArticlesPage({
                       <div className="flex flex-wrap items-center justify-between gap-2">
                         <div className="flex flex-wrap items-center gap-2">
                           <Badge variant="secondary">{article.feedTitle}</Badge>
+                          <Badge
+                            variant={getSaranBadgeVariant(article.saranStatus)}
+                          >
+                            {article.saranStatus}
+                          </Badge>
                           {article.author && (
                             <span className="text-xs font-medium text-muted-foreground">
                               {article.author}

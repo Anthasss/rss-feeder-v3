@@ -1,5 +1,5 @@
 import { asc, desc, eq, sql } from 'drizzle-orm'
-import { articles, feeds, fetchRuns, getDb } from '@/db'
+import { articles, feeds, fetchRuns, getDb, saran, type SaranStatus } from '@/db'
 import type { FetchRunHistoryItem } from './history-core'
 
 export const RECENT_FETCH_RUNS_LIMIT = 10
@@ -20,6 +20,10 @@ export interface DashboardMetrics {
   }
   articles: {
     total: number
+    byStatus: Record<SaranStatus, number>
+  }
+  saran: {
+    total: number
   }
 }
 
@@ -36,6 +40,8 @@ export interface DashboardRepository {
     disabled: number
   }>
   getArticleCount: () => Promise<number>
+  getArticleSaranStatusCounts: () => Promise<Record<SaranStatus, number>>
+  getSaranCount: () => Promise<number>
   listFeeds: () => Promise<DashboardFeedItem[]>
   listRecentFetchRuns: (limit: number) => Promise<FetchRunHistoryItem[]>
 }
@@ -69,6 +75,35 @@ export function createDrizzleDashboardRepository(
       const [row] = await db
         .select({ total: sql<number>`count(*)::int` })
         .from(articles)
+
+      return Number(row?.total ?? 0)
+    },
+
+    async getArticleSaranStatusCounts() {
+      const rows = await db
+        .select({
+          status: articles.saranStatus,
+          total: sql<number>`count(*)::int`,
+        })
+        .from(articles)
+        .groupBy(articles.saranStatus)
+
+      const counts: Record<SaranStatus, number> = {
+        pending: 0,
+        completed: 0,
+        no_problem: 0,
+        error: 0,
+      }
+      for (const row of rows) {
+        counts[row.status] = Number(row.total ?? 0)
+      }
+      return counts
+    },
+
+    async getSaranCount() {
+      const [row] = await db
+        .select({ total: sql<number>`count(*)::int` })
+        .from(saran)
 
       return Number(row?.total ?? 0)
     },
@@ -118,19 +153,31 @@ export async function getDashboardData(
 ): Promise<DashboardData> {
   const recentLimit = deps.recentLimit ?? RECENT_FETCH_RUNS_LIMIT
 
-  const [feedCounts, articleCount, feedList, recentFetchRuns] =
-    await Promise.all([
-      deps.repo.getFeedCounts(),
-      deps.repo.getArticleCount(),
-      deps.repo.listFeeds(),
-      deps.repo.listRecentFetchRuns(recentLimit),
-    ])
+  const [
+    feedCounts,
+    articleCount,
+    articleStatusCounts,
+    saranCount,
+    feedList,
+    recentFetchRuns,
+  ] = await Promise.all([
+    deps.repo.getFeedCounts(),
+    deps.repo.getArticleCount(),
+    deps.repo.getArticleSaranStatusCounts(),
+    deps.repo.getSaranCount(),
+    deps.repo.listFeeds(),
+    deps.repo.listRecentFetchRuns(recentLimit),
+  ])
 
   return {
     metrics: {
       feeds: feedCounts,
       articles: {
         total: articleCount,
+        byStatus: articleStatusCounts,
+      },
+      saran: {
+        total: saranCount,
       },
     },
     feeds: feedList,

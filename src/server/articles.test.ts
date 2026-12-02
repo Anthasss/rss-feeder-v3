@@ -88,6 +88,10 @@ function createInMemoryArticlesRepo(
         rows = rows.filter((a) => a.feedId === query.feedId)
       }
 
+      if (query.saranStatus !== undefined) {
+        rows = rows.filter((a) => a.saranStatus === query.saranStatus)
+      }
+
       if (query.query !== undefined) {
         const needle = query.query.toLowerCase()
         rows = rows.filter(
@@ -270,6 +274,24 @@ describe('listArticles', () => {
     expect(result.items[0]?.feedTitle).toBe('Feed One')
   })
 
+  it('filters by saranStatus (all, pending, completed, no_problem, error)', async () => {
+    const repo = createInMemoryArticlesRepo([
+      makeArticle({ id: 1, externalId: 'ext-1', saranStatus: 'pending' }),
+      makeArticle({ id: 2, externalId: 'ext-2', saranStatus: 'completed' }),
+      makeArticle({ id: 3, externalId: 'ext-3', saranStatus: 'no_problem' }),
+      makeArticle({ id: 4, externalId: 'ext-4', saranStatus: 'error' }),
+    ])
+
+    const allResult = await listArticles({ saranStatus: 'all' }, { repo })
+    expect(allResult.totalCount).toBe(4)
+
+    for (const status of ['pending', 'completed', 'no_problem', 'error'] as const) {
+      const filtered = await listArticles({ saranStatus: status }, { repo })
+      expect(filtered.totalCount).toBe(1)
+      expect(filtered.items[0]?.saranStatus).toBe(status)
+    }
+  })
+
   it('interprets YYYY-MM-DD date-only from/to filters as GMT+8 calendar day boundaries', async () => {
     const repo = createInMemoryArticlesRepo(
       [
@@ -350,6 +372,9 @@ describe('listArticles', () => {
     await expect(listArticles({ feedId: -1 }, { repo })).rejects.toBeInstanceOf(
       ArticleValidationError,
     )
+    await expect(
+      listArticles({ saranStatus: 'invalid' as never }, { repo }),
+    ).rejects.toBeInstanceOf(ArticleValidationError)
     await expect(
       listArticles({ from: 'not-a-date' }, { repo }),
     ).rejects.toBeInstanceOf(ArticleValidationError)

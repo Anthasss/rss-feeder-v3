@@ -19,10 +19,19 @@ export const ARTICLE_PAGE_SIZE = 25
 
 export type ArticleSortField = 'publishedAt' | 'collectedAt'
 export type SortDirection = 'asc' | 'desc'
+export type SaranStatusFilter = SaranStatus | 'all'
+
+const VALID_SARAN_STATUSES: readonly SaranStatus[] = [
+  'pending',
+  'completed',
+  'no_problem',
+  'error',
+]
 
 export interface ListArticlesInput {
   query?: string
   feedId?: number
+  saranStatus?: SaranStatusFilter
   from?: Date | string
   to?: Date | string
   sortBy?: ArticleSortField
@@ -33,6 +42,7 @@ export interface ListArticlesInput {
 export interface ArticleQuery {
   query?: string
   feedId?: number
+  saranStatus?: SaranStatus
   from?: Date
   to?: Date
   sortBy: ArticleSortField
@@ -154,9 +164,20 @@ export function normalizeArticleQuery(input: ListArticlesInput): ArticleQuery {
 
   const page = parsePositiveInt(input.page, 'Page') ?? 1
 
+  let saranStatus: SaranStatus | undefined
+  if (input.saranStatus !== undefined && input.saranStatus !== 'all') {
+    if (!VALID_SARAN_STATUSES.includes(input.saranStatus)) {
+      throw new ArticleValidationError(
+        'saranStatus must be "all", "pending", "completed", "no_problem", or "error".',
+      )
+    }
+    saranStatus = input.saranStatus
+  }
+
   return {
     query,
     feedId,
+    saranStatus,
     from,
     to,
     sortBy,
@@ -175,6 +196,10 @@ export function createDrizzleArticlesRepository(
 
       if (query.feedId !== undefined) {
         conditions.push(eq(articles.feedId, query.feedId))
+      }
+
+      if (query.saranStatus !== undefined) {
+        conditions.push(eq(articles.saranStatus, query.saranStatus))
       }
 
       if (query.query !== undefined) {

@@ -891,4 +891,98 @@ describe('ArticlesPage', () => {
     expect(within(progressRegion).getByText(/1\s*\/\s*3/)).toBeInTheDocument()
     expect(within(progressRegion).getByText(/1 completed/i)).toBeInTheDocument()
   })
+
+  it('renders a Saran status badge on each Article row and filters by Saran Status', async () => {
+    const articles = [
+      makeArticle({ id: 1, title: 'Pending Article', saranStatus: 'pending' }),
+      makeArticle({
+        id: 2,
+        title: 'Completed Article',
+        saranStatus: 'completed',
+      }),
+      makeArticle({
+        id: 3,
+        title: 'No Problem Article',
+        saranStatus: 'no_problem',
+      }),
+      makeArticle({ id: 4, title: 'Error Article', saranStatus: 'error' }),
+    ]
+
+    mockListArticlesFn
+      .mockResolvedValueOnce(
+        makeListResult([
+          makeArticle({
+            id: 2,
+            title: 'Completed Article',
+            saranStatus: 'completed',
+          }),
+        ]),
+      )
+      .mockResolvedValueOnce(makeListResult(articles))
+
+    render(
+      <ArticlesPage
+        initialArticles={makeListResult(articles)}
+        initialFeeds={[makeFeed()]}
+      />,
+    )
+
+    const pendingRow = screen
+      .getByRole('button', { name: /pending article/i })
+    expect(within(pendingRow).getByText('pending')).toBeInTheDocument()
+    const completedRow = screen
+      .getByRole('button', { name: /completed article/i })
+    expect(within(completedRow).getByText('completed')).toBeInTheDocument()
+    const noProblemRow = screen
+      .getByRole('button', { name: /no problem article/i })
+    expect(within(noProblemRow).getByText('no_problem')).toBeInTheDocument()
+    const errorRow = screen.getByRole('button', { name: /error article/i })
+    expect(within(errorRow).getByText('error')).toBeInTheDocument()
+
+    const statusSelect = screen.getByLabelText(/saran status/i)
+    expect(statusSelect).toHaveValue('all')
+    expect(
+      within(statusSelect).getByRole('option', { name: /all/i }),
+    ).toBeInTheDocument()
+    expect(
+      within(statusSelect).getByRole('option', { name: 'pending' }),
+    ).toBeInTheDocument()
+    expect(
+      within(statusSelect).getByRole('option', { name: 'completed' }),
+    ).toBeInTheDocument()
+    expect(
+      within(statusSelect).getByRole('option', { name: 'no_problem' }),
+    ).toBeInTheDocument()
+    expect(
+      within(statusSelect).getByRole('option', { name: 'error' }),
+    ).toBeInTheDocument()
+
+    fireEvent.change(statusSelect, { target: { value: 'completed' } })
+
+    await waitFor(() => {
+      expect(mockListArticlesFn).toHaveBeenCalledWith({
+        data: {
+          query: undefined,
+          feedId: undefined,
+          saranStatus: 'completed',
+          from: undefined,
+          to: undefined,
+          sortBy: 'publishedAt',
+          sortOrder: 'desc',
+          page: 1,
+        },
+      })
+    })
+
+    expect(await screen.findByText('Completed Article')).toBeInTheDocument()
+    expect(screen.queryByText('Pending Article')).not.toBeInTheDocument()
+
+    const clearBtn = screen.getByRole('button', { name: /clear filters/i })
+    fireEvent.click(clearBtn)
+
+    await waitFor(() => {
+      expect(mockListArticlesFn).toHaveBeenCalledTimes(2)
+    })
+    expect(statusSelect).toHaveValue('all')
+  })
 })

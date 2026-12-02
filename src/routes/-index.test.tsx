@@ -53,6 +53,15 @@ function makeDashboardData(
       },
       articles: {
         total: 128,
+        byStatus: {
+          pending: 40,
+          completed: 70,
+          no_problem: 15,
+          error: 3,
+        },
+      },
+      saran: {
+        total: 245,
       },
     },
     feeds: [
@@ -170,6 +179,13 @@ describe('DashboardPage', () => {
     const articlesCard = screen.getByTestId('metric-card-articles')
     expect(within(articlesCard).getByText('128')).toBeInTheDocument()
 
+    const saranCard = screen.getByTestId('metric-card-saran')
+    expect(within(saranCard).getByText('245')).toBeInTheDocument()
+    expect(within(saranCard).getByText(/40 pending/i)).toBeInTheDocument()
+    expect(within(saranCard).getByText(/70 completed/i)).toBeInTheDocument()
+    expect(within(saranCard).getByText(/15 no_problem/i)).toBeInTheDocument()
+    expect(within(saranCard).getByText(/3 error/i)).toBeInTheDocument()
+
     const runsCard = screen.getByTestId('metric-card-fetch-runs')
     expect(within(runsCard).getByText('2')).toBeInTheDocument()
     expect(within(runsCard).getByText(/1 succeeded/i)).toBeInTheDocument()
@@ -203,7 +219,11 @@ describe('DashboardPage', () => {
     const emptyData = makeDashboardData({
       metrics: {
         feeds: { total: 0, active: 0, disabled: 0 },
-        articles: { total: 0 },
+        articles: {
+          total: 0,
+          byStatus: { pending: 0, completed: 0, no_problem: 0, error: 0 },
+        },
+        saran: { total: 0 },
       },
       feeds: [],
       recentFetchRuns: [],
@@ -223,7 +243,11 @@ describe('DashboardPage', () => {
     const refreshedData = makeDashboardData({
       metrics: {
         feeds: { total: 3, active: 2, disabled: 1 },
-        articles: { total: 135 },
+        articles: {
+          total: 135,
+          byStatus: { pending: 47, completed: 70, no_problem: 15, error: 3 },
+        },
+        saran: { total: 245 },
       },
       recentFetchRuns: [
         {
@@ -296,7 +320,11 @@ describe('DashboardPage', () => {
     const refreshedData = makeDashboardData({
       metrics: {
         feeds: { total: 3, active: 2, disabled: 1 },
-        articles: { total: 131 },
+        articles: {
+          total: 131,
+          byStatus: { pending: 43, completed: 70, no_problem: 15, error: 3 },
+        },
+        saran: { total: 245 },
       },
     })
 

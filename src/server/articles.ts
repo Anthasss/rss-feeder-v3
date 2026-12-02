@@ -10,6 +10,7 @@ import {
   type ArticleSortField,
   type ListArticlesInput,
   type ListArticlesResult,
+  type SaranStatusFilter,
   type SortDirection,
 } from './articles-core'
 
@@ -19,6 +20,7 @@ export type {
   ArticleSortField,
   ListArticlesInput,
   ListArticlesResult,
+  SaranStatusFilter,
   SortDirection,
 }
 
@@ -86,9 +88,23 @@ export const listArticlesFn = createServerFn({ method: 'GET' })
       throw new ArticleValidationError('sortOrder must be "asc" or "desc".')
     }
 
+    if (
+      input.saranStatus !== undefined &&
+      input.saranStatus !== 'all' &&
+      input.saranStatus !== 'pending' &&
+      input.saranStatus !== 'completed' &&
+      input.saranStatus !== 'no_problem' &&
+      input.saranStatus !== 'error'
+    ) {
+      throw new ArticleValidationError(
+        'saranStatus must be "all", "pending", "completed", "no_problem", or "error".',
+      )
+    }
+
     return {
       query: assertOptionalString(input.query, 'Query'),
       feedId,
+      saranStatus: input.saranStatus,
       from: assertOptionalDateInput(input.from, 'From date'),
       to: assertOptionalDateInput(input.to, 'To date'),
       sortBy: input.sortBy,
