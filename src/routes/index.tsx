@@ -144,7 +144,7 @@ export function DashboardPage({ initialData }: DashboardPageProps) {
         </p>
       )}
 
-      <div className="grid gap-4 sm:grid-cols-3">
+      <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
         <Card data-testid="metric-card-feeds">
           <CardHeader>
             <CardDescription>Total Feeds</CardDescription>
@@ -172,6 +172,32 @@ export function DashboardPage({ initialData }: DashboardPageProps) {
           </CardHeader>
           <CardContent className="text-xs text-muted-foreground">
             Unique Articles stored across Feeds
+          </CardContent>
+        </Card>
+
+        <Card data-testid="metric-card-saran">
+          <CardHeader>
+            <CardDescription>Collected Saran</CardDescription>
+            <CardTitle className="font-mono text-3xl">
+              {data.metrics.saran.total}
+            </CardTitle>
+          </CardHeader>
+          <CardContent className="flex flex-wrap items-center gap-x-2 gap-y-1 text-xs text-muted-foreground">
+            <span className="font-mono text-foreground">
+              {data.metrics.articles.byStatus.completed} completed
+            </span>
+            <span>·</span>
+            <span className="font-mono">
+              {data.metrics.articles.byStatus.pending} pending
+            </span>
+            <span>·</span>
+            <span className="font-mono">
+              {data.metrics.articles.byStatus.no_problem} no_problem
+            </span>
+            <span>·</span>
+            <span className="font-mono">
+              {data.metrics.articles.byStatus.error} error
+            </span>
           </CardContent>
         </Card>
 

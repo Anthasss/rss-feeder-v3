@@ -72,6 +72,13 @@ describe('getDashboardData', () => {
         disabled: 1,
       }),
       getArticleCount: vi.fn().mockResolvedValue(42),
+      getArticleSaranStatusCounts: vi.fn().mockResolvedValue({
+        pending: 10,
+        completed: 25,
+        no_problem: 5,
+        error: 2,
+      }),
+      getSaranCount: vi.fn().mockResolvedValue(87),
       listFeeds: vi.fn().mockResolvedValue(feeds),
       listRecentFetchRuns: vi.fn().mockResolvedValue(recentFetchRuns),
     }
@@ -90,6 +97,15 @@ describe('getDashboardData', () => {
         },
         articles: {
           total: 42,
+          byStatus: {
+            pending: 10,
+            completed: 25,
+            no_problem: 5,
+            error: 2,
+          },
+        },
+        saran: {
+          total: 87,
         },
       },
       feeds,
@@ -105,6 +121,13 @@ describe('getDashboardData', () => {
         disabled: 0,
       }),
       getArticleCount: vi.fn().mockResolvedValue(0),
+      getArticleSaranStatusCounts: vi.fn().mockResolvedValue({
+        pending: 0,
+        completed: 0,
+        no_problem: 0,
+        error: 0,
+      }),
+      getSaranCount: vi.fn().mockResolvedValue(0),
       listFeeds: vi.fn().mockResolvedValue([]),
       listRecentFetchRuns: vi.fn().mockResolvedValue([]),
     }
@@ -119,6 +142,15 @@ describe('getDashboardData', () => {
           disabled: 0,
         },
         articles: {
+          total: 0,
+          byStatus: {
+            pending: 0,
+            completed: 0,
+            no_problem: 0,
+            error: 0,
+          },
+        },
+        saran: {
           total: 0,
         },
       },
@@ -135,6 +167,13 @@ describe('getDashboardData', () => {
         disabled: 0,
       }),
       getArticleCount: vi.fn().mockResolvedValue(3),
+      getArticleSaranStatusCounts: vi.fn().mockResolvedValue({
+        pending: 3,
+        completed: 0,
+        no_problem: 0,
+        error: 0,
+      }),
+      getSaranCount: vi.fn().mockResolvedValue(0),
       listFeeds: vi.fn().mockResolvedValue([makeFeedItem()]),
       listRecentFetchRuns: vi.fn().mockResolvedValue([]),
     }
