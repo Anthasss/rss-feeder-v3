@@ -149,14 +149,12 @@ export async function fanoutGenerateSaran(
         return { ...progress }
       }
 
-      if (isServiceUnavailableError(error)) {
-        options.onProgress?.({ ...progress })
-      } else {
+      if (!isServiceUnavailableError(error)) {
         progress.errorCount += 1
         progress.processed += 1
         progress.remainingCount = total - progress.processed
-        options.onProgress?.({ ...progress })
       }
+      options.onProgress?.({ ...progress })
     }
 
     const stoppedAfterArticle = stopIfAborted()
