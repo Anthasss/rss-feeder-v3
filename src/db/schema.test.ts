@@ -73,6 +73,12 @@ describe('Database schema', () => {
       u.columns.map((c) => c.name),
     )
     expect(uniqueKeys).toContainEqual(['feed_id', 'external_id'])
+    expect(uniqueKeys).toContainEqual(['url'])
+
+    const urlUnique = config.uniqueConstraints.find(
+      (u) => u.columns.length === 1 && u.columns[0]?.name === 'url',
+    )
+    expect(urlUnique?.nullsNotDistinct).toBe(false)
 
     expect(config.foreignKeys).toHaveLength(1)
     expect(config.foreignKeys[0]?.onDelete).toBe('cascade')

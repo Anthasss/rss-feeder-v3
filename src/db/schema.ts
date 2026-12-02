@@ -71,6 +71,7 @@ export const articles = pgTable(
       table.feedId,
       table.externalId,
     ),
+    unique('articles_url_unique').on(table.url),
     index('articles_feed_id_idx').on(table.feedId),
     index('articles_published_at_idx').on(table.publishedAt),
     index('articles_collected_at_idx').on(table.collectedAt),
