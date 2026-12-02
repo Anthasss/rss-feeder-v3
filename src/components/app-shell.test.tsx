@@ -8,6 +8,7 @@ import {
 } from '@testing-library/react'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { AppShell } from './app-shell'
+import { SaranBatchProvider, useSaranBatch } from './saran-batch-provider'
 import { ThemeProvider } from './theme-provider'
 
 interface MockRouterState {
@@ -54,6 +55,11 @@ vi.mock('@tanstack/react-router', () => ({
 
 vi.mock('@/server/auth', () => ({
   logoutFn: () => mockLogoutFn(),
+}))
+
+vi.mock('@/server/saran', () => ({
+  generateArticleSaranFn: vi.fn(),
+  listPendingSaranArticleIdsFn: vi.fn(),
 }))
 
 describe('ThemeProvider & AppShell', () => {
@@ -275,5 +281,197 @@ describe('ThemeProvider & AppShell', () => {
       expect(link).not.toHaveAttribute('aria-busy')
       expect(link.querySelector('svg')).not.toHaveClass('animate-spin')
     }
+  })
+
+  it('keeps Saran batch progress toast visible in bottom-right across route navigation until dismissed', async () => {
+    let resolveFirst!: (value: {
+      articleId: number
+      status: 'completed'
+      error: null
+      processedAt: Date
+      saran: []
+    }) => void
+    let resolveSecond!: (value: {
+      articleId: number
+      status: 'no_problem'
+      error: null
+      processedAt: Date
+      saran: []
+    }) => void
+
+    const listPendingArticleIds = vi.fn().mockResolvedValue([101, 102])
+    const generateArticleSaran = vi.fn().mockImplementation((id: number) => {
+      if (id === 101) {
+        return new Promise((resolve) => {
+          resolveFirst = resolve
+        })
+      }
+      return new Promise((resolve) => {
+        resolveSecond = resolve
+      })
+    })
+
+    function BatchTrigger() {
+      const { startBatchGeneration, isRunning } = useSaranBatch()
+      return (
+        <button
+          type="button"
+          disabled={isRunning}
+          onClick={() => void startBatchGeneration()}
+        >
+          Start Batch
+        </button>
+      )
+    }
+
+    const { rerender } = render(
+      <ThemeProvider>
+        <SaranBatchProvider
+          pacingMs={0}
+          listPendingArticleIds={listPendingArticleIds}
+          generateArticleSaran={generateArticleSaran}
+        >
+          <AppShell>
+            <BatchTrigger />
+          </AppShell>
+        </SaranBatchProvider>
+      </ThemeProvider>,
+    )
+
+    fireEvent.click(screen.getByRole('button', { name: /start batch/i }))
+
+    const toast = await screen.findByRole('region', {
+      name: /saran batch progress/i,
+    })
+    expect(toast).toHaveClass('fixed', 'bottom-4', 'right-4')
+    expect(toast).toHaveTextContent(/0\s*\/\s*2/)
+
+    // Navigate to /feeds (pending state) while batch is running
+    mockRouterState = {
+      location: { pathname: '/feeds' },
+      resolvedLocation: { pathname: '/articles' },
+      status: 'pending',
+      isLoading: true,
+    }
+    rerender(
+      <ThemeProvider>
+        <SaranBatchProvider
+          pacingMs={0}
+          listPendingArticleIds={listPendingArticleIds}
+          generateArticleSaran={generateArticleSaran}
+        >
+          <AppShell>
+            <div>Feeds body</div>
+          </AppShell>
+        </SaranBatchProvider>
+      </ThemeProvider>,
+    )
+
+    expect(
+      screen.getByRole('region', { name: /saran batch progress/i }),
+    ).toBeInTheDocument()
+
+    // Complete first article while on /feeds
+    resolveFirst({
+      articleId: 101,
+      status: 'completed',
+      error: null,
+      processedAt: new Date('2026-12-02T00:00:00.000Z'),
+      saran: [],
+    })
+
+    await waitFor(() => {
+      expect(
+        screen.getByRole('region', { name: /saran batch progress/i }),
+      ).toHaveTextContent(/1\s*\/\s*2/)
+    })
+
+    // Settle on /history and complete second article
+    mockRouterState = {
+      location: { pathname: '/history' },
+      resolvedLocation: { pathname: '/history' },
+      status: 'idle',
+      isLoading: false,
+    }
+    rerender(
+      <ThemeProvider>
+        <SaranBatchProvider
+          pacingMs={0}
+          listPendingArticleIds={listPendingArticleIds}
+          generateArticleSaran={generateArticleSaran}
+        >
+          <AppShell>
+            <div>History body</div>
+          </AppShell>
+        </SaranBatchProvider>
+      </ThemeProvider>,
+    )
+
+    resolveSecond({
+      articleId: 102,
+      status: 'no_problem',
+      error: null,
+      processedAt: new Date('2026-12-02T00:00:00.000Z'),
+      saran: [],
+    })
+
+    await waitFor(() => {
+      const region = screen.getByRole('region', {
+        name: /saran batch progress/i,
+      })
+      expect(region).toHaveTextContent(/2\s*\/\s*2/)
+      expect(region).toHaveTextContent(/1 completed/i)
+      expect(region).toHaveTextContent(/1 no_problem/i)
+    })
+
+    // Remains visible after completion until Dismiss is clicked
+    const dismissButton = screen.getByRole('button', { name: /dismiss/i })
+    fireEvent.click(dismissButton)
+    expect(
+      screen.queryByRole('region', { name: /saran batch progress/i }),
+    ).not.toBeInTheDocument()
+  })
+
+  it('keeps Saran batch progress toast visible after 429 rate-limit pause until dismissed', async () => {
+    const listPendingArticleIds = vi.fn().mockResolvedValue([201, 202])
+    const generateArticleSaran = vi
+      .fn()
+      .mockRejectedValue(new Error('429 RESOURCE_EXHAUSTED: Quota exceeded'))
+
+    function BatchTrigger() {
+      const { startBatchGeneration } = useSaranBatch()
+      return (
+        <button type="button" onClick={() => void startBatchGeneration()}>
+          Start Batch
+        </button>
+      )
+    }
+
+    render(
+      <ThemeProvider>
+        <SaranBatchProvider
+          pacingMs={0}
+          listPendingArticleIds={listPendingArticleIds}
+          generateArticleSaran={generateArticleSaran}
+        >
+          <AppShell>
+            <BatchTrigger />
+          </AppShell>
+        </SaranBatchProvider>
+      </ThemeProvider>,
+    )
+
+    fireEvent.click(screen.getByRole('button', { name: /start batch/i }))
+
+    const alert = await screen.findByRole('alert')
+    expect(alert).toHaveTextContent(/429|rate limit/i)
+    expect(
+      screen.getByRole('region', { name: /saran batch progress/i }),
+    ).toBeInTheDocument()
+
+    fireEvent.click(screen.getByRole('button', { name: /dismiss/i }))
+    expect(
+      screen.queryByRole('region', { name: /saran batch progress/i }),
+    ).not.toBeInTheDocument()
   })
 })

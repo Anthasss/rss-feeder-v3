@@ -1,0 +1,182 @@
+import * as React from 'react'
+import type { SaranStatus } from '@/db/schema'
+import {
+  DEFAULT_SARAN_PACING_MS,
+  IDLE_SARAN_BATCH_PROGRESS,
+  fanoutGenerateSaran,
+  type GenerateSaranInvoker,
+  type SaranBatchProgress,
+} from '@/lib/fanout-saran'
+import {
+  generateArticleSaranFn,
+  listPendingSaranArticleIdsFn,
+  type GenerateArticleSaranResult,
+} from '@/server/saran'
+
+export type SaranArticleDoneListener = (
+  articleId: number,
+  result: GenerateArticleSaranResult,
+) => void
+
+export interface SaranBatchProviderProps {
+  children: React.ReactNode
+  pacingMs?: number
+  sleep?: (ms: number) => Promise<void>
+  listPendingArticleIds?: () => Promise<number[]>
+  generateArticleSaran?: GenerateSaranInvoker
+}
+
+export interface SaranBatchContextValue {
+  progress: SaranBatchProgress
+  isRunning: boolean
+  loadError: string | null
+  completedArticleStatuses: ReadonlyMap<number, SaranStatus>
+  startBatchGeneration: (options?: {
+    pacingMs?: number
+  }) => Promise<SaranBatchProgress | null>
+  clearProgress: () => void
+  subscribeArticleDone: (listener: SaranArticleDoneListener) => () => void
+}
+
+const SaranBatchContext = React.createContext<
+  SaranBatchContextValue | undefined
+>(undefined)
+
+const defaultGenerateArticleSaran: GenerateSaranInvoker = (articleId) =>
+  generateArticleSaranFn({ data: { articleId } })
+
+/**
+ * Root-level provider that keeps batch Saran generation running and visible
+ * across route transitions.
+ */
+export function SaranBatchProvider({
+  children,
+  pacingMs = DEFAULT_SARAN_PACING_MS,
+  sleep,
+  listPendingArticleIds = listPendingSaranArticleIdsFn,
+  generateArticleSaran = defaultGenerateArticleSaran,
+}: SaranBatchProviderProps) {
+  const [progress, setProgress] = React.useState<SaranBatchProgress>(
+    IDLE_SARAN_BATCH_PROGRESS,
+  )
+  const [isRunning, setIsRunning] = React.useState(false)
+  const [loadError, setLoadError] = React.useState<string | null>(null)
+  const [completedArticleStatuses, setCompletedArticleStatuses] =
+    React.useState<ReadonlyMap<number, SaranStatus>>(() => new Map())
+
+  const isRunningRef = React.useRef(false)
+  const listPendingRef = React.useRef(listPendingArticleIds)
+  listPendingRef.current = listPendingArticleIds
+
+  const generateRef = React.useRef(generateArticleSaran)
+  generateRef.current = generateArticleSaran
+
+  const sleepRef = React.useRef(sleep)
+  sleepRef.current = sleep
+
+  const listenersRef = React.useRef<Set<SaranArticleDoneListener>>(new Set())
+
+  const subscribeArticleDone = React.useCallback(
+    (listener: SaranArticleDoneListener) => {
+      listenersRef.current.add(listener)
+      return () => {
+        listenersRef.current.delete(listener)
+      }
+    },
+    [],
+  )
+
+  const startBatchGeneration = React.useCallback(
+    async (overrideOptions?: {
+      pacingMs?: number
+    }): Promise<SaranBatchProgress | null> => {
+      if (isRunningRef.current) return null
+      isRunningRef.current = true
+      setIsRunning(true)
+      setLoadError(null)
+      setCompletedArticleStatuses(new Map())
+
+      try {
+        const pendingIds = await listPendingRef.current()
+        return await fanoutGenerateSaran(
+          pendingIds,
+          (articleId) => generateRef.current(articleId),
+          {
+            pacingMs: overrideOptions?.pacingMs ?? pacingMs,
+            sleep: sleepRef.current,
+            onProgress: (next) => {
+              setProgress(next)
+            },
+            onArticleDone: (articleId, result) => {
+              setCompletedArticleStatuses((prev) => {
+                const next = new Map(prev)
+                next.set(articleId, result.status)
+                return next
+              })
+              for (const listener of listenersRef.current) {
+                listener(articleId, result)
+              }
+            },
+          },
+        )
+      } catch (error) {
+        const message =
+          error instanceof Error && error.message.trim()
+            ? error.message
+            : 'Failed to load pending Articles for Saran generation.'
+        setLoadError(message)
+        return null
+      } finally {
+        isRunningRef.current = false
+        setIsRunning(false)
+      }
+    },
+    [pacingMs],
+  )
+
+  const clearProgress = React.useCallback(() => {
+    if (isRunningRef.current) return
+    setProgress(IDLE_SARAN_BATCH_PROGRESS)
+    setLoadError(null)
+    setCompletedArticleStatuses(new Map())
+  }, [])
+
+  const value = React.useMemo<SaranBatchContextValue>(
+    () => ({
+      progress,
+      isRunning,
+      loadError,
+      completedArticleStatuses,
+      startBatchGeneration,
+      clearProgress,
+      subscribeArticleDone,
+    }),
+    [
+      progress,
+      isRunning,
+      loadError,
+      completedArticleStatuses,
+      startBatchGeneration,
+      clearProgress,
+      subscribeArticleDone,
+    ],
+  )
+
+  return (
+    <SaranBatchContext.Provider value={value}>
+      {children}
+    </SaranBatchContext.Provider>
+  )
+}
+
+export function useSaranBatch(): SaranBatchContextValue {
+  const ctx = React.useContext(SaranBatchContext)
+  if (!ctx) {
+    throw new Error('useSaranBatch must be used within a SaranBatchProvider')
+  }
+  return ctx
+}
+
+export function useSaranBatchOptional(): SaranBatchContextValue | null {
+  return React.useContext(SaranBatchContext) ?? null
+}
