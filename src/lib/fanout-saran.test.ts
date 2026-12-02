@@ -97,6 +97,36 @@ describe('fanoutGenerateSaran', () => {
     expect(final.rateLimitMessage).toMatch(/429|rate limit/i)
   })
 
+  it('continues processing subsequent Articles on 503 UNAVAILABLE without incrementing errorCount or pausing the batch', async () => {
+    const order: number[] = []
+    const sleep = vi.fn(async () => {})
+
+    const generate = vi.fn(async (articleId: number) => {
+      order.push(articleId)
+      if (articleId === 1) return makeSaranResult(1, 'completed')
+      if (articleId === 2) {
+        throw new Error('503 UNAVAILABLE: model overloaded')
+      }
+      return makeSaranResult(articleId, 'no_problem')
+    })
+
+    const final = await fanoutGenerateSaran([1, 2, 3], generate, { sleep })
+
+    expect(order).toEqual([1, 2, 3])
+    expect(sleep).toHaveBeenCalledTimes(2)
+    expect(final).toEqual({
+      status: 'completed',
+      total: 3,
+      processed: 2,
+      completedCount: 1,
+      noProblemCount: 1,
+      errorCount: 0,
+      remainingCount: 1,
+      currentArticleId: null,
+      rateLimitMessage: null,
+    })
+  })
+
   it('handles empty articleIds without sleeping or invoking generator', async () => {
     const generate = vi.fn()
     const sleep = vi.fn()

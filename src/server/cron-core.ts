@@ -12,7 +12,9 @@ import {
   createDrizzleSaranRepository,
   generateSaranForArticle,
   isRateLimitError,
+  isServiceUnavailableError,
   SaranRateLimitError,
+  SaranServiceUnavailableError,
   type GenerateSaranFn,
   type SaranRepository,
 } from './saran-core'
@@ -191,6 +193,12 @@ async function runCronSaranBatch(
       if (error instanceof SaranRateLimitError || isRateLimitError(error)) {
         summary.stoppedReason = 'rate_limited'
         break
+      }
+      if (
+        error instanceof SaranServiceUnavailableError ||
+        isServiceUnavailableError(error)
+      ) {
+        continue
       }
       summary.errorCount++
     }

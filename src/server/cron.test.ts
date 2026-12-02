@@ -823,4 +823,79 @@ describe('cron-core', () => {
     expect(articles.find((a) => a.id === 2)?.saranStatus).toBe('error')
     expect(articles.find((a) => a.id === 1)?.saranStatus).toBe('completed')
   })
+
+  it('continues processing subsequent pending Articles on 503 UNAVAILABLE without incrementing errorCount and leaves affected Article pending', async () => {
+    const feed = makeFeed({
+      id: 1,
+      url: 'https://example.com/feed.xml',
+      title: 'Feed 1',
+    })
+    const articleText =
+      'Warga desa mengeluhkan jalan rusak parah sejak enam bulan terakhir sehingga menghambat aktivitas ekonomi dan akses sekolah anak-anak setiap hari.'
+    const pendingArticles = [1, 2, 3].map((id) =>
+      makeArticle({
+        id,
+        externalId: `unavail-${id}`,
+        title: `Unavail ${id}`,
+        url: `https://example.com/articles/unavail-${id}`,
+        contentText: articleText,
+        collectedAt: new Date(`2026-01-01T00:0${id}:00.000Z`),
+        saranStatus: 'pending',
+      }),
+    )
+
+    const { repo, articles } = createInMemoryCronRepo([feed], pendingArticles)
+
+    const mockFetch: FetchLike = async (input) => {
+      const url = typeof input === 'string' ? input : input.toString()
+      if (url.includes('feed.xml')) {
+        return new Response(
+          `<?xml version="1.0" encoding="UTF-8"?><rss version="2.0"><channel><title>Feed 1</title></channel></rss>`,
+          { status: 200 },
+        )
+      }
+      return new Response(`<p>${articleText}</p>`, { status: 200 })
+    }
+
+    let callCount = 0
+    const generateSaran = vi.fn<GenerateSaranFn>(async () => {
+      callCount++
+      if (callCount === 1) {
+        throw new Error('503 UNAVAILABLE: model overloaded')
+      }
+      return {
+        saran_list: [
+          {
+            masalah: 'Jalan desa rusak parah.',
+            saran: 'Segera perbaiki jalan desa.',
+            bukti_kutipan: 'jalan rusak parah sejak enam bulan terakhir',
+          },
+        ],
+      }
+    })
+
+    const summary = await runCronFetch({
+      repo,
+      fetch: mockFetch,
+      generateSaran,
+    })
+
+    expect(summary.ok).toBe(true)
+    expect(summary.saran).toEqual({
+      attemptedCount: 3,
+      completedCount: 2,
+      noProblemCount: 0,
+      errorCount: 0,
+      generatedSaranCount: 2,
+      stoppedReason: 'completed',
+    })
+    expect(generateSaran).toHaveBeenCalledTimes(3)
+    expect(articles.find((a) => a.id === 3)).toMatchObject({
+      saranStatus: 'pending',
+      saranError: null,
+      saranProcessedAt: null,
+    })
+    expect(articles.find((a) => a.id === 2)?.saranStatus).toBe('completed')
+    expect(articles.find((a) => a.id === 1)?.saranStatus).toBe('completed')
+  })
 })
