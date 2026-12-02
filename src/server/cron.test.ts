@@ -152,6 +152,12 @@ function createInMemoryCronRepo(
       const found = articles.find((a) => a.id === articleId)
       return found ? { ...found } : null
     },
+    async listPendingArticleIds() {
+      return articles
+        .filter((a) => a.saranStatus === 'pending')
+        .sort((a, b) => a.id - b.id)
+        .map((a) => a.id)
+    },
     async saveCompletedSaran({ articleId, items, processedAt }) {
       const article = articles.find((a) => a.id === articleId)
       if (!article) throw new Error('Article missing')

@@ -9,6 +9,7 @@ import {
   filterAndValidateSaran,
   generateSaranForArticle,
   isQuoteVerified,
+  listPendingArticleIds,
   planSaranForArticle,
   type GenerateSaranFn,
   type SaranRepository,
@@ -46,6 +47,12 @@ function createInMemorySaranRepo(initialArticles: Article[] = []): {
   const repo: SaranRepository = {
     async findArticleForSaran(articleId) {
       return articles.get(articleId) ?? null
+    },
+    async listPendingArticleIds() {
+      return Array.from(articles.values())
+        .filter((a) => a.saranStatus === 'pending')
+        .sort((a, b) => a.id - b.id)
+        .map((a) => a.id)
     },
     async saveCompletedSaran({ articleId, items, processedAt }) {
       const article = articles.get(articleId)
@@ -330,5 +337,21 @@ describe('generateSaranForArticle', () => {
     await expect(
       generateSaranForArticle({ articleId: 999 }, { repo }),
     ).rejects.toThrow(SaranNotFoundError)
+  })
+})
+
+describe('listPendingArticleIds', () => {
+  it('returns ordered IDs of pending Articles only, strictly excluding completed, no_problem, and error', async () => {
+    const { repo } = createInMemorySaranRepo([
+      makeArticle({ id: 15, saranStatus: 'pending' }),
+      makeArticle({ id: 2, saranStatus: 'completed' }),
+      makeArticle({ id: 9, saranStatus: 'no_problem' }),
+      makeArticle({ id: 4, saranStatus: 'pending' }),
+      makeArticle({ id: 11, saranStatus: 'error', saranError: 'timeout' }),
+      makeArticle({ id: 7, saranStatus: 'pending' }),
+    ])
+
+    const ids = await listPendingArticleIds(repo)
+    expect(ids).toEqual([4, 7, 15])
   })
 })
