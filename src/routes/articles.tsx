@@ -137,14 +137,15 @@ function getSaranBadgeVariant(
   }
 }
 
-function getSaranBadgeClassName(status: SaranStatus): string | undefined {
+function getSaranBadgeClassName(status: SaranStatus): string {
+  const base = 'w-24 justify-center'
   switch (status) {
     case 'completed':
-      return 'border-transparent bg-green-600 text-white dark:bg-green-500 dark:text-stone-950'
+      return `${base} border-transparent bg-green-600 text-white dark:bg-green-500 dark:text-stone-950`
     case 'no_problem':
-      return 'border-transparent bg-amber-600 text-white dark:bg-amber-500 dark:text-stone-950'
+      return `${base} border-transparent bg-amber-600 text-white dark:bg-amber-500 dark:text-stone-950`
     default:
-      return undefined
+      return base
   }
 }
 

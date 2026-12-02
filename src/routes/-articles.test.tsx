@@ -957,19 +957,25 @@ describe('ArticlesPage', () => {
 
     const pendingRow = screen
       .getByRole('button', { name: /pending article/i })
-    expect(within(pendingRow).getByText('pending')).toBeInTheDocument()
+    const pendingBadge = within(pendingRow).getByText('pending')
+    expect(pendingBadge).toBeInTheDocument()
+    expect(pendingBadge).toHaveClass('w-24', 'justify-center')
     const completedRow = screen
       .getByRole('button', { name: /completed article/i })
     const completedBadge = within(completedRow).getByText('completed')
     expect(completedBadge).toBeInTheDocument()
+    expect(completedBadge).toHaveClass('w-24', 'justify-center')
     expect(completedBadge.className).toMatch(/bg-green-/)
     const noProblemRow = screen
       .getByRole('button', { name: /no problem article/i })
     const noProblemBadge = within(noProblemRow).getByText('no_problem')
     expect(noProblemBadge).toBeInTheDocument()
+    expect(noProblemBadge).toHaveClass('w-24', 'justify-center')
     expect(noProblemBadge.className).toMatch(/bg-amber-/)
     const errorRow = screen.getByRole('button', { name: /error article/i })
-    expect(within(errorRow).getByText('error')).toBeInTheDocument()
+    const errorBadge = within(errorRow).getByText('error')
+    expect(errorBadge).toBeInTheDocument()
+    expect(errorBadge).toHaveClass('w-24', 'justify-center')
 
     const statusSelect = screen.getByLabelText(/saran status/i)
     expect(statusSelect).toHaveValue('all')
