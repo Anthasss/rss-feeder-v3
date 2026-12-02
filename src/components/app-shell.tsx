@@ -253,7 +253,14 @@ export function AppShell({ children }: { children: React.ReactNode }) {
           isRunning={saranBatch.isRunning}
           loadError={saranBatch.loadError}
           onDismiss={saranBatch.clearProgress}
-          className="fixed bottom-4 right-4 z-40 w-[min(24rem,calc(100vw-2rem))] bg-card shadow-lg"
+          isMinimized={saranBatch.isMinimized}
+          onToggleMinimize={saranBatch.toggleMinimized}
+          className={cn(
+            'fixed bottom-4 right-4 z-40 bg-card shadow-lg',
+            saranBatch.isMinimized
+              ? 'w-auto'
+              : 'w-[min(24rem,calc(100vw-2rem))]',
+          )}
         />
       )}
     </div>

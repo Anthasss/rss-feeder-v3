@@ -30,11 +30,13 @@ export interface SaranBatchContextValue {
   progress: SaranBatchProgress
   isRunning: boolean
   loadError: string | null
+  isMinimized: boolean
   completedArticleStatuses: ReadonlyMap<number, SaranStatus>
   startBatchGeneration: (options?: {
     pacingMs?: number
   }) => Promise<SaranBatchProgress | null>
   clearProgress: () => void
+  toggleMinimized: () => void
   subscribeArticleDone: (listener: SaranArticleDoneListener) => () => void
 }
 
@@ -61,6 +63,7 @@ export function SaranBatchProvider({
   )
   const [isRunning, setIsRunning] = React.useState(false)
   const [loadError, setLoadError] = React.useState<string | null>(null)
+  const [isMinimized, setIsMinimized] = React.useState(false)
   const [completedArticleStatuses, setCompletedArticleStatuses] =
     React.useState<ReadonlyMap<number, SaranStatus>>(() => new Map())
 
@@ -94,6 +97,7 @@ export function SaranBatchProvider({
       isRunningRef.current = true
       setIsRunning(true)
       setLoadError(null)
+      setIsMinimized(false)
       setCompletedArticleStatuses(new Map())
 
       try {
@@ -138,7 +142,12 @@ export function SaranBatchProvider({
     if (isRunningRef.current) return
     setProgress(IDLE_SARAN_BATCH_PROGRESS)
     setLoadError(null)
+    setIsMinimized(false)
     setCompletedArticleStatuses(new Map())
+  }, [])
+
+  const toggleMinimized = React.useCallback(() => {
+    setIsMinimized((prev) => !prev)
   }, [])
 
   const value = React.useMemo<SaranBatchContextValue>(
@@ -146,18 +155,22 @@ export function SaranBatchProvider({
       progress,
       isRunning,
       loadError,
+      isMinimized,
       completedArticleStatuses,
       startBatchGeneration,
       clearProgress,
+      toggleMinimized,
       subscribeArticleDone,
     }),
     [
       progress,
       isRunning,
       loadError,
+      isMinimized,
       completedArticleStatuses,
       startBatchGeneration,
       clearProgress,
+      toggleMinimized,
       subscribeArticleDone,
     ],
   )
