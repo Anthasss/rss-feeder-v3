@@ -15,3 +15,7 @@ _Avoid_: Item, post, entry, story
 **Fetch Run**:
 A recorded execution of collecting a single **Feed**, capturing its status, timing, error details, and how many **Articles** were added or skipped.
 _Avoid_: Sync, job, crawl, scrape
+
+**Saran**:
+A citizen-style suggestion paired with the underlying public problem and a verbatim quote, derived from an **Article** for the suggestion-box dataset.
+_Avoid_: Suggestion, recommendation, comment, feedback
