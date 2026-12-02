@@ -3,6 +3,7 @@ import { createFileRoute } from '@tanstack/react-router'
 import {
   ChevronLeft,
   ChevronRight,
+  Download,
   ExternalLink,
   RotateCw,
   Search,
@@ -100,6 +101,20 @@ function toSafeHttpUrl(rawUrl: string | null): string | null {
   } catch {
     return null
   }
+}
+
+function buildSaranExportUrl(
+  format: 'csv' | 'jsonl',
+  filters: ArticleFilterState,
+): string {
+  const params = new URLSearchParams({ format })
+  const trimmedQuery = filters.query.trim()
+  if (trimmedQuery) params.set('query', trimmedQuery)
+  if (filters.feedId) params.set('feedId', filters.feedId)
+  if (filters.from) params.set('from', filters.from)
+  if (filters.to) params.set('to', filters.to)
+  if (filters.sortBy) params.set('sortBy', filters.sortBy)
+  return `/api/saran/export?${params.toString()}`
 }
 
 function getSaranBadgeVariant(
@@ -370,7 +385,7 @@ export function ArticlesPage({
             {feeds.length === 1 ? 'Feed' : 'Feeds'}.
           </p>
         </div>
-        <div className="flex items-baseline gap-2.5 text-sm text-muted-foreground">
+        <div className="flex flex-wrap items-center gap-2.5 text-sm text-muted-foreground">
           <span>
             {articlesResult.totalCount}{' '}
             {articlesResult.totalCount === 1 ? 'Article' : 'Articles'} matched
@@ -378,6 +393,26 @@ export function ArticlesPage({
           {isLoading && (
             <span className="font-mono text-xs text-primary">Loading...</span>
           )}
+          <div className="flex items-center gap-1.5">
+            <Button variant="outline" size="sm" asChild>
+              <a
+                href={buildSaranExportUrl('csv', filters)}
+                download="saran-dataset.csv"
+              >
+                <Download />
+                Export CSV
+              </a>
+            </Button>
+            <Button variant="outline" size="sm" asChild>
+              <a
+                href={buildSaranExportUrl('jsonl', filters)}
+                download="saran-dataset.jsonl"
+              >
+                <Download />
+                Export JSONL
+              </a>
+            </Button>
+          </div>
         </div>
       </div>
 
