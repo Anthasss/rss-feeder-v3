@@ -1,5 +1,5 @@
 import type { GenerateArticleSaranResult } from '@/server/saran-core'
-import { isRateLimitError } from './rate-limit'
+import { isRateLimitError, isServiceUnavailableError } from './rate-limit'
 
 /**
  * ~4.3s pacing keeps sequential requests safely under the Gemini Free Tier 15 RPM limit (~14 RPM).
@@ -149,10 +149,14 @@ export async function fanoutGenerateSaran(
         return { ...progress }
       }
 
-      progress.errorCount += 1
-      progress.processed += 1
-      progress.remainingCount = total - progress.processed
-      options.onProgress?.({ ...progress })
+      if (isServiceUnavailableError(error)) {
+        options.onProgress?.({ ...progress })
+      } else {
+        progress.errorCount += 1
+        progress.processed += 1
+        progress.remainingCount = total - progress.processed
+        options.onProgress?.({ ...progress })
+      }
     }
 
     const stoppedAfterArticle = stopIfAborted()
