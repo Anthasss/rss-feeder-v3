@@ -1,6 +1,21 @@
 import { createHash } from 'node:crypto'
 import { describe, expect, it } from 'vitest'
-import { FeedParseError, deriveExternalId, parseFeedXml } from './feed-parser'
+import {
+  FeedParseError,
+  canonicalizeArticleUrl,
+  deriveExternalId,
+  parseFeedXml,
+} from './feed-parser'
+
+describe('canonicalizeArticleUrl', () => {
+  it('strips tracking parameters while preserving functional parameters and canonicalizing URL parts', () => {
+    expect(
+      canonicalizeArticleUrl(
+        '  HTTPS://News.EXAMPLE.COM/articles/42/?utm_source=newsletter&utm_medium=email&fbclid=fb123&gclid=g456&mc_cid=mc1&mc_eid=mc2&p=3&id=42&page=2#comments  ',
+      ),
+    ).toBe('https://news.example.com/articles/42?id=42&p=3&page=2')
+  })
+})
 
 describe('deriveExternalId', () => {
   it('prefers guid or id over link and title+publishedAt hash', () => {
@@ -127,6 +142,44 @@ describe('parseFeedXml', () => {
     expect(entry.publishedAt?.toISOString()).toBe('2026-04-01T08:00:00.000Z')
     expect(entry.contentHtml).toBe('<p>Shipped <em>v1.0</em></p>')
     expect(entry.contentText).toBe('Shipped v1.0')
+  })
+
+  it('canonicalizes article.url in RSS and Atom feeds and sets null when link is absent', () => {
+    const rssXml = `<?xml version="1.0" encoding="UTF-8"?>
+<rss version="2.0">
+  <channel>
+    <title>News Feed</title>
+    <link>https://news.example.com</link>
+    <item>
+      <guid>story-1</guid>
+      <title>Tracked Story</title>
+      <link>HTTPS://News.Example.com/2026/story-1/?utm_source=rss&amp;fbclid=fb1&amp;gclid=g1&amp;mc_cid=c1&amp;mc_eid=e1&amp;page=2&amp;id=99#top</link>
+    </item>
+    <item>
+      <guid>story-2</guid>
+      <title>Linkless Story</title>
+    </item>
+  </channel>
+</rss>`
+
+    const rssFeed = parseFeedXml(rssXml)
+    expect(rssFeed.articles[0].url).toBe(
+      'https://news.example.com/2026/story-1?id=99&page=2',
+    )
+    expect(rssFeed.articles[1].url).toBeNull()
+
+    const atomXml = `<?xml version="1.0" encoding="utf-8"?>
+<feed xmlns="http://www.w3.org/2005/Atom">
+  <title>Atom News</title>
+  <entry>
+    <id>atom-1</id>
+    <title>Tracked Atom Entry</title>
+    <link href="https://atom.example.org/posts/7/?utm_campaign=daily&amp;p=7#section" rel="alternate" />
+  </entry>
+</feed>`
+
+    const atomFeed = parseFeedXml(atomXml)
+    expect(atomFeed.articles[0].url).toBe('https://atom.example.org/posts/7?p=7')
   })
 
   it('throws FeedParseError for malformed XML or non-feed documents', () => {

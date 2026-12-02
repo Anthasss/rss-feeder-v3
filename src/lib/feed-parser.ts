@@ -39,10 +39,22 @@ export interface ExternalIdInput {
   publishedAt?: Date | string | null
 }
 
+const TRACKING_QUERY_PARAMS = new Set([
+  'fbclid',
+  'gclid',
+  'mc_cid',
+  'mc_eid',
+])
+
+function isTrackingQueryParam(key: string): boolean {
+  const lower = key.toLowerCase()
+  return lower.startsWith('utm_') || TRACKING_QUERY_PARAMS.has(lower)
+}
+
 /**
  * Canonicalizes an article URL for deterministic identity comparison:
- * lowercases scheme/host, strips fragment, sorts query params, and trims
- * trailing slashes on non-root paths.
+ * lowercases scheme/host, strips fragment, strips common tracking params,
+ * sorts remaining query params, and trims trailing slashes on non-root paths.
  */
 export function canonicalizeArticleUrl(rawUrl: string): string {
   const trimmed = rawUrl.trim()
@@ -53,9 +65,9 @@ export function canonicalizeArticleUrl(rawUrl: string): string {
     if (parsed.pathname.length > 1 && parsed.pathname.endsWith('/')) {
       parsed.pathname = parsed.pathname.slice(0, -1)
     }
-    const entries = [...parsed.searchParams.entries()].sort(([a], [b]) =>
-      a.localeCompare(b),
-    )
+    const entries = [...parsed.searchParams.entries()]
+      .filter(([key]) => !isTrackingQueryParam(key))
+      .sort(([a], [b]) => a.localeCompare(b))
     parsed.search = ''
     for (const [key, value] of entries) {
       parsed.searchParams.append(key, value)
@@ -134,6 +146,11 @@ function normalizeSiteUrl(rawUrl: string | null): string | null {
   } catch {
     return null
   }
+}
+
+function normalizeArticleUrl(rawUrl: string | null): string | null {
+  const normalized = normalizeSiteUrl(rawUrl)
+  return normalized ? canonicalizeArticleUrl(normalized) : null
 }
 
 function extractAtomLink(linkNode: unknown): string | null {
@@ -224,7 +241,7 @@ function parseRssChannel(channel: XmlRecord, fallbackTitle: string): ParsedFeed 
         publishedAt,
       }),
       title: articleTitle,
-      url: normalizeSiteUrl(link),
+      url: normalizeArticleUrl(link),
       author,
       contentHtml,
       contentText,
@@ -261,7 +278,7 @@ function parseAtomFeed(feedNode: XmlRecord, fallbackTitle: string): ParsedFeed {
         publishedAt,
       }),
       title: articleTitle,
-      url: normalizeSiteUrl(link),
+      url: normalizeArticleUrl(link),
       author,
       contentHtml,
       contentText,
