@@ -635,4 +635,151 @@ describe('ThemeProvider & AppShell', () => {
       vi.useRealTimers()
     }
   })
+
+  it('persists minimized and expanded toast state across route navigation', async () => {
+    let resolveFirst!: (value: {
+      articleId: number
+      status: 'completed'
+      error: null
+      processedAt: Date
+      saran: []
+    }) => void
+    let resolveSecond!: (value: {
+      articleId: number
+      status: 'no_problem'
+      error: null
+      processedAt: Date
+      saran: []
+    }) => void
+
+    const listPendingArticleIds = vi.fn().mockResolvedValue([301, 302])
+    const generateArticleSaran = vi.fn().mockImplementation((id: number) => {
+      if (id === 301) {
+        return new Promise((resolve) => {
+          resolveFirst = resolve
+        })
+      }
+      return new Promise((resolve) => {
+        resolveSecond = resolve
+      })
+    })
+
+    function BatchTrigger() {
+      const { startBatchGeneration } = useSaranBatch()
+      return (
+        <button type="button" onClick={() => void startBatchGeneration()}>
+          Start Batch
+        </button>
+      )
+    }
+
+    const { rerender } = render(
+      <ThemeProvider>
+        <SaranBatchProvider
+          pacingMs={0}
+          listPendingArticleIds={listPendingArticleIds}
+          generateArticleSaran={generateArticleSaran}
+        >
+          <AppShell>
+            <BatchTrigger />
+          </AppShell>
+        </SaranBatchProvider>
+      </ThemeProvider>,
+    )
+
+    fireEvent.click(screen.getByRole('button', { name: /start batch/i }))
+
+    const toast = await screen.findByRole('region', {
+      name: /saran batch progress/i,
+    })
+    expect(toast).toHaveClass('w-[min(24rem,calc(100vw-2rem))]')
+
+    // Minimize while on /articles
+    fireEvent.click(screen.getByRole('button', { name: /minimize/i }))
+    const pill = screen.getByRole('region', { name: /saran batch progress/i })
+    expect(pill).toHaveTextContent('Saran: 0 / 2')
+    expect(pill).toHaveClass('w-auto')
+    expect(pill).not.toHaveClass('w-[min(24rem,calc(100vw-2rem))]')
+
+    // Navigate to /feeds — stays minimized
+    mockRouterState = {
+      location: { pathname: '/feeds' },
+      resolvedLocation: { pathname: '/feeds' },
+      status: 'idle',
+      isLoading: false,
+    }
+    rerender(
+      <ThemeProvider>
+        <SaranBatchProvider
+          pacingMs={0}
+          listPendingArticleIds={listPendingArticleIds}
+          generateArticleSaran={generateArticleSaran}
+        >
+          <AppShell>
+            <div>Feeds body</div>
+          </AppShell>
+        </SaranBatchProvider>
+      </ThemeProvider>,
+    )
+
+    expect(
+      screen.getByRole('region', { name: /saran batch progress/i }),
+    ).toHaveTextContent('Saran: 0 / 2')
+    expect(screen.queryByRole('progressbar')).not.toBeInTheDocument()
+
+    // Progress updates in minimized pill
+    resolveFirst({
+      articleId: 301,
+      status: 'completed',
+      error: null,
+      processedAt: new Date('2026-12-02T00:00:00.000Z'),
+      saran: [],
+    })
+
+    await waitFor(() => {
+      expect(
+        screen.getByRole('region', { name: /saran batch progress/i }),
+      ).toHaveTextContent('Saran: 1 / 2')
+    })
+
+    // Expand while on /feeds, then navigate to /history — stays expanded
+    fireEvent.click(screen.getByRole('button', { name: /expand/i }))
+    expect(screen.getByText('1 / 2')).toBeInTheDocument()
+    expect(screen.getByRole('progressbar')).toBeInTheDocument()
+
+    mockRouterState = {
+      location: { pathname: '/history' },
+      resolvedLocation: { pathname: '/history' },
+      status: 'idle',
+      isLoading: false,
+    }
+    rerender(
+      <ThemeProvider>
+        <SaranBatchProvider
+          pacingMs={0}
+          listPendingArticleIds={listPendingArticleIds}
+          generateArticleSaran={generateArticleSaran}
+        >
+          <AppShell>
+            <div>History body</div>
+          </AppShell>
+        </SaranBatchProvider>
+      </ThemeProvider>,
+    )
+
+    expect(screen.getByText('1 / 2')).toBeInTheDocument()
+    expect(screen.getByRole('progressbar')).toBeInTheDocument()
+
+    resolveSecond({
+      articleId: 302,
+      status: 'no_problem',
+      error: null,
+      processedAt: new Date('2026-12-02T00:00:00.000Z'),
+      saran: [],
+    })
+
+    await waitFor(() => {
+      expect(screen.getByText('2 / 2')).toBeInTheDocument()
+    })
+  })
 })
