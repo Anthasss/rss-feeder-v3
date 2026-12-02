@@ -190,7 +190,7 @@ function createInMemoryCronRepo(
       articleId: number
       status: SaranStatus
       error: string | null
-      processedAt: Date
+      processedAt: Date | null
     }) {
       const article = articles.find((a) => a.id === articleId)
       if (!article) return
