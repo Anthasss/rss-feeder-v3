@@ -960,10 +960,14 @@ describe('ArticlesPage', () => {
     expect(within(pendingRow).getByText('pending')).toBeInTheDocument()
     const completedRow = screen
       .getByRole('button', { name: /completed article/i })
-    expect(within(completedRow).getByText('completed')).toBeInTheDocument()
+    const completedBadge = within(completedRow).getByText('completed')
+    expect(completedBadge).toBeInTheDocument()
+    expect(completedBadge.className).toMatch(/bg-green-/)
     const noProblemRow = screen
       .getByRole('button', { name: /no problem article/i })
-    expect(within(noProblemRow).getByText('no_problem')).toBeInTheDocument()
+    const noProblemBadge = within(noProblemRow).getByText('no_problem')
+    expect(noProblemBadge).toBeInTheDocument()
+    expect(noProblemBadge.className).toMatch(/bg-amber-/)
     const errorRow = screen.getByRole('button', { name: /error article/i })
     expect(within(errorRow).getByText('error')).toBeInTheDocument()
 

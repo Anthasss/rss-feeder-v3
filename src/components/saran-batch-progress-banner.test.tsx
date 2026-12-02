@@ -78,8 +78,8 @@ describe('SaranBatchProgressBanner', () => {
     const errorSwatch = errorItem.querySelector('[aria-hidden="true"]')
     const remainingSwatch = remainingItem.querySelector('[aria-hidden="true"]')
 
-    expect(completedSwatch?.className).toMatch(/emerald|green/)
-    expect(noProblemSwatch?.className).toMatch(/cyan/)
+    expect(completedSwatch?.className).toMatch(/green/)
+    expect(noProblemSwatch?.className).toMatch(/amber/)
     expect(errorSwatch?.className).toMatch(/destructive|red/)
     expect(remainingSwatch?.className).toMatch(/stone|muted/)
   })

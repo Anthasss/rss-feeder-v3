@@ -137,6 +137,17 @@ function getSaranBadgeVariant(
   }
 }
 
+function getSaranBadgeClassName(status: SaranStatus): string | undefined {
+  switch (status) {
+    case 'completed':
+      return 'border-transparent bg-green-600 text-white dark:bg-green-500 dark:text-stone-950'
+    case 'no_problem':
+      return 'border-transparent bg-amber-600 text-white dark:bg-amber-500 dark:text-stone-950'
+    default:
+      return undefined
+  }
+}
+
 function applySaranStatuses(
   prev: ListArticlesResult,
   statusByArticleId: ReadonlyMap<number, SaranStatus>,
@@ -639,6 +650,9 @@ export function ArticlesPage({
                           <Badge variant="secondary">{article.feedTitle}</Badge>
                           <Badge
                             variant={getSaranBadgeVariant(article.saranStatus)}
+                            className={getSaranBadgeClassName(
+                              article.saranStatus,
+                            )}
                           >
                             {article.saranStatus}
                           </Badge>
@@ -724,6 +738,9 @@ export function ArticlesPage({
                   <Badge>{activeDrawerMeta.feedTitle}</Badge>
                   <Badge
                     variant={getSaranBadgeVariant(activeDrawerMeta.saranStatus)}
+                    className={getSaranBadgeClassName(
+                      activeDrawerMeta.saranStatus,
+                    )}
                   >
                     {activeDrawerMeta.saranStatus}
                   </Badge>

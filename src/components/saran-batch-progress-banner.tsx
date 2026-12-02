@@ -44,14 +44,14 @@ export function SaranBatchProgressBanner({
       key: 'completed',
       label: 'completed',
       count: progress.completedCount,
-      swatchClass: 'bg-emerald-600 dark:bg-emerald-500',
+      swatchClass: 'bg-green-600 dark:bg-green-500',
       textClass: 'text-foreground',
     },
     {
       key: 'no_problem',
       label: 'no_problem',
       count: progress.noProblemCount,
-      swatchClass: 'bg-cyan-600 dark:bg-cyan-500',
+      swatchClass: 'bg-amber-600 dark:bg-amber-500',
       textClass: 'text-muted-foreground',
     },
     {
