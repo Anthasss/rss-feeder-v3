@@ -1,6 +1,6 @@
 import { createHash, timingSafeEqual } from 'node:crypto'
-import { asc, eq } from 'drizzle-orm'
-import { feeds, getDb, type Feed } from '@/db'
+import { asc, desc, eq } from 'drizzle-orm'
+import { articles, feeds, getDb, type Feed } from '@/db'
 import type { FetchLike } from '@/lib/feed-fetcher'
 import {
   collectFeed,
@@ -8,12 +8,23 @@ import {
   type CollectionRepository,
 } from './collect-core'
 import type { FetchFeedFn } from './feeds-core'
+import {
+  createDrizzleSaranRepository,
+  generateSaranForArticle,
+  isRateLimitError,
+  SaranRateLimitError,
+  type GenerateSaranFn,
+  type SaranRepository,
+} from './saran-core'
 
 export const DEFAULT_CRON_CONCURRENCY = 5
 export const DEFAULT_CRON_TIMEOUT_MS = 8000
+export const DEFAULT_CRON_SARAN_BATCH_LIMIT = 5
+export const DEFAULT_CRON_SARAN_TIME_BUDGET_MS = 20000
 
-export interface CronRepository extends CollectionRepository {
+export interface CronRepository extends CollectionRepository, SaranRepository {
   listActiveFeeds: () => Promise<Feed[]>
+  listPendingSaranArticleIds: (limit: number) => Promise<number[]>
 }
 
 export interface CronFetchDeps {
@@ -23,6 +34,9 @@ export interface CronFetchDeps {
   timeoutMs?: number
   concurrency?: number
   now?: () => Date
+  generateSaran?: GenerateSaranFn
+  saranBatchLimit?: number
+  saranTimeBudgetMs?: number
 }
 
 export interface CronFeedOutcome {
@@ -33,6 +47,21 @@ export interface CronFeedOutcome {
   errorMessage: string | null
 }
 
+export type CronSaranStopReason =
+  | 'completed'
+  | 'rate_limited'
+  | 'time_budget'
+  | 'missing_api_key'
+
+export interface CronSaranSummary {
+  attemptedCount: number
+  completedCount: number
+  noProblemCount: number
+  errorCount: number
+  generatedSaranCount: number
+  stoppedReason: CronSaranStopReason
+}
+
 export interface CronFetchSummary {
   ok: boolean
   totalActiveFeeds: number
@@ -41,17 +70,29 @@ export interface CronFetchSummary {
   addedCount: number
   skippedCount: number
   results: CronFeedOutcome[]
+  saran: CronSaranSummary
 }
 
 export function createDrizzleCronRepository(db = getDb()): CronRepository {
   return {
     ...createDrizzleCollectionRepository(db),
+    ...createDrizzleSaranRepository(db),
     async listActiveFeeds() {
       return db
         .select()
         .from(feeds)
         .where(eq(feeds.isActive, true))
         .orderBy(asc(feeds.id))
+    },
+    async listPendingSaranArticleIds(limit) {
+      if (limit <= 0) return []
+      const rows = await db
+        .select({ id: articles.id })
+        .from(articles)
+        .where(eq(articles.saranStatus, 'pending'))
+        .orderBy(desc(articles.collectedAt), desc(articles.id))
+        .limit(limit)
+      return rows.map((row) => row.id)
     },
   }
 }
@@ -82,9 +123,87 @@ export function verifyCronSecret(
   return timingSafeEqual(tokenDigest, expectedDigest)
 }
 
+async function runCronSaranBatch(
+  deps: CronFetchDeps,
+  cronStartedAtMs: number,
+): Promise<CronSaranSummary> {
+  if (!deps.generateSaran && !process.env.GEMINI_API_KEY) {
+    return {
+      attemptedCount: 0,
+      completedCount: 0,
+      noProblemCount: 0,
+      errorCount: 0,
+      generatedSaranCount: 0,
+      stoppedReason: 'missing_api_key',
+    }
+  }
+
+  const now = deps.now ?? (() => new Date())
+  const batchLimit = Math.max(
+    0,
+    deps.saranBatchLimit ?? DEFAULT_CRON_SARAN_BATCH_LIMIT,
+  )
+  const timeBudgetMs = Math.max(
+    0,
+    deps.saranTimeBudgetMs ?? DEFAULT_CRON_SARAN_TIME_BUDGET_MS,
+  )
+
+  const summary: CronSaranSummary = {
+    attemptedCount: 0,
+    completedCount: 0,
+    noProblemCount: 0,
+    errorCount: 0,
+    generatedSaranCount: 0,
+    stoppedReason: 'completed',
+  }
+
+  if (batchLimit === 0) {
+    return summary
+  }
+
+  const pendingArticleIds =
+    await deps.repo.listPendingSaranArticleIds(batchLimit)
+
+  for (const articleId of pendingArticleIds) {
+    if (now().getTime() - cronStartedAtMs >= timeBudgetMs) {
+      summary.stoppedReason = 'time_budget'
+      break
+    }
+
+    summary.attemptedCount++
+    try {
+      const result = await generateSaranForArticle(
+        { articleId },
+        {
+          repo: deps.repo,
+          fetch: deps.fetch,
+          generateSaran: deps.generateSaran,
+          now: deps.now,
+        },
+      )
+      if (result.status === 'completed') {
+        summary.completedCount++
+        summary.generatedSaranCount += result.saran.length
+      } else if (result.status === 'no_problem') {
+        summary.noProblemCount++
+      }
+    } catch (error) {
+      if (error instanceof SaranRateLimitError || isRateLimitError(error)) {
+        summary.stoppedReason = 'rate_limited'
+        break
+      }
+      summary.errorCount++
+    }
+  }
+
+  return summary
+}
+
 export async function runCronFetch(
   deps: CronFetchDeps,
 ): Promise<CronFetchSummary> {
+  const now = deps.now ?? (() => new Date())
+  const cronStartedAtMs = now().getTime()
   const activeFeeds = await deps.repo.listActiveFeeds()
   const timeoutMs = deps.timeoutMs ?? DEFAULT_CRON_TIMEOUT_MS
   const concurrency = Math.max(1, deps.concurrency ?? DEFAULT_CRON_CONCURRENCY)
@@ -144,6 +263,8 @@ export async function runCronFetch(
     skippedCount += outcome.skippedCount
   }
 
+  const saran = await runCronSaranBatch(deps, cronStartedAtMs)
+
   return {
     ok: failedCount === 0,
     totalActiveFeeds: activeFeeds.length,
@@ -152,6 +273,7 @@ export async function runCronFetch(
     addedCount,
     skippedCount,
     results,
+    saran,
   }
 }
 
@@ -173,6 +295,9 @@ export async function handleCronFetchRequest(
     timeoutMs: deps.timeoutMs,
     concurrency: deps.concurrency,
     now: deps.now,
+    generateSaran: deps.generateSaran,
+    saranBatchLimit: deps.saranBatchLimit,
+    saranTimeBudgetMs: deps.saranTimeBudgetMs,
   })
 
   return Response.json(summary, { status: 200 })
