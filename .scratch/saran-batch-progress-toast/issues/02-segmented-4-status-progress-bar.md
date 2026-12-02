@@ -4,10 +4,10 @@
 
 **Blocked by:** 01: Persistent global Saran batch context and floating bottom-right toast
 
-**Status:** ready-for-agent
+**Status:** done
 
-- [ ] The toast header displays `processed / total` (where `processed = completed + no_problem + error`) on the left.
-- [ ] An inline color-coded legend next to the count displays the swatch and count for `completed` (green), `no_problem` (blue), `error` (red), and `remaining` (muted stone).
-- [ ] Below the header, a solid flat-color segmented bar renders proportional segments for each non-zero status with small gaps between them, omitting zero-count segments.
-- [ ] The toast and bar segments use `0px` border radius consistent with the Yellowleaves design system.
-- [ ] Segment visibility, proportional counts, and legend labels are verified by component tests.
+- [x] The toast header displays `processed / total` (where `processed = completed + no_problem + error`) on the left.
+- [x] An inline color-coded legend next to the count displays the swatch and count for `completed` (green), `no_problem` (blue), `error` (red), and `remaining` (muted stone).
+- [x] Below the header, a solid flat-color segmented bar renders proportional segments for each non-zero status with small gaps between them, omitting zero-count segments.
+- [x] The toast and bar segments use `0px` border radius consistent with the Yellowleaves design system.
+- [x] Segment visibility, proportional counts, and legend labels are verified by component tests.

@@ -4,11 +4,11 @@
 
 **Blocked by:** None (can start immediately)
 
-**Status:** ready-for-agent
+**Status:** done
 
-- [ ] Starting batch **Saran** generation from the Articles page displays the progress toast in the bottom-right corner above page content.
-- [ ] Navigating between Dashboard, Feeds, Articles, and History keeps the batch running and keeps the floating toast visible with live updates.
-- [ ] Returning to the Articles page while a batch is running keeps the **Generate Saran** button disabled in its running state so duplicate concurrent batches cannot start.
-- [ ] Completed **Articles** update their `saranStatus` on the Articles page list both in real time and when navigating back to the Articles page.
-- [ ] The toast remains visible after completion or a `429` rate-limit pause until the user clicks **Dismiss**.
-- [ ] External behavior is verified via application shell and Articles page tests.
+- [x] Starting batch **Saran** generation from the Articles page displays the progress toast in the bottom-right corner above page content.
+- [x] Navigating between Dashboard, Feeds, Articles, and History keeps the batch running and keeps the floating toast visible with live updates.
+- [x] Returning to the Articles page while a batch is running keeps the **Generate Saran** button disabled in its running state so duplicate concurrent batches cannot start.
+- [x] Completed **Articles** update their `saranStatus` on the Articles page list both in real time and when navigating back to the Articles page.
+- [x] The toast remains visible after completion or a `429` rate-limit pause until the user clicks **Dismiss**.
+- [x] External behavior is verified via application shell and Articles page tests.

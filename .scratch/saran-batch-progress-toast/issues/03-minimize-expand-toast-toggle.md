@@ -4,9 +4,9 @@
 
 **Blocked by:** 01: Persistent global Saran batch context and floating bottom-right toast
 
-**Status:** ready-for-agent
+**Status:** done
 
-- [ ] The expanded floating toast provides a Minimize button that collapses the toast into a compact pill showing the `processed / total` count.
-- [ ] The minimized pill provides an Expand button that restores the full progress toast (legend, segmented bar, alerts, and actions).
-- [ ] Minimized/expanded state persists across in-app route navigation while the toast is active or undismissed.
-- [ ] Minimize and expand interactions are verified by component tests.
+- [x] The expanded floating toast provides a Minimize button that collapses the toast into a compact pill showing the `processed / total` count.
+- [x] The minimized pill provides an Expand button that restores the full progress toast (legend, segmented bar, alerts, and actions).
+- [x] Minimized/expanded state persists across in-app route navigation while the toast is active or undismissed.
+- [x] Minimize and expand interactions are verified by component tests.

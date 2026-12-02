@@ -4,10 +4,10 @@
 
 **Blocked by:** 01: Persistent global Saran batch context and floating bottom-right toast
 
-**Status:** ready-for-agent
+**Status:** done
 
-- [ ] While a batch is running, the floating toast displays a **Stop** button.
-- [ ] Clicking **Stop** allows any in-flight **Article** request to finish, then halts the loop without processing further **Articles**.
-- [ ] If the runner is in its between-request pacing delay when **Stop** is clicked, the delay is cancelled immediately rather than waiting out the timer.
-- [ ] Unprocessed **Articles** remain `pending`, already-saved **Saran** are preserved, and the toast transitions to a stopped state where **Dismiss** is enabled.
-- [ ] Cooperative stop during in-flight execution and during pacing delay is verified by runner unit tests and toast interaction tests.
+- [x] While a batch is running, the floating toast displays a **Stop** button.
+- [x] Clicking **Stop** allows any in-flight **Article** request to finish, then halts the loop without processing further **Articles**.
+- [x] If the runner is in its between-request pacing delay when **Stop** is clicked, the delay is cancelled immediately rather than waiting out the timer.
+- [x] Unprocessed **Articles** remain `pending`, already-saved **Saran** are preserved, and the toast transitions to a stopped state where **Dismiss** is enabled.
+- [x] Cooperative stop during in-flight execution and during pacing delay is verified by runner unit tests and toast interaction tests.
