@@ -6,6 +6,7 @@ export interface SaranBatchProgressBannerProps {
   progress: SaranBatchProgress
   isRunning: boolean
   loadError: string | null
+  onStop?: () => void
   onDismiss: () => void
   className?: string
 }
@@ -17,6 +18,7 @@ export function SaranBatchProgressBanner({
   progress,
   isRunning,
   loadError,
+  onStop,
   onDismiss,
   className,
 }: SaranBatchProgressBannerProps) {
@@ -73,7 +75,9 @@ export function SaranBatchProgressBanner({
           <span className="font-medium text-foreground">
             {progress.total === 0 && progress.status === 'completed'
               ? 'No pending Articles to process.'
-              : `${processed} / ${progress.total}`}
+              : progress.status === 'stopped'
+                ? `${processed} / ${progress.total} (stopped)`
+                : `${processed} / ${progress.total}`}
           </span>
           {progress.total > 0 && (
             <div className="flex flex-wrap items-center gap-2.5">
@@ -98,6 +102,11 @@ export function SaranBatchProgressBanner({
             </div>
           )}
         </div>
+        {isRunning && onStop && (
+          <Button type="button" variant="outline" size="sm" onClick={onStop}>
+            Stop
+          </Button>
+        )}
         {!isRunning && (
           <Button type="button" variant="ghost" size="sm" onClick={onDismiss}>
             Dismiss

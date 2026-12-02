@@ -252,6 +252,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
           progress={saranBatch.progress}
           isRunning={saranBatch.isRunning}
           loadError={saranBatch.loadError}
+          onStop={saranBatch.stopBatchGeneration}
           onDismiss={saranBatch.clearProgress}
           className="fixed bottom-4 right-4 z-40 w-[min(24rem,calc(100vw-2rem))] bg-card shadow-lg"
         />

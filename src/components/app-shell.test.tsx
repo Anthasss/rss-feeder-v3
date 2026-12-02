@@ -474,4 +474,165 @@ describe('ThemeProvider & AppShell', () => {
       screen.queryByRole('region', { name: /saran batch progress/i }),
     ).not.toBeInTheDocument()
   })
+
+  it('shows Stop while running, finishes in-flight Article cleanly on Stop, skips remaining, and enables Dismiss', async () => {
+    const listPendingArticleIds = vi.fn().mockResolvedValue([301, 302, 303])
+
+    let resolveFirst!: (value: {
+      articleId: number
+      status: 'completed'
+      error: null
+      processedAt: Date
+      saran: never[]
+    }) => void
+    const generateArticleSaran = vi.fn((articleId: number) => {
+      if (articleId === 301) {
+        return new Promise<{
+          articleId: number
+          status: 'completed'
+          error: null
+          processedAt: Date
+          saran: never[]
+        }>((resolve) => {
+          resolveFirst = resolve
+        })
+      }
+      return Promise.resolve({
+        articleId,
+        status: 'completed' as const,
+        error: null,
+        processedAt: new Date('2026-12-02T00:00:00.000Z'),
+        saran: [],
+      })
+    })
+
+    function BatchTrigger() {
+      const { startBatchGeneration } = useSaranBatch()
+      return (
+        <button type="button" onClick={() => void startBatchGeneration()}>
+          Start Batch
+        </button>
+      )
+    }
+
+    render(
+      <ThemeProvider>
+        <SaranBatchProvider
+          pacingMs={0}
+          listPendingArticleIds={listPendingArticleIds}
+          generateArticleSaran={generateArticleSaran}
+        >
+          <AppShell>
+            <BatchTrigger />
+          </AppShell>
+        </SaranBatchProvider>
+      </ThemeProvider>,
+    )
+
+    fireEvent.click(screen.getByRole('button', { name: /start batch/i }))
+
+    const toast = await screen.findByRole('region', {
+      name: /saran batch progress/i,
+    })
+    const stopButton = screen.getByRole('button', { name: /stop/i })
+    expect(stopButton).toBeInTheDocument()
+    expect(
+      screen.queryByRole('button', { name: /dismiss/i }),
+    ).not.toBeInTheDocument()
+
+    // Click Stop while article 301 is still in-flight
+    fireEvent.click(stopButton)
+
+    // Finish in-flight article 301
+    resolveFirst({
+      articleId: 301,
+      status: 'completed',
+      error: null,
+      processedAt: new Date('2026-12-02T00:00:00.000Z'),
+      saran: [],
+    })
+
+    await waitFor(() => {
+      expect(toast).toHaveTextContent(/stopped/i)
+      expect(toast).toHaveTextContent(/1\s*\/\s*3/)
+      expect(toast).toHaveTextContent(/1 completed/i)
+      expect(
+        screen.getByRole('button', { name: /dismiss/i }),
+      ).toBeInTheDocument()
+    })
+
+    expect(generateArticleSaran).toHaveBeenCalledTimes(1)
+    expect(generateArticleSaran).toHaveBeenCalledWith(301)
+    expect(
+      screen.queryByRole('button', { name: /stop/i }),
+    ).not.toBeInTheDocument()
+
+    fireEvent.click(screen.getByRole('button', { name: /dismiss/i }))
+    expect(
+      screen.queryByRole('region', { name: /saran batch progress/i }),
+    ).not.toBeInTheDocument()
+  })
+
+  it('cancels the pacing delay immediately when Stop is clicked on the floating toast', async () => {
+    vi.useFakeTimers()
+    try {
+      const listPendingArticleIds = vi.fn().mockResolvedValue([401, 402])
+      const generateArticleSaran = vi.fn(async (articleId: number) => ({
+        articleId,
+        status: 'completed' as const,
+        error: null,
+        processedAt: new Date('2026-12-02T00:00:00.000Z'),
+        saran: [],
+      }))
+
+      function BatchTrigger() {
+        const { startBatchGeneration } = useSaranBatch()
+        return (
+          <button type="button" onClick={() => void startBatchGeneration()}>
+            Start Batch
+          </button>
+        )
+      }
+
+      render(
+        <ThemeProvider>
+          <SaranBatchProvider
+            pacingMs={4300}
+            listPendingArticleIds={listPendingArticleIds}
+            generateArticleSaran={generateArticleSaran}
+          >
+            <AppShell>
+              <BatchTrigger />
+            </AppShell>
+          </SaranBatchProvider>
+        </ThemeProvider>,
+      )
+
+      fireEvent.click(screen.getByRole('button', { name: /start batch/i }))
+
+      // Flush microtasks so listPendingArticleIds + article 401 resolve and runner enters 4.3s sleep
+      await vi.waitFor(() => {
+        expect(generateArticleSaran).toHaveBeenCalledTimes(1)
+      })
+
+      const stopButton = screen.getByRole('button', { name: /stop/i })
+      fireEvent.click(stopButton)
+
+      // Without advancing the 4.3s timer, toast should transition to stopped & show Dismiss
+      await vi.waitFor(() => {
+        const toast = screen.getByRole('region', {
+          name: /saran batch progress/i,
+        })
+        expect(toast).toHaveTextContent(/stopped/i)
+        expect(toast).toHaveTextContent(/1\s*\/\s*2/)
+        expect(
+          screen.getByRole('button', { name: /dismiss/i }),
+        ).toBeInTheDocument()
+      })
+
+      expect(generateArticleSaran).toHaveBeenCalledTimes(1)
+    } finally {
+      vi.useRealTimers()
+    }
+  })
 })

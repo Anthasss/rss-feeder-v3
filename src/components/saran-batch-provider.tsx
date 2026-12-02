@@ -34,6 +34,7 @@ export interface SaranBatchContextValue {
   startBatchGeneration: (options?: {
     pacingMs?: number
   }) => Promise<SaranBatchProgress | null>
+  stopBatchGeneration: () => void
   clearProgress: () => void
   subscribeArticleDone: (listener: SaranArticleDoneListener) => () => void
 }
@@ -65,6 +66,7 @@ export function SaranBatchProvider({
     React.useState<ReadonlyMap<number, SaranStatus>>(() => new Map())
 
   const isRunningRef = React.useRef(false)
+  const abortControllerRef = React.useRef<AbortController | null>(null)
   const listPendingRef = React.useRef(listPendingArticleIds)
   listPendingRef.current = listPendingArticleIds
 
@@ -92,6 +94,8 @@ export function SaranBatchProvider({
     }): Promise<SaranBatchProgress | null> => {
       if (isRunningRef.current) return null
       isRunningRef.current = true
+      const controller = new AbortController()
+      abortControllerRef.current = controller
       setIsRunning(true)
       setLoadError(null)
       setCompletedArticleStatuses(new Map())
@@ -104,6 +108,7 @@ export function SaranBatchProvider({
           {
             pacingMs: overrideOptions?.pacingMs ?? pacingMs,
             sleep: sleepRef.current,
+            signal: controller.signal,
             onProgress: (next) => {
               setProgress(next)
             },
@@ -127,12 +132,17 @@ export function SaranBatchProvider({
         setLoadError(message)
         return null
       } finally {
+        abortControllerRef.current = null
         isRunningRef.current = false
         setIsRunning(false)
       }
     },
     [pacingMs],
   )
+
+  const stopBatchGeneration = React.useCallback(() => {
+    abortControllerRef.current?.abort()
+  }, [])
 
   const clearProgress = React.useCallback(() => {
     if (isRunningRef.current) return
@@ -148,6 +158,7 @@ export function SaranBatchProvider({
       loadError,
       completedArticleStatuses,
       startBatchGeneration,
+      stopBatchGeneration,
       clearProgress,
       subscribeArticleDone,
     }),
@@ -157,6 +168,7 @@ export function SaranBatchProvider({
       loadError,
       completedArticleStatuses,
       startBatchGeneration,
+      stopBatchGeneration,
       clearProgress,
       subscribeArticleDone,
     ],
