@@ -1,5 +1,5 @@
 import { GoogleGenAI, Type, type Schema } from '@google/genai'
-import { eq } from 'drizzle-orm'
+import { asc, eq } from 'drizzle-orm'
 import {
   articles,
   getDb,
@@ -10,6 +10,9 @@ import {
 } from '@/db'
 import { scrapeArticleText } from '@/lib/article-scraper'
 import type { FetchLike } from '@/lib/feed-fetcher'
+import { isRateLimitError } from '@/lib/rate-limit'
+
+export { isRateLimitError }
 
 export const DEFAULT_GEMINI_MODEL = 'gemini-3.5-flash-lite'
 export const MIN_SARAN_PER_ARTICLE = 1
@@ -129,6 +132,7 @@ export type GenerateSaranFn = (
 
 export interface SaranRepository {
   findArticleForSaran: (articleId: number) => Promise<Article | null>
+  listPendingArticleIds: () => Promise<number[]>
   saveCompletedSaran: (params: {
     articleId: number
     items: ValidatedSaranInput[]
@@ -327,16 +331,6 @@ export function filterAndValidateSaran(params: {
   return rows
 }
 
-export function isRateLimitError(error: unknown): boolean {
-  if (!error) return false
-  if (typeof error === 'object' && 'status' in error && error.status === 429) {
-    return true
-  }
-  const message =
-    error instanceof Error ? error.message : typeof error === 'string' ? error : ''
-  return message.includes('429') || message.includes('RESOURCE_EXHAUSTED')
-}
-
 export function createGeminiSaranGenerator(
   options: { apiKey?: string; model?: string } = {},
 ): GenerateSaranFn {
@@ -401,6 +395,15 @@ export function createDrizzleSaranRepository(db = getDb()): SaranRepository {
       return row ?? null
     },
 
+    async listPendingArticleIds() {
+      const rows = await db
+        .select({ id: articles.id })
+        .from(articles)
+        .where(eq(articles.saranStatus, 'pending'))
+        .orderBy(asc(articles.id))
+      return rows.map((row) => row.id)
+    },
+
     async saveCompletedSaran({ articleId, items, processedAt }) {
       await db.delete(saran).where(eq(saran.articleId, articleId))
       const inserted = await db
@@ -445,6 +448,15 @@ export function createDrizzleSaranRepository(db = getDb()): SaranRepository {
 function formatArticleDate(article: Article): string {
   const dt = article.publishedAt ?? article.collectedAt
   return dt.toISOString().slice(0, 10)
+}
+
+/**
+ * Returns the ordered list of Article IDs whose saranStatus is 'pending'.
+ */
+export async function listPendingArticleIds(
+  repo: Pick<SaranRepository, 'listPendingArticleIds'>,
+): Promise<number[]> {
+  return repo.listPendingArticleIds()
 }
 
 /**

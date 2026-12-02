@@ -19,6 +19,7 @@ const mockListArticlesFn = vi.fn()
 const mockGetArticleFn = vi.fn()
 const mockListFeedsFn = vi.fn()
 const mockGenerateArticleSaranFn = vi.fn()
+const mockListPendingSaranArticleIdsFn = vi.fn()
 
 vi.mock('@tanstack/react-router', () => ({
   createFileRoute: () => (opts: Record<string, unknown>) => opts,
@@ -35,6 +36,7 @@ vi.mock('@/server/feeds', () => ({
 
 vi.mock('@/server/saran', () => ({
   generateArticleSaranFn: (args: unknown) => mockGenerateArticleSaranFn(args),
+  listPendingSaranArticleIdsFn: () => mockListPendingSaranArticleIdsFn(),
 }))
 
 import { ArticlesPage } from './articles'
@@ -93,6 +95,7 @@ describe('ArticlesPage', () => {
     mockGetArticleFn.mockReset()
     mockListFeedsFn.mockReset()
     mockGenerateArticleSaranFn.mockReset()
+    mockListPendingSaranArticleIdsFn.mockReset()
   })
 
   afterEach(() => {
@@ -726,5 +729,120 @@ describe('ArticlesPage', () => {
     expect(
       drawer.queryByRole('button', { name: /generate saran/i }),
     ).not.toBeInTheDocument()
+  })
+
+  it('fans out batch Generate Saran for pending Articles with live progress counts', async () => {
+    const articles = [
+      makeArticle({ id: 101, title: 'Pending One', saranStatus: 'pending' }),
+      makeArticle({ id: 102, title: 'Pending Two', saranStatus: 'pending' }),
+      makeArticle({ id: 103, title: 'Pending Three', saranStatus: 'pending' }),
+    ]
+
+    mockListPendingSaranArticleIdsFn.mockResolvedValue([101, 102, 103])
+    mockGenerateArticleSaranFn.mockImplementation(
+      async ({ data }: { data: { articleId: number } }) => {
+        if (data.articleId === 101) {
+          return {
+            articleId: 101,
+            status: 'completed',
+            error: null,
+            processedAt: new Date('2026-12-02T00:00:00.000Z'),
+            saran: [],
+          }
+        }
+        if (data.articleId === 102) {
+          return {
+            articleId: 102,
+            status: 'no_problem',
+            error: null,
+            processedAt: new Date('2026-12-02T00:00:00.000Z'),
+            saran: [],
+          }
+        }
+        throw new Error('Scrape failed')
+      },
+    )
+
+    render(
+      <ArticlesPage
+        initialArticles={makeListResult(articles)}
+        initialFeeds={[makeFeed()]}
+        saranPacingMs={0}
+      />,
+    )
+
+    fireEvent.click(screen.getByRole('button', { name: /generate saran/i }))
+
+    await waitFor(() => {
+      expect(mockListPendingSaranArticleIdsFn).toHaveBeenCalledTimes(1)
+      expect(mockGenerateArticleSaranFn).toHaveBeenCalledTimes(3)
+    })
+
+    expect(mockGenerateArticleSaranFn).toHaveBeenNthCalledWith(1, {
+      data: { articleId: 101 },
+    })
+    expect(mockGenerateArticleSaranFn).toHaveBeenNthCalledWith(2, {
+      data: { articleId: 102 },
+    })
+    expect(mockGenerateArticleSaranFn).toHaveBeenNthCalledWith(3, {
+      data: { articleId: 103 },
+    })
+
+    const progressRegion = screen.getByRole('region', {
+      name: /saran batch progress/i,
+    })
+    expect(within(progressRegion).getByText(/3\s*\/\s*3/)).toBeInTheDocument()
+    expect(within(progressRegion).getByText(/1 completed/i)).toBeInTheDocument()
+    expect(
+      within(progressRegion).getByText(/1 no_problem/i),
+    ).toBeInTheDocument()
+    expect(within(progressRegion).getByText(/1 error/i)).toBeInTheDocument()
+  })
+
+  it('stops batch Generate Saran immediately on 429 and displays rate-limit pause message', async () => {
+    const articles = [
+      makeArticle({ id: 201, title: 'Pending A', saranStatus: 'pending' }),
+      makeArticle({ id: 202, title: 'Pending B', saranStatus: 'pending' }),
+      makeArticle({ id: 203, title: 'Pending C', saranStatus: 'pending' }),
+    ]
+
+    mockListPendingSaranArticleIdsFn.mockResolvedValue([201, 202, 203])
+    mockGenerateArticleSaranFn.mockImplementation(
+      async ({ data }: { data: { articleId: number } }) => {
+        if (data.articleId === 201) {
+          return {
+            articleId: 201,
+            status: 'completed',
+            error: null,
+            processedAt: new Date('2026-12-02T00:00:00.000Z'),
+            saran: [],
+          }
+        }
+        throw new Error('429 RESOURCE_EXHAUSTED: Quota exceeded')
+      },
+    )
+
+    render(
+      <ArticlesPage
+        initialArticles={makeListResult(articles)}
+        initialFeeds={[makeFeed()]}
+        saranPacingMs={0}
+      />,
+    )
+
+    fireEvent.click(screen.getByRole('button', { name: /generate saran/i }))
+
+    await waitFor(() => {
+      expect(mockGenerateArticleSaranFn).toHaveBeenCalledTimes(2)
+    })
+
+    const alert = await screen.findByRole('alert')
+    expect(alert).toHaveTextContent(/429|rate limit/i)
+
+    const progressRegion = screen.getByRole('region', {
+      name: /saran batch progress/i,
+    })
+    expect(within(progressRegion).getByText(/1\s*\/\s*3/)).toBeInTheDocument()
+    expect(within(progressRegion).getByText(/1 completed/i)).toBeInTheDocument()
   })
 })

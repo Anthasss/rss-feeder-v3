@@ -17,6 +17,7 @@ import {
   CardHeader,
 } from '@/components/ui/card'
 import type { Feed, SaranStatus } from '@/db/schema'
+import { useFanoutSaran } from '@/hooks/use-fanout-saran'
 import { formatGmt8Timestamp } from '@/lib/date-time'
 import {
   getArticleFn,
@@ -121,11 +122,13 @@ function getSaranBadgeVariant(
 export interface ArticlesPageProps {
   initialArticles?: ListArticlesResult
   initialFeeds?: Feed[]
+  saranPacingMs?: number
 }
 
 export function ArticlesPage({
   initialArticles = EMPTY_ARTICLES_RESULT,
   initialFeeds = [],
+  saranPacingMs,
 }: ArticlesPageProps) {
   const [articlesResult, setArticlesResult] =
     React.useState<ListArticlesResult>(initialArticles)
@@ -149,6 +152,24 @@ export function ArticlesPage({
   const detailSeqRef = React.useRef(0)
 
   const feeds = initialFeeds
+
+  const {
+    progress: saranBatch,
+    isRunning: isBatchGeneratingSaran,
+    loadError: saranBatchLoadError,
+    startBatchGeneration,
+    clearProgress: clearSaranBatchProgress,
+  } = useFanoutSaran({
+    pacingMs: saranPacingMs,
+    onArticleDone: (articleId, result) => {
+      setArticlesResult((prev) => ({
+        ...prev,
+        items: prev.items.map((item) =>
+          item.id === articleId ? { ...item, saranStatus: result.status } : item,
+        ),
+      }))
+    },
+  })
 
   const closeArticleDrawer = React.useCallback(() => {
     detailSeqRef.current += 1
@@ -370,7 +391,7 @@ export function ArticlesPage({
             {feeds.length === 1 ? 'Feed' : 'Feeds'}.
           </p>
         </div>
-        <div className="flex items-baseline gap-2.5 text-sm text-muted-foreground">
+        <div className="flex flex-wrap items-center gap-3 text-sm text-muted-foreground">
           <span>
             {articlesResult.totalCount}{' '}
             {articlesResult.totalCount === 1 ? 'Article' : 'Articles'} matched
@@ -378,8 +399,82 @@ export function ArticlesPage({
           {isLoading && (
             <span className="font-mono text-xs text-primary">Loading...</span>
           )}
+          <Button
+            type="button"
+            variant="default"
+            size="sm"
+            disabled={isBatchGeneratingSaran}
+            onClick={() => void startBatchGeneration()}
+          >
+            <Sparkles
+              className={`h-3.5 w-3.5 ${isBatchGeneratingSaran ? 'animate-pulse' : ''}`}
+            />
+            {isBatchGeneratingSaran ? 'Generating Saran...' : 'Generate Saran'}
+          </Button>
         </div>
       </div>
+
+      {(saranBatch.status !== 'idle' || saranBatchLoadError) && (
+        <section
+          aria-label="Saran batch progress"
+          className="space-y-2 border border-border bg-secondary/30 p-3 text-xs"
+        >
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <div className="flex flex-wrap items-center gap-3 font-mono">
+              <span className="font-medium text-foreground">
+                {saranBatch.total === 0 && saranBatch.status === 'completed'
+                  ? 'No pending Articles to process.'
+                  : `Saran Batch: ${saranBatch.processed} / ${saranBatch.total} processed`}
+              </span>
+              {saranBatch.total > 0 && (
+                <>
+                  <span className="text-foreground">
+                    {saranBatch.completedCount} completed
+                  </span>
+                  <span className="text-muted-foreground">
+                    {saranBatch.noProblemCount} no_problem
+                  </span>
+                  <span
+                    className={
+                      saranBatch.errorCount > 0
+                        ? 'text-destructive'
+                        : 'text-muted-foreground'
+                    }
+                  >
+                    {saranBatch.errorCount} error
+                  </span>
+                </>
+              )}
+            </div>
+            {!isBatchGeneratingSaran && (
+              <Button
+                type="button"
+                variant="ghost"
+                size="sm"
+                onClick={clearSaranBatchProgress}
+              >
+                Dismiss
+              </Button>
+            )}
+          </div>
+          {saranBatch.rateLimitMessage && (
+            <p
+              role="alert"
+              className="border border-destructive/50 bg-destructive/10 px-3 py-2 text-destructive"
+            >
+              {saranBatch.rateLimitMessage}
+            </p>
+          )}
+          {saranBatchLoadError && (
+            <p
+              role="alert"
+              className="border border-destructive/50 bg-destructive/10 px-3 py-2 text-destructive"
+            >
+              {saranBatchLoadError}
+            </p>
+          )}
+        </section>
+      )}
 
       <Card>
         <CardHeader className="border-b border-border">
