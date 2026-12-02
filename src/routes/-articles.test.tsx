@@ -973,16 +973,16 @@ describe('ArticlesPage', () => {
       within(statusSelect).getByRole('option', { name: /all/i }),
     ).toBeInTheDocument()
     expect(
-      within(statusSelect).getByRole('option', { name: 'pending' }),
+      within(statusSelect).getByRole('option', { name: 'Pending' }),
     ).toBeInTheDocument()
     expect(
-      within(statusSelect).getByRole('option', { name: 'completed' }),
+      within(statusSelect).getByRole('option', { name: 'Completed' }),
     ).toBeInTheDocument()
     expect(
-      within(statusSelect).getByRole('option', { name: 'no_problem' }),
+      within(statusSelect).getByRole('option', { name: 'No Problem' }),
     ).toBeInTheDocument()
     expect(
-      within(statusSelect).getByRole('option', { name: 'error' }),
+      within(statusSelect).getByRole('option', { name: 'Error' }),
     ).toBeInTheDocument()
 
     fireEvent.change(statusSelect, { target: { value: 'completed' } })

@@ -535,10 +535,10 @@ export function ArticlesPage({
                 className={`${INPUT_CLASS} w-auto`}
               >
                 <option value="all">All Statuses</option>
-                <option value="pending">pending</option>
-                <option value="completed">completed</option>
-                <option value="no_problem">no_problem</option>
-                <option value="error">error</option>
+                <option value="pending">Pending</option>
+                <option value="completed">Completed</option>
+                <option value="no_problem">No Problem</option>
+                <option value="error">Error</option>
               </select>
 
               <div className="flex items-center gap-1.5">

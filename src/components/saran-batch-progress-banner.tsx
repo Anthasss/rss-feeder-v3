@@ -51,7 +51,7 @@ export function SaranBatchProgressBanner({
       key: 'no_problem',
       label: 'no_problem',
       count: progress.noProblemCount,
-      swatchClass: 'bg-blue-600 dark:bg-blue-500',
+      swatchClass: 'bg-cyan-600 dark:bg-cyan-500',
       textClass: 'text-muted-foreground',
     },
     {
