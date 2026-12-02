@@ -43,10 +43,10 @@ WITH normalized AS (
             regexp_replace(btrim("url"), '#.*$', '') AS no_frag
           FROM "articles"
           WHERE "url" IS NOT NULL
-        ) AS step1
-      ) AS step2
-    ) AS step3
-  ) AS step4
+        ) AS stripped_fragment
+      ) AS split_query
+    ) AS trimmed_path
+  ) AS cleaned_url_parts
 )
 UPDATE "articles"
 SET "url" = normalized.clean_url

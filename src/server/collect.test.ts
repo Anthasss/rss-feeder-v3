@@ -438,7 +438,7 @@ describe('collectFeed', () => {
     })
   })
 
-  it('skips intra-batch duplicate URLs within a single Fetch Run and keeps the first item', async () => {
+  it('skips intra-batch duplicate URLs within a single Fetch Run and keeps the first article', async () => {
     const feed = makeFeed()
     const { repo, articles: storedArticles, fetchRuns } =
       createInMemoryCollectionRepo([feed])
