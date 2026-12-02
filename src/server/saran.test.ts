@@ -5,6 +5,7 @@ import {
   SaranAlreadyProcessedError,
   SaranNotFoundError,
   SaranRateLimitError,
+  SaranServiceUnavailableError,
   SaranValidationError,
   filterAndValidateSaran,
   generateSaranForArticle,
@@ -81,7 +82,7 @@ function createInMemorySaranRepo(initialArticles: Article[] = []): {
       articleId: number
       status: SaranStatus
       error: string | null
-      processedAt: Date
+      processedAt: Date | null
     }) {
       const article = articles.get(articleId)
       if (!article) throw new Error('Article missing')
@@ -329,6 +330,74 @@ describe('generateSaranForArticle', () => {
     ).rejects.toThrow(SaranRateLimitError)
 
     expect(articles.get(41)?.saranStatus).toBe('pending')
+  })
+
+  it('throws SaranServiceUnavailableError on 503 without retrying and leaves pending Article pending', async () => {
+    const statusErrArticle = makeArticle({ id: 42, url: null })
+    const messageErrArticle = makeArticle({ id: 43, url: null })
+    const { repo, articles } = createInMemorySaranRepo([
+      statusErrArticle,
+      messageErrArticle,
+    ])
+
+    const generateStatus503 = vi.fn(async () => {
+      throw Object.assign(new Error('Model overloaded'), { status: 503 })
+    })
+
+    await expect(
+      generateSaranForArticle(
+        { articleId: 42 },
+        { repo, generateSaran: generateStatus503 },
+      ),
+    ).rejects.toThrow(SaranServiceUnavailableError)
+
+    expect(generateStatus503).toHaveBeenCalledTimes(1)
+    expect(articles.get(42)?.saranStatus).toBe('pending')
+    expect(articles.get(42)?.saranError).toBeNull()
+    expect(articles.get(42)?.saranProcessedAt).toBeNull()
+
+    const generateUnavailableMsg = vi.fn(async () => {
+      throw new Error('503 UNAVAILABLE: High demand')
+    })
+
+    const caught = await generateSaranForArticle(
+      { articleId: 43 },
+      { repo, generateSaran: generateUnavailableMsg },
+    ).catch((err) => err)
+
+    expect(caught).toBeInstanceOf(SaranServiceUnavailableError)
+    expect(caught.status).toBe(503)
+    expect(generateUnavailableMsg).toHaveBeenCalledTimes(1)
+    expect(articles.get(43)?.saranStatus).toBe('pending')
+    expect(articles.get(43)?.saranError).toBeNull()
+    expect(articles.get(43)?.saranProcessedAt).toBeNull()
+  })
+
+  it('resets a retried error Article to pending with cleared error metadata when hitting 503', async () => {
+    const errored = makeArticle({
+      id: 44,
+      url: null,
+      saranStatus: 'error',
+      saranError: 'Previous timeout',
+      saranProcessedAt: new Date('2026-11-30T12:00:00Z'),
+    })
+    const { repo, articles } = createInMemorySaranRepo([errored])
+
+    const generateSaran = vi.fn(async () => {
+      throw new Error('UNAVAILABLE: server busy')
+    })
+
+    await expect(
+      generateSaranForArticle(
+        { articleId: 44, retry: true },
+        { repo, generateSaran },
+      ),
+    ).rejects.toThrow(SaranServiceUnavailableError)
+
+    expect(generateSaran).toHaveBeenCalledTimes(1)
+    expect(articles.get(44)?.saranStatus).toBe('pending')
+    expect(articles.get(44)?.saranError).toBeNull()
+    expect(articles.get(44)?.saranProcessedAt).toBeNull()
   })
 
   it('throws SaranNotFoundError for unknown articleId', async () => {
