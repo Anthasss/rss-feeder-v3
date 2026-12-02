@@ -9,7 +9,7 @@ An RSS or Atom subscription identified by its URL, which can be active or disabl
 _Avoid_: Source, channel, subscription
 
 **Article**:
-A single published entry collected from a **Feed**, uniquely identified within that **Feed** so duplicates are never stored.
+A single published entry collected from a **Feed**, uniquely identified across the workspace by its canonical URL (or within its **Feed** when no URL is present) so duplicates are never stored.
 _Avoid_: Item, post, entry, story
 
 **Fetch Run**:
