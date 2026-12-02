@@ -137,6 +137,22 @@ function getSaranBadgeVariant(
   }
 }
 
+function applySaranStatuses(
+  prev: ListArticlesResult,
+  statusByArticleId: ReadonlyMap<number, SaranStatus>,
+): ListArticlesResult {
+  let changed = false
+  const nextItems = prev.items.map((article) => {
+    const nextStatus = statusByArticleId.get(article.id)
+    if (nextStatus && nextStatus !== article.saranStatus) {
+      changed = true
+      return { ...article, saranStatus: nextStatus }
+    }
+    return article
+  })
+  return changed ? { ...prev, items: nextItems } : prev
+}
+
 export interface ArticlesPageProps {
   initialArticles?: ListArticlesResult
   initialFeeds?: Feed[]
@@ -184,28 +200,16 @@ export function ArticlesPage({
 
   React.useEffect(() => {
     if (completedArticleStatuses.size === 0) return
-    setArticlesResult((prev) => {
-      let changed = false
-      const nextItems = prev.items.map((item) => {
-        const nextStatus = completedArticleStatuses.get(item.id)
-        if (nextStatus && nextStatus !== item.saranStatus) {
-          changed = true
-          return { ...item, saranStatus: nextStatus }
-        }
-        return item
-      })
-      return changed ? { ...prev, items: nextItems } : prev
-    })
-  }, [completedArticleStatuses, initialArticles])
+    setArticlesResult((prev) =>
+      applySaranStatuses(prev, completedArticleStatuses),
+    )
+  }, [completedArticleStatuses])
 
   React.useEffect(() => {
     return subscribeArticleDone((articleId, result) => {
-      setArticlesResult((prev) => ({
-        ...prev,
-        items: prev.items.map((item) =>
-          item.id === articleId ? { ...item, saranStatus: result.status } : item,
-        ),
-      }))
+      setArticlesResult((prev) =>
+        applySaranStatuses(prev, new Map([[articleId, result.status]])),
+      )
     })
   }, [subscribeArticleDone])
 
