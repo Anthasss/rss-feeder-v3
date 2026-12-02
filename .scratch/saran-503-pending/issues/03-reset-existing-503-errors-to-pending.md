@@ -4,8 +4,8 @@
 
 **Blocked by:** None (can start immediately)
 
-**Status:** ready-for-agent
+**Status:** done
 
-- [ ] SQL migration updates `articles` where `saran_status = 'error'` and (`saran_error ILIKE '%503%'` or `saran_error ILIKE '%UNAVAILABLE%'`) to `saran_status = 'pending'`, `saran_error = NULL`, `saran_processed_at = NULL`
-- [ ] Unrelated `error` **Articles** (not matching `503` or `UNAVAILABLE`) remain `error`
-- [ ] Migration is registered in the Drizzle migration journal and applies cleanly
+- [x] SQL migration updates `articles` where `saran_status = 'error'` and (`saran_error ILIKE '%503%'` or `saran_error ILIKE '%UNAVAILABLE%'`) to `saran_status = 'pending'`, `saran_error = NULL`, `saran_processed_at = NULL`
+- [x] Unrelated `error` **Articles** (not matching `503` or `UNAVAILABLE`) remain `error`
+- [x] Migration is registered in the Drizzle migration journal and applies cleanly

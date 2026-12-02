@@ -4,10 +4,10 @@
 
 **Blocked by:** 01: Keep single-Article Saran generation pending on Gemini 503
 
-**Status:** ready-for-agent
+**Status:** done
 
-- [ ] Cron **Saran** processing catches `SaranServiceUnavailableError` (or `503`-classified errors), does not increment `errorCount`, leaves the affected **Article** `pending`, and continues processing subsequent **Articles**
-- [ ] UI batch fanout catches `503` errors, does not increment `errorCount`, does not pause the batch, and continues processing subsequent **Articles**
-- [ ] Existing `CronSaranSummary` and `SaranBatchProgress` shapes remain unchanged
-- [ ] Existing `429` (`rate_limited` / `paused_rate_limit`) behavior remains unchanged
-- [ ] Covered by unit tests for both cron **Saran** processing and UI batch fanout
+- [x] Cron **Saran** processing catches `SaranServiceUnavailableError` (or `503`-classified errors), does not increment `errorCount`, leaves the affected **Article** `pending`, and continues processing subsequent **Articles**
+- [x] UI batch fanout catches `503` errors, does not increment `errorCount`, does not pause the batch, and continues processing subsequent **Articles**
+- [x] Existing `CronSaranSummary` and `SaranBatchProgress` shapes remain unchanged
+- [x] Existing `429` (`rate_limited` / `paused_rate_limit`) behavior remains unchanged
+- [x] Covered by unit tests for both cron **Saran** processing and UI batch fanout
