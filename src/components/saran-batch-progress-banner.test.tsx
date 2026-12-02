@@ -47,7 +47,7 @@ describe('SaranBatchProgressBanner', () => {
     expect(region).toHaveTextContent('6 / 10')
   })
 
-  it('renders inline color-coded legend with swatches and counts for completed, no_problem, error, and remaining', () => {
+  it('renders inline color-coded legend with swatches and counts for completed, no_problem, and error without remaining', () => {
     render(
       <SaranBatchProgressBanner
         progress={makeProgress({
@@ -66,22 +66,19 @@ describe('SaranBatchProgressBanner', () => {
     const completedItem = screen.getByText('3 completed')
     const noProblemItem = screen.getByText('2 no_problem')
     const errorItem = screen.getByText('1 error')
-    const remainingItem = screen.getByText('4 remaining')
 
     expect(completedItem).toBeInTheDocument()
     expect(noProblemItem).toBeInTheDocument()
     expect(errorItem).toBeInTheDocument()
-    expect(remainingItem).toBeInTheDocument()
+    expect(screen.queryByText(/remaining/i)).not.toBeInTheDocument()
 
     const completedSwatch = completedItem.querySelector('[aria-hidden="true"]')
     const noProblemSwatch = noProblemItem.querySelector('[aria-hidden="true"]')
     const errorSwatch = errorItem.querySelector('[aria-hidden="true"]')
-    const remainingSwatch = remainingItem.querySelector('[aria-hidden="true"]')
 
     expect(completedSwatch?.className).toMatch(/green/)
     expect(noProblemSwatch?.className).toMatch(/amber/)
     expect(errorSwatch?.className).toMatch(/destructive|red/)
-    expect(remainingSwatch?.className).toMatch(/stone|muted/)
   })
 
   it('renders proportional solid segments with gaps for non-zero statuses and omits zero-count segments', () => {
@@ -222,5 +219,39 @@ describe('SaranBatchProgressBanner', () => {
     expect(
       screen.getByRole('button', { name: /minimize/i }),
     ).toBeInTheDocument()
+  })
+
+  it('places Minimize to the left of icon-only Stop/Dismiss with popover descriptions on the right', () => {
+    const { rerender } = render(
+      <SaranBatchProgressBanner
+        progress={makeProgress()}
+        isRunning={true}
+        loadError={null}
+        onStop={vi.fn()}
+        onDismiss={vi.fn()}
+      />,
+    )
+
+    const buttonsRunning = screen.getAllByRole('button')
+    expect(buttonsRunning[0]).toHaveAccessibleName('Minimize')
+    expect(buttonsRunning[1]).toHaveAccessibleName('Stop')
+    expect(buttonsRunning[1]).toHaveTextContent('')
+    expect(buttonsRunning[1]).toHaveAccessibleDescription('Stop batch processing')
+
+    rerender(
+      <SaranBatchProgressBanner
+        progress={makeProgress({ status: 'completed' })}
+        isRunning={false}
+        loadError={null}
+        onStop={vi.fn()}
+        onDismiss={vi.fn()}
+      />,
+    )
+
+    const buttonsIdle = screen.getAllByRole('button')
+    expect(buttonsIdle[0]).toHaveAccessibleName('Minimize')
+    expect(buttonsIdle[1]).toHaveAccessibleName('Dismiss')
+    expect(buttonsIdle[1]).toHaveTextContent('')
+    expect(buttonsIdle[1]).toHaveAccessibleDescription('Dismiss progress')
   })
 })

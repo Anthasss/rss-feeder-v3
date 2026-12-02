@@ -1,5 +1,5 @@
 import * as React from 'react'
-import { Maximize2, Minimize2 } from 'lucide-react'
+import { Maximize2, Minimize2, Square, X } from 'lucide-react'
 import { Button } from '@/components/ui/button'
 import { cn } from '@/lib/utils'
 import type { SaranBatchProgress } from '@/lib/fanout-saran'
@@ -13,6 +13,45 @@ export interface SaranBatchProgressBannerProps {
   isMinimized?: boolean
   onToggleMinimize?: () => void
   className?: string
+}
+
+function IconActionPopover({
+  label,
+  description,
+  onClick,
+  variant = 'ghost',
+  children,
+}: {
+  label: string
+  description: string
+  onClick: () => void
+  variant?: 'ghost' | 'outline'
+  children: React.ReactNode
+}) {
+  const tooltipId = React.useId()
+
+  return (
+    <div className="group relative inline-flex">
+      <Button
+        type="button"
+        variant={variant}
+        size="sm"
+        onClick={onClick}
+        aria-label={label}
+        aria-describedby={tooltipId}
+        className="h-7 w-7 p-0"
+      >
+        {children}
+      </Button>
+      <div
+        id={tooltipId}
+        role="tooltip"
+        className="pointer-events-none absolute right-0 bottom-full z-50 mb-1.5 whitespace-nowrap rounded-none border border-border bg-popover px-2 py-1 text-[11px] font-medium text-popover-foreground opacity-0 shadow-md transition-opacity group-hover:opacity-100 group-focus-within:opacity-100"
+      >
+        {description}
+      </div>
+    </div>
+  )
 }
 
 /**
@@ -114,8 +153,8 @@ export function SaranBatchProgressBanner({
         className,
       )}
     >
-      <div className="flex flex-wrap items-center justify-between gap-2">
-        <div className="flex flex-wrap items-center gap-3 font-mono">
+      <div className="flex items-start justify-between gap-2">
+        <div className="flex flex-wrap items-center gap-3 pt-1 font-mono">
           <span className="font-medium text-foreground">
             {progress.total === 0 && progress.status === 'completed'
               ? 'No pending Articles to process.'
@@ -125,28 +164,30 @@ export function SaranBatchProgressBanner({
           </span>
           {progress.total > 0 && (
             <div className="flex flex-wrap items-center gap-2.5">
-              {segments.map((segment) => (
-                <span
-                  key={segment.key}
-                  className={cn(
-                    'inline-flex items-center gap-1',
-                    segment.textClass,
-                  )}
-                >
+              {segments
+                .filter((segment) => segment.key !== 'remaining')
+                .map((segment) => (
                   <span
-                    aria-hidden="true"
+                    key={segment.key}
                     className={cn(
-                      'inline-block h-2 w-2 shrink-0 rounded-none',
-                      segment.swatchClass,
+                      'inline-flex items-center gap-1',
+                      segment.textClass,
                     )}
-                  />
-                  {segment.count} {segment.label}
-                </span>
-              ))}
+                  >
+                    <span
+                      aria-hidden="true"
+                      className={cn(
+                        'inline-block h-2 w-2 shrink-0 rounded-none',
+                        segment.swatchClass,
+                      )}
+                    />
+                    {segment.count} {segment.label}
+                  </span>
+                ))}
             </div>
           )}
         </div>
-        <div className="flex items-center gap-1">
+        <div className="flex shrink-0 items-center gap-1">
           <Button
             type="button"
             variant="ghost"
@@ -154,19 +195,29 @@ export function SaranBatchProgressBanner({
             onClick={handleToggleMinimize}
             aria-label="Minimize"
             title="Minimize"
-            className="h-7 px-2"
+            className="h-7 w-7 shrink-0 p-0"
           >
             <Minimize2 className="h-3.5 w-3.5" aria-hidden="true" />
           </Button>
           {isRunning && onStop && (
-            <Button type="button" variant="outline" size="sm" onClick={onStop}>
-              Stop
-            </Button>
+            <IconActionPopover
+              label="Stop"
+              description="Stop batch processing"
+              variant="outline"
+              onClick={onStop}
+            >
+              <Square className="h-3.5 w-3.5" aria-hidden="true" />
+            </IconActionPopover>
           )}
           {!isRunning && (
-            <Button type="button" variant="ghost" size="sm" onClick={onDismiss}>
-              Dismiss
-            </Button>
+            <IconActionPopover
+              label="Dismiss"
+              description="Dismiss progress"
+              variant="ghost"
+              onClick={onDismiss}
+            >
+              <X className="h-3.5 w-3.5" aria-hidden="true" />
+            </IconActionPopover>
           )}
         </div>
       </div>
