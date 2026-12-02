@@ -10,9 +10,12 @@ import {
 } from '@/db'
 import { scrapeArticleText } from '@/lib/article-scraper'
 import type { FetchLike } from '@/lib/feed-fetcher'
-import { isRateLimitError } from '@/lib/rate-limit'
+import {
+  isRateLimitError,
+  isServiceUnavailableError,
+} from '@/lib/rate-limit'
 
-export { isRateLimitError }
+export { isRateLimitError, isServiceUnavailableError }
 
 export const DEFAULT_GEMINI_MODEL = 'gemini-3.5-flash-lite'
 export const MIN_SARAN_PER_ARTICLE = 1
@@ -142,7 +145,7 @@ export interface SaranRepository {
     articleId: number
     status: SaranStatus
     error: string | null
-    processedAt: Date
+    processedAt: Date | null
   }) => Promise<void>
 }
 
@@ -194,6 +197,17 @@ export class SaranRateLimitError extends Error {
   constructor(message = 'Gemini API rate limit (429 RESOURCE_EXHAUSTED) reached.') {
     super(message)
     this.name = 'SaranRateLimitError'
+  }
+}
+
+export class SaranServiceUnavailableError extends Error {
+  readonly status = 503
+
+  constructor(
+    message = 'Gemini API is temporarily unavailable (503 UNAVAILABLE).',
+  ) {
+    super(message)
+    this.name = 'SaranServiceUnavailableError'
   }
 }
 
@@ -518,6 +532,22 @@ export async function generateSaranForArticle(
           ? error.message
           : 'Gemini API rate limit (429 RESOURCE_EXHAUSTED) reached.'
       throw new SaranRateLimitError(msg)
+    }
+
+    if (isServiceUnavailableError(error)) {
+      if (article.saranStatus !== 'pending') {
+        await deps.repo.markArticleSaranStatus({
+          articleId: article.id,
+          status: 'pending',
+          error: null,
+          processedAt: null,
+        })
+      }
+      const msg =
+        error instanceof Error
+          ? error.message
+          : 'Gemini API is temporarily unavailable (503 UNAVAILABLE).'
+      throw new SaranServiceUnavailableError(msg)
     }
 
     const processedAt = now()
