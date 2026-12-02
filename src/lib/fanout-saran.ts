@@ -108,12 +108,20 @@ export async function fanoutGenerateSaran(
 
   options.onProgress?.({ ...progress })
 
+  const stopIfAborted = (): SaranBatchProgress | null => {
+    if (!options.signal?.aborted) {
+      return null
+    }
+    progress.status = 'stopped'
+    progress.currentArticleId = null
+    options.onProgress?.({ ...progress })
+    return { ...progress }
+  }
+
   for (let idx = 0; idx < total; idx += 1) {
-    if (options.signal?.aborted) {
-      progress.status = 'stopped'
-      progress.currentArticleId = null
-      options.onProgress?.({ ...progress })
-      return { ...progress }
+    const stoppedBeforeArticle = stopIfAborted()
+    if (stoppedBeforeArticle) {
+      return stoppedBeforeArticle
     }
 
     const articleId = articleIds[idx]
@@ -147,20 +155,16 @@ export async function fanoutGenerateSaran(
       options.onProgress?.({ ...progress })
     }
 
-    if (options.signal?.aborted) {
-      progress.status = 'stopped'
-      progress.currentArticleId = null
-      options.onProgress?.({ ...progress })
-      return { ...progress }
+    const stoppedAfterArticle = stopIfAborted()
+    if (stoppedAfterArticle) {
+      return stoppedAfterArticle
     }
 
     if (idx < total - 1 && pacingMs > 0) {
       await sleep(pacingMs, options.signal)
-      if (options.signal?.aborted) {
-        progress.status = 'stopped'
-        progress.currentArticleId = null
-        options.onProgress?.({ ...progress })
-        return { ...progress }
+      const stoppedAfterSleep = stopIfAborted()
+      if (stoppedAfterSleep) {
+        return stoppedAfterSleep
       }
     }
   }
