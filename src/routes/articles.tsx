@@ -1,6 +1,14 @@
 import * as React from 'react'
 import { createFileRoute } from '@tanstack/react-router'
-import { ChevronLeft, ChevronRight, ExternalLink, Search, X } from 'lucide-react'
+import {
+  ChevronLeft,
+  ChevronRight,
+  ExternalLink,
+  RotateCw,
+  Search,
+  Sparkles,
+  X,
+} from 'lucide-react'
 import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
 import {
@@ -8,7 +16,7 @@ import {
   CardContent,
   CardHeader,
 } from '@/components/ui/card'
-import type { Feed } from '@/db/schema'
+import type { Feed, SaranStatus } from '@/db/schema'
 import { formatGmt8Timestamp } from '@/lib/date-time'
 import {
   getArticleFn,
@@ -20,6 +28,7 @@ import {
   type SortDirection,
 } from '@/server/articles'
 import { listFeedsFn } from '@/server/feeds'
+import { generateArticleSaranFn } from '@/server/saran'
 
 export const Route = createFileRoute('/articles')({
   loader: async () => {
@@ -93,6 +102,22 @@ function toSafeHttpUrl(rawUrl: string | null): string | null {
   }
 }
 
+function getSaranBadgeVariant(
+  status: SaranStatus,
+): 'default' | 'secondary' | 'destructive' | 'outline' {
+  switch (status) {
+    case 'completed':
+      return 'default'
+    case 'error':
+      return 'destructive'
+    case 'no_problem':
+      return 'outline'
+    case 'pending':
+    default:
+      return 'secondary'
+  }
+}
+
 export interface ArticlesPageProps {
   initialArticles?: ListArticlesResult
   initialFeeds?: Feed[]
@@ -117,6 +142,10 @@ export function ArticlesPage({
     React.useState<ArticleDetail | null>(null)
   const [isDetailLoading, setIsDetailLoading] = React.useState(false)
   const [detailError, setDetailError] = React.useState<string | null>(null)
+  const [isGeneratingSaran, setIsGeneratingSaran] = React.useState(false)
+  const [saranActionError, setSaranActionError] = React.useState<string | null>(
+    null,
+  )
   const detailSeqRef = React.useRef(0)
 
   const feeds = initialFeeds
@@ -127,6 +156,8 @@ export function ArticlesPage({
     setArticleDetail(null)
     setDetailError(null)
     setIsDetailLoading(false)
+    setIsGeneratingSaran(false)
+    setSaranActionError(null)
   }, [])
 
   React.useEffect(() => {
@@ -233,6 +264,7 @@ export function ArticlesPage({
     setSelectedArticle(article)
     setArticleDetail(null)
     setDetailError(null)
+    setSaranActionError(null)
     setIsDetailLoading(true)
 
     try {
@@ -249,6 +281,67 @@ export function ArticlesPage({
     } finally {
       if (requestId === detailSeqRef.current) {
         setIsDetailLoading(false)
+      }
+    }
+  }
+
+  async function handleGenerateSaran(articleId: number, retry = false) {
+    const requestId = detailSeqRef.current
+    setIsGeneratingSaran(true)
+    setSaranActionError(null)
+
+    try {
+      const result = await generateArticleSaranFn({
+        data: retry ? { articleId, retry: true } : { articleId },
+      })
+      if (requestId !== detailSeqRef.current) return
+
+      setArticleDetail((prev) =>
+        prev && prev.id === articleId
+          ? {
+              ...prev,
+              saranStatus: result.status,
+              saranError: result.error,
+              saranProcessedAt: result.processedAt,
+              saran: result.saran,
+            }
+          : prev,
+      )
+      setSelectedArticle((prev) =>
+        prev && prev.id === articleId
+          ? { ...prev, saranStatus: result.status }
+          : prev,
+      )
+      setArticlesResult((prev) => ({
+        ...prev,
+        items: prev.items.map((item) =>
+          item.id === articleId ? { ...item, saranStatus: result.status } : item,
+        ),
+      }))
+    } catch (error) {
+      if (requestId !== detailSeqRef.current) return
+      setSaranActionError(
+        getErrorMessage(error, 'Failed to generate Saran for this Article.'),
+      )
+      try {
+        const refreshed = await getArticleFn({ data: { id: articleId } })
+        if (requestId === detailSeqRef.current) {
+          setArticleDetail(refreshed)
+          setArticlesResult((prev) => ({
+            ...prev,
+            items: prev.items.map((item) =>
+              item.id === articleId
+                ? { ...item, saranStatus: refreshed.saranStatus }
+                : item,
+            ),
+          }))
+        }
+      } catch {
+        // Keep existing detail state if refresh fails
+      }
+    } finally {
+      if (requestId === detailSeqRef.current) {
+        setIsGeneratingSaran(false)
       }
     }
   }
@@ -501,6 +594,11 @@ export function ArticlesPage({
               <div className="min-w-0 space-y-2">
                 <div className="flex flex-wrap items-center gap-2">
                   <Badge>{activeDrawerMeta.feedTitle}</Badge>
+                  <Badge
+                    variant={getSaranBadgeVariant(activeDrawerMeta.saranStatus)}
+                  >
+                    {activeDrawerMeta.saranStatus}
+                  </Badge>
                   {activeDrawerMeta.author && (
                     <span className="text-xs font-medium text-muted-foreground">
                       {activeDrawerMeta.author}
@@ -574,7 +672,111 @@ export function ArticlesPage({
               )}
 
               {!isDetailLoading && !detailError && articleDetail && (
-                <div className="space-y-4">
+                <div className="space-y-6">
+                  <section
+                    aria-label="Saran"
+                    className="space-y-3 border border-border bg-muted/20 p-4"
+                  >
+                    <div className="flex flex-wrap items-center justify-between gap-2">
+                      <div className="flex items-center gap-2">
+                        <h3 className="text-xs font-semibold uppercase tracking-wider text-foreground">
+                          Saran
+                        </h3>
+                        <span className="font-mono text-xs text-muted-foreground">
+                          {articleDetail.saran.length} saved
+                        </span>
+                      </div>
+
+                      {articleDetail.saranStatus === 'pending' && (
+                        <Button
+                          type="button"
+                          size="sm"
+                          disabled={isGeneratingSaran}
+                          onClick={() =>
+                            void handleGenerateSaran(articleDetail.id, false)
+                          }
+                        >
+                          <Sparkles />
+                          {isGeneratingSaran
+                            ? 'Generating...'
+                            : 'Generate Saran'}
+                        </Button>
+                      )}
+
+                      {articleDetail.saranStatus === 'error' && (
+                        <Button
+                          type="button"
+                          size="sm"
+                          variant="outline"
+                          disabled={isGeneratingSaran}
+                          onClick={() =>
+                            void handleGenerateSaran(articleDetail.id, true)
+                          }
+                        >
+                          <RotateCw />
+                          {isGeneratingSaran ? 'Retrying...' : 'Retry'}
+                        </Button>
+                      )}
+                    </div>
+
+                    {saranActionError && (
+                      <p
+                        role="alert"
+                        className="border border-destructive/50 bg-destructive/10 px-3 py-2 text-xs text-destructive"
+                      >
+                        {saranActionError}
+                      </p>
+                    )}
+
+                    {articleDetail.saranStatus === 'error' &&
+                      articleDetail.saranError && (
+                        <p className="border border-destructive/40 bg-destructive/10 px-3 py-2 text-xs text-destructive">
+                          {articleDetail.saranError}
+                        </p>
+                      )}
+
+                    {articleDetail.saranStatus === 'no_problem' && (
+                      <p className="text-xs text-muted-foreground">
+                        No public or civic problem found in this Article.
+                      </p>
+                    )}
+
+                    {articleDetail.saranStatus === 'pending' &&
+                      articleDetail.saran.length === 0 && (
+                        <p className="text-xs text-muted-foreground">
+                          Not processed yet. Click Generate Saran to extract
+                          citizen suggestions from this Article.
+                        </p>
+                      )}
+
+                    {articleDetail.saran.length > 0 && (
+                      <ul className="space-y-3">
+                        {articleDetail.saran.map((item) => (
+                          <li
+                            key={item.id}
+                            className="space-y-2 border border-border bg-card p-3 text-xs"
+                          >
+                            <div className="flex flex-wrap items-center justify-between gap-2">
+                              <Badge variant="outline">{item.persona}</Badge>
+                            </div>
+                            <p className="text-sm font-medium text-foreground">
+                              {item.saran}
+                            </p>
+                            <p className="text-muted-foreground">
+                              <span className="font-semibold text-foreground">
+                                Masalah:
+                              </span>{' '}
+                              {item.masalah}
+                            </p>
+                            <blockquote className="border-l-2 border-primary pl-2.5 italic text-muted-foreground">
+                              “{item.buktiKutipan}”
+                            </blockquote>
+                          </li>
+                        ))}
+                      </ul>
+                    )}
+                  </section>
+
                   {articleDetail.contentHtml ? (
                     <div
                       className="space-y-3 text-sm leading-relaxed text-foreground [&_a]:text-primary [&_a]:underline [&_blockquote]:border-l-2 [&_blockquote]:border-primary [&_blockquote]:pl-3 [&_blockquote]:text-muted-foreground [&_code]:bg-muted [&_code]:px-1 [&_code]:py-0.5 [&_code]:font-mono [&_code]:text-xs [&_h1]:text-lg [&_h1]:font-semibold [&_h2]:text-base [&_h2]:font-semibold [&_h3]:text-sm [&_h3]:font-semibold [&_img]:max-w-full [&_li]:ml-5 [&_li]:list-disc [&_p]:mb-3 [&_pre]:overflow-x-auto [&_pre]:border [&_pre]:border-border [&_pre]:bg-muted [&_pre]:p-3"

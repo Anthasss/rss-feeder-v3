@@ -6,6 +6,8 @@ import {
   fetchRunStatusEnum,
   fetchRunTriggerEnum,
   fetchRuns,
+  saran,
+  saranStatusEnum,
 } from './schema'
 
 describe('Database schema', () => {
@@ -46,7 +48,26 @@ describe('Database schema', () => {
       'content_text',
       'published_at',
       'collected_at',
+      'saran_status',
+      'saran_error',
+      'saran_processed_at',
     ])
+
+    expect(saranStatusEnum.enumValues).toEqual([
+      'pending',
+      'completed',
+      'no_problem',
+      'error',
+    ])
+
+    const saranStatusColumn = config.columns.find(
+      (c) => c.name === 'saran_status',
+    )
+    expect(saranStatusColumn?.default).toBe('pending')
+    expect(saranStatusColumn?.notNull).toBe(true)
+
+    const indexNames = config.indexes.map((idx) => idx.config.name)
+    expect(indexNames).toContain('articles_saran_status_idx')
 
     const uniqueKeys = config.uniqueConstraints.map((u) =>
       u.columns.map((c) => c.name),
@@ -80,5 +101,27 @@ describe('Database schema', () => {
 
     expect(config.foreignKeys).toHaveLength(1)
     expect(config.foreignKeys[0]?.onDelete).toBe('cascade')
+  })
+
+  it('defines saran table with article_id cascade delete FK and expected columns', () => {
+    const config = getTableConfig(saran)
+    expect(config.name).toBe('saran')
+
+    const columnNames = config.columns.map((c) => c.name)
+    expect(columnNames).toEqual([
+      'id',
+      'article_id',
+      'masalah',
+      'saran',
+      'bukti_kutipan',
+      'persona',
+      'created_at',
+    ])
+
+    expect(config.foreignKeys).toHaveLength(1)
+    expect(config.foreignKeys[0]?.onDelete).toBe('cascade')
+
+    const indexNames = config.indexes.map((idx) => idx.config.name)
+    expect(indexNames).toContain('saran_article_id_idx')
   })
 })

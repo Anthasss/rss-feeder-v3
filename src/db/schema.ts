@@ -21,6 +21,13 @@ export const fetchRunTriggerEnum = pgEnum('fetch_run_trigger', [
   'cron',
 ])
 
+export const saranStatusEnum = pgEnum('saran_status', [
+  'pending',
+  'completed',
+  'no_problem',
+  'error',
+])
+
 export const feeds = pgTable('feeds', {
   id: serial('id').primaryKey(),
   url: text('url').notNull().unique(),
@@ -55,6 +62,9 @@ export const articles = pgTable(
     collectedAt: timestamp('collected_at', { withTimezone: true })
       .notNull()
       .defaultNow(),
+    saranStatus: saranStatusEnum('saran_status').notNull().default('pending'),
+    saranError: text('saran_error'),
+    saranProcessedAt: timestamp('saran_processed_at', { withTimezone: true }),
   },
   (table) => [
     unique('articles_feed_id_external_id_unique').on(
@@ -64,6 +74,7 @@ export const articles = pgTable(
     index('articles_feed_id_idx').on(table.feedId),
     index('articles_published_at_idx').on(table.publishedAt),
     index('articles_collected_at_idx').on(table.collectedAt),
+    index('articles_saran_status_idx').on(table.saranStatus),
   ],
 )
 
@@ -89,22 +100,48 @@ export const fetchRuns = pgTable(
   ],
 )
 
+export const saran = pgTable(
+  'saran',
+  {
+    id: serial('id').primaryKey(),
+    articleId: integer('article_id')
+      .notNull()
+      .references(() => articles.id, { onDelete: 'cascade' }),
+    masalah: text('masalah').notNull(),
+    saran: text('saran').notNull(),
+    buktiKutipan: text('bukti_kutipan').notNull(),
+    persona: text('persona').notNull(),
+    createdAt: timestamp('created_at', { withTimezone: true })
+      .notNull()
+      .defaultNow(),
+  },
+  (table) => [index('saran_article_id_idx').on(table.articleId)],
+)
+
 export const feedsRelations = relations(feeds, ({ many }) => ({
   articles: many(articles),
   fetchRuns: many(fetchRuns),
 }))
 
-export const articlesRelations = relations(articles, ({ one }) => ({
+export const articlesRelations = relations(articles, ({ one, many }) => ({
   feed: one(feeds, {
     fields: [articles.feedId],
     references: [feeds.id],
   }),
+  saran: many(saran),
 }))
 
 export const fetchRunsRelations = relations(fetchRuns, ({ one }) => ({
   feed: one(feeds, {
     fields: [fetchRuns.feedId],
     references: [feeds.id],
+  }),
+}))
+
+export const saranRelations = relations(saran, ({ one }) => ({
+  article: one(articles, {
+    fields: [saran.articleId],
+    references: [articles.id],
   }),
 }))
 
@@ -116,3 +153,7 @@ export type NewArticle = typeof articles.$inferInsert
 
 export type FetchRun = typeof fetchRuns.$inferSelect
 export type NewFetchRun = typeof fetchRuns.$inferInsert
+
+export type Saran = typeof saran.$inferSelect
+export type NewSaran = typeof saran.$inferInsert
+export type SaranStatus = (typeof saranStatusEnum.enumValues)[number]

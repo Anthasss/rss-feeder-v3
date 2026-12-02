@@ -1,0 +1,575 @@
+import { GoogleGenAI, Type, type Schema } from '@google/genai'
+import { eq } from 'drizzle-orm'
+import {
+  articles,
+  getDb,
+  saran,
+  type Article,
+  type Saran,
+  type SaranStatus,
+} from '@/db'
+import { scrapeArticleText } from '@/lib/article-scraper'
+import type { FetchLike } from '@/lib/feed-fetcher'
+
+export const DEFAULT_GEMINI_MODEL = 'gemini-3.5-flash-lite'
+export const MIN_SARAN_PER_ARTICLE = 1
+export const MAX_SARAN_PER_ARTICLE = 10
+export const MAX_QUOTE_WORDS = 25
+export const SIMILARITY_THRESHOLD = 0.9
+
+const PLAN_SEED = 42
+const TEMPERATURE = 0.7
+const TOKENS_PER_SARAN = 260
+const MAX_OUTPUT_TOKENS = 3000
+
+export const SARAN_PERSONAS = [
+  "mahasiswa yang santai, pakai bahasa sehari-hari (mis. 'kayaknya', 'sih', 'deh')",
+  'ibu rumah tangga yang bicara apa adanya dan peduli pada keluarga',
+  'bapak pedagang kecil, bahasa lugas dan singkat',
+  "anak muda gaul, kalimat pendek, boleh pakai bahasa gaul ringan (mis. 'banget', 'nggak', 'plis')",
+  'pegawai kantoran yang sopan tapi tidak kaku',
+  'guru yang menjelaskan dengan runtut dan tenang',
+  'warga yang kesal dan tegas, nada menuntut tapi tidak kasar',
+  'relawan komunitas yang bersemangat mengajak orang bergerak',
+  'pensiunan yang bicara santun dan hati-hati',
+  'pengemudi ojek online yang ceplas-ceplos',
+  'netizen yang menulis seperti komentar singkat di media sosial',
+  'petani atau nelayan dengan bahasa sederhana dan langsung ke inti',
+  'mahasiswa pascasarjana yang agak analitis tapi tetap santai',
+  'orang tua murid yang khawatir dan berharap ada perbaikan',
+] as const
+
+const SYSTEM_PROMPT = `Kamu adalah asisten pembuat dataset. Dari sebuah artikel berita, kamu menemukan permasalahan masyarakat yang disebutkan, lalu menulis sejumlah saran seolah-olah ditulis oleh orang-orang yang berbeda.
+
+Kamu akan diberi: judul, tanggal, jumlah saran (N), daftar penulis (satu gaya penulis untuk tiap saran), dan teks artikel.
+
+Aturan isi:
+1. Hanya gunakan informasi yang ada di artikel. Jangan menambah fakta, angka, nama, atau lokasi.
+2. Tulis tepat N saran, sesuai urutan penulis. Tiap saran berisi satu usulan tindakan yang konkret dan dapat dilakukan. Usahakan setiap saran punya sudut pandang atau tindakan yang berbeda (misalnya pemerintah, warga, atau lembaga terkait). Jika ide habis, boleh mengulang ide yang sama, tetapi dengan kata-kata dan gaya yang benar-benar berbeda.
+3. Jika artikel memuat usulan atau permintaan warga atau tokoh, jadikan itu salah satu dasar saran.
+4. "masalah": satu kalimat netral dan baku yang menjelaskan permasalahan yang ditanggapi saran itu. Beberapa saran boleh menanggapi masalah yang sama.
+5. "bukti_kutipan": potongan persis dari artikel (salin apa adanya), maksimal 25 kata, yang mendukung masalah tersebut.
+6. Jika artikel tidak memuat masalah masyarakat sama sekali (seremonial, olahraga, hiburan, rilis proyek tanpa masalah), kembalikan {"saran_list": []} berapa pun N-nya.
+
+Aturan gaya untuk "saran":
+- Tulis seperti orang biasa, tidak formal: 1 sampai 2 kalimat, boleh pakai kata sehari-hari (mis. "nggak", "aja", "sih", "deh", "banget") sesuai penulisnya.
+- Tiap saran harus terdengar ditulis orang yang berbeda: panjang kalimat, pilihan kata, dan nada tidak boleh seragam. Jangan memulai beberapa saran dengan kata yang sama.
+- Jangan menyebut profesi atau peran penulisnya di dalam saran. Jangan pakai emoji atau tagar.
+- Tetap sopan (tidak kasar) dan netral terhadap pihak tertentu.
+
+Contoh 1 (N = 3):
+Penulis: 1. mahasiswa yang santai; 2. warga yang kesal dan tegas; 3. pegawai kantoran yang sopan tapi tidak kaku
+Artikel: Warga Desa Oelbubuk, Kecamatan Mollo Tengah, TTS, mengeluh kesulitan air bersih sejak Agustus. Mereka harus berjalan 3 km ke sumber air. Kepala desa meminta pemerintah kabupaten membangun bak penampung dan jaringan pipa.
+Output:
+{"saran_list": [{"masalah": "Warga Desa Oelbubuk kesulitan memperoleh air bersih dan harus berjalan sekitar 3 km ke sumber air.", "saran": "Kayaknya pemda perlu bikin bak penampung sama jaringan pipa di Oelbubuk deh, kasihan warga harus jalan 3 km buat dapat air.", "bukti_kutipan": "harus berjalan 3 km ke sumber air"}, {"masalah": "Warga Desa Oelbubuk sudah mengeluhkan sulitnya air bersih sejak Agustus.", "saran": "Ini sudah dari Agustus, jadi pemerintah kabupaten jangan kelamaan lagi, segera pasang pipa air bersih ke Oelbubuk.", "bukti_kutipan": "kesulitan air bersih sejak Agustus"}, {"masalah": "Kepala desa meminta fasilitas air bersih bagi warga Desa Oelbubuk yang belum tersedia.", "saran": "Mungkin usulan kepala desa soal bak penampung dan jaringan pipa bisa segera dibahas di tingkat kabupaten, lalu dijadwalkan pembangunannya.", "bukti_kutipan": "meminta pemerintah kabupaten membangun bak penampung dan jaringan pipa"}]}
+
+Contoh 2 (N = 2, artikel tanpa masalah):
+Penulis: 1. ibu rumah tangga yang bicara apa adanya; 2. netizen yang menulis seperti komentar singkat
+Artikel: Gubernur membuka festival tenun ikat tahunan yang dihadiri ribuan pengunjung.
+Output:
+{"saran_list": []}`
+
+const SARAN_RESPONSE_SCHEMA: Schema = {
+  type: Type.OBJECT,
+  properties: {
+    saran_list: {
+      type: Type.ARRAY,
+      items: {
+        type: Type.OBJECT,
+        properties: {
+          masalah: { type: Type.STRING },
+          saran: { type: Type.STRING },
+          bukti_kutipan: { type: Type.STRING },
+        },
+        required: ['masalah', 'saran', 'bukti_kutipan'],
+      },
+    },
+  },
+  required: ['saran_list'],
+}
+
+export interface RawSaranItem {
+  masalah: string
+  saran: string
+  bukti_kutipan: string
+}
+
+export interface RawSaranResponse {
+  saran_list: RawSaranItem[]
+}
+
+export interface ValidatedSaranInput {
+  masalah: string
+  saran: string
+  buktiKutipan: string
+  persona: string
+}
+
+export interface SaranItemDto {
+  id: number
+  articleId: number
+  masalah: string
+  saran: string
+  buktiKutipan: string
+  persona: string
+  createdAt: Date
+}
+
+export interface GenerateSaranInput {
+  title: string
+  date: string
+  text: string
+  n: number
+  personas: string[]
+}
+
+export type GenerateSaranFn = (
+  input: GenerateSaranInput,
+) => Promise<RawSaranResponse>
+
+export interface SaranRepository {
+  findArticleForSaran: (articleId: number) => Promise<Article | null>
+  saveCompletedSaran: (params: {
+    articleId: number
+    items: ValidatedSaranInput[]
+    processedAt: Date
+  }) => Promise<Saran[]>
+  markArticleSaranStatus: (params: {
+    articleId: number
+    status: SaranStatus
+    error: string | null
+    processedAt: Date
+  }) => Promise<void>
+}
+
+export interface GenerateSaranDeps {
+  repo: SaranRepository
+  fetch?: FetchLike
+  generateSaran?: GenerateSaranFn
+  now?: () => Date
+}
+
+export interface GenerateArticleSaranResult {
+  articleId: number
+  status: SaranStatus
+  saran: SaranItemDto[]
+  error: string | null
+  processedAt: Date | null
+}
+
+export class SaranValidationError extends Error {
+  readonly status = 400
+
+  constructor(message: string) {
+    super(message)
+    this.name = 'SaranValidationError'
+  }
+}
+
+export class SaranNotFoundError extends Error {
+  readonly status = 404
+
+  constructor(articleId: number) {
+    super(`Article ${articleId} was not found.`)
+    this.name = 'SaranNotFoundError'
+  }
+}
+
+export class SaranAlreadyProcessedError extends Error {
+  readonly status = 409
+
+  constructor(articleId: number, status: SaranStatus) {
+    super(`Article ${articleId} has already been processed (${status}).`)
+    this.name = 'SaranAlreadyProcessedError'
+  }
+}
+
+export class SaranRateLimitError extends Error {
+  readonly status = 429
+
+  constructor(message = 'Gemini API rate limit (429 RESOURCE_EXHAUSTED) reached.') {
+    super(message)
+    this.name = 'SaranRateLimitError'
+  }
+}
+
+function hashSeed(input: string): number {
+  let h = 2166136261
+  for (let i = 0; i < input.length; i += 1) {
+    h ^= input.charCodeAt(i)
+    h = Math.imul(h, 16777619)
+  }
+  return h >>> 0
+}
+
+function createMulberry32(seed: number): () => number {
+  let state = seed >>> 0
+  return () => {
+    state = (state + 0x6d2b79f5) | 0
+    let t = Math.imul(state ^ (state >>> 15), 1 | state)
+    t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t
+    return ((t ^ (t >>> 14)) >>> 0) / 4294967296
+  }
+}
+
+/**
+ * Deterministically picks N (1..10) and N distinct Indonesian personas keyed by `article.url`.
+ */
+export function planSaranForArticle(url: string): {
+  n: number
+  personas: string[]
+} {
+  const rng = createMulberry32(hashSeed(`${PLAN_SEED}|${url}`))
+  const n =
+    MIN_SARAN_PER_ARTICLE +
+    Math.floor(rng() * (MAX_SARAN_PER_ARTICLE - MIN_SARAN_PER_ARTICLE + 1))
+
+  const pool = [...SARAN_PERSONAS]
+  for (let i = pool.length - 1; i > 0; i -= 1) {
+    const j = Math.floor(rng() * (i + 1))
+    ;[pool[i], pool[j]] = [pool[j], pool[i]]
+  }
+
+  return {
+    n,
+    personas: pool.slice(0, n),
+  }
+}
+
+export function normalizeSaranText(value: string | null | undefined): string {
+  return (value ?? '').replace(/\s+/g, ' ').trim().toLowerCase()
+}
+
+/**
+ * Verifies that `quote` is non-empty, <= 25 words, and a normalized substring of `articleText`.
+ */
+export function isQuoteVerified(quote: string, articleText: string): boolean {
+  const normalizedQuote = normalizeSaranText(quote)
+  if (!normalizedQuote) return false
+  const words = normalizedQuote.split(' ')
+  if (words.length > MAX_QUOTE_WORDS) return false
+  return normalizeSaranText(articleText).includes(normalizedQuote)
+}
+
+function lcsLength(a: string, b: string): number {
+  const m = a.length
+  const n = b.length
+  if (m === 0 || n === 0) return 0
+
+  let prev = new Uint16Array(n + 1)
+  let curr = new Uint16Array(n + 1)
+
+  for (let i = 1; i <= m; i += 1) {
+    const chA = a.charCodeAt(i - 1)
+    for (let j = 1; j <= n; j += 1) {
+      if (chA === b.charCodeAt(j - 1)) {
+        curr[j] = prev[j - 1] + 1
+      } else {
+        curr[j] = prev[j] > curr[j - 1] ? prev[j] : curr[j - 1]
+      }
+    }
+    ;[prev, curr] = [curr, prev]
+    curr.fill(0)
+  }
+
+  return prev[n]
+}
+
+export function sequenceSimilarity(a: string, b: string): number {
+  const total = a.length + b.length
+  if (total === 0) return 1
+  return (2 * lcsLength(a, b)) / total
+}
+
+/**
+ * Filters raw Gemini saran_list items using verbatim quote verification and > 0.9 deduplication.
+ */
+export function filterAndValidateSaran(params: {
+  items: RawSaranItem[]
+  articleText: string
+  n: number
+  personas: string[]
+}): ValidatedSaranInput[] {
+  const rows: ValidatedSaranInput[] = []
+  const keptNormalized: string[] = []
+
+  for (let idx = 0; idx < params.items.length; idx += 1) {
+    if (rows.length >= params.n) break
+    const item = params.items[idx]
+    if (!item || typeof item !== 'object') continue
+
+    const masalah = String(item.masalah ?? '').trim()
+    const saranText = String(item.saran ?? '').trim()
+    const kutipan = String(item.bukti_kutipan ?? '').trim()
+
+    if (!masalah || !saranText) continue
+    if (!isQuoteVerified(kutipan, params.articleText)) continue
+
+    const normalizedSaran = normalizeSaranText(saranText)
+    if (
+      keptNormalized.some(
+        (existing) =>
+          sequenceSimilarity(normalizedSaran, existing) > SIMILARITY_THRESHOLD,
+      )
+    ) {
+      continue
+    }
+
+    keptNormalized.push(normalizedSaran)
+    rows.push({
+      masalah,
+      saran: saranText,
+      buktiKutipan: kutipan,
+      persona: params.personas[idx] ?? '',
+    })
+  }
+
+  return rows
+}
+
+export function isRateLimitError(error: unknown): boolean {
+  if (!error) return false
+  if (typeof error === 'object' && 'status' in error && error.status === 429) {
+    return true
+  }
+  const message =
+    error instanceof Error ? error.message : typeof error === 'string' ? error : ''
+  return message.includes('429') || message.includes('RESOURCE_EXHAUSTED')
+}
+
+export function createGeminiSaranGenerator(
+  options: { apiKey?: string; model?: string } = {},
+): GenerateSaranFn {
+  return async ({ title, date, text, n, personas }) => {
+    const apiKey = options.apiKey ?? process.env.GEMINI_API_KEY
+    if (!apiKey) {
+      throw new Error('GEMINI_API_KEY environment variable is not set.')
+    }
+
+    const model =
+      options.model ?? (process.env.GEMINI_MODEL || DEFAULT_GEMINI_MODEL)
+
+    const client = new GoogleGenAI({ apiKey })
+    const penulis = personas.map((p, i) => `${i + 1}. ${p}`).join('\n')
+    const userPrompt = [
+      `Judul: ${title}`,
+      `Tanggal: ${date}`,
+      '',
+      `Jumlah saran (N): ${n}`,
+      `Penulis tiap saran:\n${penulis}`,
+      '',
+      `Artikel:\n${text}`,
+    ].join('\n')
+
+    const response = await client.models.generateContent({
+      model,
+      contents: userPrompt,
+      config: {
+        systemInstruction: SYSTEM_PROMPT,
+        temperature: TEMPERATURE,
+        maxOutputTokens: Math.min(
+          MAX_OUTPUT_TOKENS,
+          TOKENS_PER_SARAN * n + 200,
+        ),
+        responseMimeType: 'application/json',
+        responseSchema: SARAN_RESPONSE_SCHEMA,
+      },
+    })
+
+    const rawText = response.text?.trim()
+    if (!rawText) {
+      throw new Error('Gemini returned an empty response.')
+    }
+
+    const parsed = JSON.parse(rawText) as Partial<RawSaranResponse>
+    if (!Array.isArray(parsed.saran_list)) {
+      throw new Error('Gemini response did not include saran_list array.')
+    }
+
+    return { saran_list: parsed.saran_list }
+  }
+}
+
+export function createDrizzleSaranRepository(db = getDb()): SaranRepository {
+  return {
+    async findArticleForSaran(articleId) {
+      const [row] = await db
+        .select()
+        .from(articles)
+        .where(eq(articles.id, articleId))
+        .limit(1)
+      return row ?? null
+    },
+
+    async saveCompletedSaran({ articleId, items, processedAt }) {
+      await db.delete(saran).where(eq(saran.articleId, articleId))
+      const inserted = await db
+        .insert(saran)
+        .values(
+          items.map((item) => ({
+            articleId,
+            masalah: item.masalah,
+            saran: item.saran,
+            buktiKutipan: item.buktiKutipan,
+            persona: item.persona,
+            createdAt: processedAt,
+          })),
+        )
+        .returning()
+
+      await db
+        .update(articles)
+        .set({
+          saranStatus: 'completed',
+          saranError: null,
+          saranProcessedAt: processedAt,
+        })
+        .where(eq(articles.id, articleId))
+
+      return inserted
+    },
+
+    async markArticleSaranStatus({ articleId, status, error, processedAt }) {
+      await db
+        .update(articles)
+        .set({
+          saranStatus: status,
+          saranError: error,
+          saranProcessedAt: processedAt,
+        })
+        .where(eq(articles.id, articleId))
+    },
+  }
+}
+
+function formatArticleDate(article: Article): string {
+  const dt = article.publishedAt ?? article.collectedAt
+  return dt.toISOString().slice(0, 10)
+}
+
+/**
+ * Generates, verifies, and persists Saran for a single unprocessed (or retried error) Article.
+ */
+export async function generateSaranForArticle(
+  input: { articleId: number; retry?: boolean },
+  deps: GenerateSaranDeps,
+): Promise<GenerateArticleSaranResult> {
+  if (!Number.isInteger(input.articleId) || input.articleId <= 0) {
+    throw new SaranValidationError('Article id must be a positive integer.')
+  }
+
+  const article = await deps.repo.findArticleForSaran(input.articleId)
+  if (!article) {
+    throw new SaranNotFoundError(input.articleId)
+  }
+
+  if (
+    article.saranStatus === 'completed' ||
+    article.saranStatus === 'no_problem'
+  ) {
+    throw new SaranAlreadyProcessedError(article.id, article.saranStatus)
+  }
+
+  if (article.saranStatus === 'error' && !input.retry) {
+    throw new SaranValidationError(
+      `Article ${article.id} failed previously; pass retry=true to reprocess.`,
+    )
+  }
+
+  const now = deps.now ?? (() => new Date())
+  const generateSaran = deps.generateSaran ?? createGeminiSaranGenerator()
+
+  const articleText = await scrapeArticleText(
+    { url: article.url, contentText: article.contentText },
+    { fetch: deps.fetch },
+  )
+
+  if (!articleText) {
+    const processedAt = now()
+    const errorMessage = 'Article has no extractable text content.'
+    await deps.repo.markArticleSaranStatus({
+      articleId: article.id,
+      status: 'error',
+      error: errorMessage,
+      processedAt,
+    })
+    throw new SaranValidationError(errorMessage)
+  }
+
+  const seedKey = article.url ?? `article:${article.id}`
+  const { n, personas } = planSaranForArticle(seedKey)
+
+  let rawResponse: RawSaranResponse
+  try {
+    rawResponse = await generateSaran({
+      title: article.title,
+      date: formatArticleDate(article),
+      text: articleText,
+      n,
+      personas,
+    })
+  } catch (error) {
+    if (isRateLimitError(error)) {
+      const msg =
+        error instanceof Error
+          ? error.message
+          : 'Gemini API rate limit (429 RESOURCE_EXHAUSTED) reached.'
+      throw new SaranRateLimitError(msg)
+    }
+
+    const processedAt = now()
+    const errorMessage =
+      error instanceof Error && error.message.trim()
+        ? error.message
+        : 'Failed to generate Saran.'
+    await deps.repo.markArticleSaranStatus({
+      articleId: article.id,
+      status: 'error',
+      error: errorMessage,
+      processedAt,
+    })
+    throw error
+  }
+
+  const rawList = rawResponse.saran_list ?? []
+  const validated =
+    rawList.length === 0
+      ? []
+      : filterAndValidateSaran({
+          items: rawList,
+          articleText,
+          n,
+          personas,
+        })
+
+  const processedAt = now()
+  if (validated.length === 0) {
+    await deps.repo.markArticleSaranStatus({
+      articleId: article.id,
+      status: 'no_problem',
+      error: null,
+      processedAt,
+    })
+    return {
+      articleId: article.id,
+      status: 'no_problem',
+      saran: [],
+      error: null,
+      processedAt,
+    }
+  }
+
+  const saved = await deps.repo.saveCompletedSaran({
+    articleId: article.id,
+    items: validated,
+    processedAt,
+  })
+
+  return {
+    articleId: article.id,
+    status: 'completed',
+    saran: saved,
+    error: null,
+    processedAt,
+  }
+}

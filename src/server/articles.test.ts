@@ -41,6 +41,9 @@ function makeArticle(overrides: Partial<Article> = {}): Article {
     contentText: 'Hello world',
     publishedAt: published,
     collectedAt: new Date('2026-01-10T12:05:00.000Z'),
+    saranStatus: 'pending',
+    saranError: null,
+    saranProcessedAt: null,
     ...overrides,
   }
 }
@@ -63,6 +66,7 @@ function createInMemoryArticlesRepo(
       contentText: article.contentText,
       publishedAt: article.publishedAt,
       collectedAt: article.collectedAt,
+      saranStatus: article.saranStatus,
     }
   }
 
@@ -70,6 +74,9 @@ function createInMemoryArticlesRepo(
     return {
       ...toListItem(article),
       contentHtml: article.contentHtml,
+      saranError: article.saranError,
+      saranProcessedAt: article.saranProcessedAt,
+      saran: [],
     }
   }
 

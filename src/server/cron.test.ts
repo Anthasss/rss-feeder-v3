@@ -65,6 +65,9 @@ function createInMemoryCronRepo(initialFeeds: Feed[] = []): {
           contentText: item.contentText ?? null,
           publishedAt: item.publishedAt ?? null,
           collectedAt: item.collectedAt ?? new Date(),
+          saranStatus: item.saranStatus ?? 'pending',
+          saranError: item.saranError ?? null,
+          saranProcessedAt: item.saranProcessedAt ?? null,
         })
         addedCount++
       }

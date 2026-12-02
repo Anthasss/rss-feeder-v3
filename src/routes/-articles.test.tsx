@@ -18,6 +18,7 @@ import type {
 const mockListArticlesFn = vi.fn()
 const mockGetArticleFn = vi.fn()
 const mockListFeedsFn = vi.fn()
+const mockGenerateArticleSaranFn = vi.fn()
 
 vi.mock('@tanstack/react-router', () => ({
   createFileRoute: () => (opts: Record<string, unknown>) => opts,
@@ -30,6 +31,10 @@ vi.mock('@/server/articles', () => ({
 
 vi.mock('@/server/feeds', () => ({
   listFeedsFn: () => mockListFeedsFn(),
+}))
+
+vi.mock('@/server/saran', () => ({
+  generateArticleSaranFn: (args: unknown) => mockGenerateArticleSaranFn(args),
 }))
 
 import { ArticlesPage } from './articles'
@@ -63,6 +68,7 @@ function makeArticle(
     contentText: 'A deep dive into type-safe SQL queries on Neon Postgres.',
     publishedAt: new Date('2026-03-15T12:00:00.000Z'),
     collectedAt: new Date('2026-03-15T13:00:00.000Z'),
+    saranStatus: 'pending',
     ...overrides,
   }
 }
@@ -86,6 +92,7 @@ describe('ArticlesPage', () => {
     mockListArticlesFn.mockReset()
     mockGetArticleFn.mockReset()
     mockListFeedsFn.mockReset()
+    mockGenerateArticleSaranFn.mockReset()
   })
 
   afterEach(() => {
@@ -499,6 +506,9 @@ describe('ArticlesPage', () => {
       ...article,
       contentHtml:
         '<p>Full <strong>sanitized</strong> HTML body.</p><p>Second paragraph.</p>',
+      saranError: null,
+      saranProcessedAt: null,
+      saran: [],
     }
 
     mockListArticlesFn.mockResolvedValue(makeListResult([article]))
@@ -586,5 +596,135 @@ describe('ArticlesPage', () => {
     await waitFor(() => {
       expect(screen.queryByRole('dialog')).not.toBeInTheDocument()
     })
+  })
+
+  it('generates Saran from pending Article in detail drawer and renders resulting Saran cards', async () => {
+    const article = makeArticle({
+      id: 91,
+      title: 'Krisis Air Bersih di Desa',
+      saranStatus: 'pending',
+    })
+    const detail: ArticleDetail = {
+      ...article,
+      contentHtml: '<p>Warga mengeluh kesulitan air bersih.</p>',
+      saranError: null,
+      saranProcessedAt: null,
+      saran: [],
+    }
+
+    mockGetArticleFn.mockResolvedValue(detail)
+    mockGenerateArticleSaranFn.mockResolvedValue({
+      articleId: 91,
+      status: 'completed',
+      error: null,
+      processedAt: new Date('2026-12-01T10:00:00.000Z'),
+      saran: [
+        {
+          id: 501,
+          articleId: 91,
+          masalah: 'Warga desa kesulitan memperoleh air bersih.',
+          saran: 'Pemda perlu segera memasang jaringan pipa air bersih.',
+          buktiKutipan: 'kesulitan air bersih',
+          persona: 'ibu rumah tangga yang bicara apa adanya dan peduli pada keluarga',
+          createdAt: new Date('2026-12-01T10:00:00.000Z'),
+        },
+      ],
+    })
+
+    render(
+      <ArticlesPage
+        initialArticles={makeListResult([article])}
+        initialFeeds={[makeFeed()]}
+      />,
+    )
+
+    fireEvent.click(
+      screen.getByRole('button', { name: /krisis air bersih di desa/i }),
+    )
+
+    const dialog = await screen.findByRole('dialog')
+    const drawer = within(dialog)
+
+    expect(drawer.getByText('pending')).toBeInTheDocument()
+    const generateBtn = drawer.getByRole('button', { name: /generate saran/i })
+    fireEvent.click(generateBtn)
+
+    await waitFor(() => {
+      expect(mockGenerateArticleSaranFn).toHaveBeenCalledWith({
+        data: { articleId: 91 },
+      })
+    })
+
+    const saranRegion = within(drawer.getByRole('region', { name: 'Saran' }))
+    expect(
+      await saranRegion.findByText(
+        'Pemda perlu segera memasang jaringan pipa air bersih.',
+      ),
+    ).toBeInTheDocument()
+    expect(
+      saranRegion.getByText('Warga desa kesulitan memperoleh air bersih.'),
+    ).toBeInTheDocument()
+    expect(saranRegion.getByText(/kesulitan air bersih/)).toBeInTheDocument()
+    expect(drawer.getByText('completed')).toBeInTheDocument()
+    expect(
+      drawer.queryByRole('button', { name: /generate saran/i }),
+    ).not.toBeInTheDocument()
+  })
+
+  it('displays Retry button and error message for error Articles and hides action buttons for no_problem', async () => {
+    const erroredArticle = makeArticle({
+      id: 92,
+      title: 'Artikel Gagal Sebelumnya',
+      saranStatus: 'error',
+    })
+    const erroredDetail: ArticleDetail = {
+      ...erroredArticle,
+      contentHtml: '<p>Festival budaya tahunan.</p>',
+      saranError: 'Gemini API timeout',
+      saranProcessedAt: new Date('2026-12-01T08:00:00.000Z'),
+      saran: [],
+    }
+
+    mockGetArticleFn.mockResolvedValue(erroredDetail)
+    mockGenerateArticleSaranFn.mockResolvedValue({
+      articleId: 92,
+      status: 'no_problem',
+      error: null,
+      processedAt: new Date('2026-12-01T11:00:00.000Z'),
+      saran: [],
+    })
+
+    render(
+      <ArticlesPage
+        initialArticles={makeListResult([erroredArticle])}
+        initialFeeds={[makeFeed()]}
+      />,
+    )
+
+    fireEvent.click(
+      screen.getByRole('button', { name: /artikel gagal sebelumnya/i }),
+    )
+
+    const dialog = await screen.findByRole('dialog')
+    const drawer = within(dialog)
+
+    expect(drawer.getByText('error')).toBeInTheDocument()
+    expect(drawer.getByText(/Gemini API timeout/)).toBeInTheDocument()
+    const retryBtn = drawer.getByRole('button', { name: /retry/i })
+    fireEvent.click(retryBtn)
+
+    await waitFor(() => {
+      expect(mockGenerateArticleSaranFn).toHaveBeenCalledWith({
+        data: { articleId: 92, retry: true },
+      })
+    })
+
+    expect(await drawer.findByText('no_problem')).toBeInTheDocument()
+    expect(
+      drawer.queryByRole('button', { name: /retry/i }),
+    ).not.toBeInTheDocument()
+    expect(
+      drawer.queryByRole('button', { name: /generate saran/i }),
+    ).not.toBeInTheDocument()
   })
 })

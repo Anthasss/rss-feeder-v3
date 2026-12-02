@@ -1,0 +1,334 @@
+import { describe, expect, it, vi } from 'vitest'
+import type { Article, Saran, SaranStatus } from '@/db/schema'
+import {
+  SARAN_PERSONAS,
+  SaranAlreadyProcessedError,
+  SaranNotFoundError,
+  SaranRateLimitError,
+  SaranValidationError,
+  filterAndValidateSaran,
+  generateSaranForArticle,
+  isQuoteVerified,
+  planSaranForArticle,
+  type GenerateSaranFn,
+  type SaranRepository,
+} from './saran-core'
+
+function makeArticle(overrides: Partial<Article> = {}): Article {
+  return {
+    id: 1,
+    feedId: 1,
+    externalId: 'ext-1',
+    title: 'Warga Oelbubuk Kesulitan Air Bersih',
+    url: 'https://news.example.com/oelbubuk-air-bersih',
+    author: 'Reporter Daerah',
+    contentHtml: '<p>Ringkasan berita.</p>',
+    contentText:
+      'Warga Desa Oelbubuk di Kecamatan Mollo Tengah mengeluhkan sulitnya akses air bersih sejak bulan Agustus. Mereka harus berjalan 3 km ke sumber air terdekat setiap pagi. Kepala desa meminta pemerintah kabupaten membangun bak penampung dan jaringan pipa.',
+    publishedAt: new Date('2026-11-15T08:00:00.000Z'),
+    collectedAt: new Date('2026-11-15T09:00:00.000Z'),
+    saranStatus: 'pending',
+    saranError: null,
+    saranProcessedAt: null,
+    ...overrides,
+  }
+}
+
+function createInMemorySaranRepo(initialArticles: Article[] = []): {
+  repo: SaranRepository
+  articles: Map<number, Article>
+  saranRows: Saran[]
+} {
+  const articles = new Map(initialArticles.map((a) => [a.id, { ...a }]))
+  let saranRows: Saran[] = []
+  let nextSaranId = 1
+
+  const repo: SaranRepository = {
+    async findArticleForSaran(articleId) {
+      return articles.get(articleId) ?? null
+    },
+    async saveCompletedSaran({ articleId, items, processedAt }) {
+      const article = articles.get(articleId)
+      if (!article) throw new Error('Article missing')
+      saranRows = saranRows.filter((s) => s.articleId !== articleId)
+      const inserted: Saran[] = items.map((item) => ({
+        id: nextSaranId++,
+        articleId,
+        masalah: item.masalah,
+        saran: item.saran,
+        buktiKutipan: item.buktiKutipan,
+        persona: item.persona,
+        createdAt: processedAt,
+      }))
+      saranRows.push(...inserted)
+      article.saranStatus = 'completed'
+      article.saranError = null
+      article.saranProcessedAt = processedAt
+      return inserted
+    },
+    async markArticleSaranStatus({
+      articleId,
+      status,
+      error,
+      processedAt,
+    }: {
+      articleId: number
+      status: SaranStatus
+      error: string | null
+      processedAt: Date
+    }) {
+      const article = articles.get(articleId)
+      if (!article) throw new Error('Article missing')
+      article.saranStatus = status
+      article.saranError = error
+      article.saranProcessedAt = processedAt
+    },
+  }
+
+  return { repo, articles, saranRows }
+}
+
+describe('planSaranForArticle', () => {
+  it('deterministically selects 1..10 distinct Indonesian personas seeded by article.url', () => {
+    const url = 'https://news.example.com/jalan-rusak-123'
+    const first = planSaranForArticle(url)
+    const second = planSaranForArticle(url)
+
+    expect(first).toEqual(second)
+    expect(first.n).toBeGreaterThanOrEqual(1)
+    expect(first.n).toBeLessThanOrEqual(10)
+    expect(first.personas).toHaveLength(first.n)
+    expect(new Set(first.personas).size).toBe(first.n)
+    for (const p of first.personas) {
+      expect(SARAN_PERSONAS).toContain(p)
+    }
+  })
+})
+
+describe('isQuoteVerified & filterAndValidateSaran', () => {
+  const articleText =
+    'Warga Desa Oelbubuk mengeluhkan sulitnya air bersih sejak Agustus. Mereka harus berjalan 3 km ke sumber air terdekat.'
+
+  it('verifies verbatim quotes (<= 25 words, normalized substring match)', () => {
+    expect(
+      isQuoteVerified('  harus berjalan   3 km ke sumber air ', articleText),
+    ).toBe(true)
+    expect(isQuoteVerified('kutipan yang tidak ada di artikel', articleText)).toBe(
+      false,
+    )
+    const twentySixWords = Array.from({ length: 26 }, (_, i) => `kata${i}`).join(
+      ' ',
+    )
+    expect(isQuoteVerified(twentySixWords, twentySixWords)).toBe(false)
+  })
+
+  it('drops unverified quotes and near-duplicate saran (> 0.9 similarity)', () => {
+    const personas = [
+      SARAN_PERSONAS[0],
+      SARAN_PERSONAS[1],
+      SARAN_PERSONAS[2],
+      SARAN_PERSONAS[3],
+    ]
+    const filtered = filterAndValidateSaran({
+      items: [
+        {
+          masalah: 'Warga kekurangan air bersih.',
+          saran: 'Pemda perlu segera membangun jaringan pipa air bersih ke desa.',
+          bukti_kutipan: 'sulitnya air bersih sejak Agustus',
+        },
+        {
+          masalah: 'Warga kekurangan air bersih.',
+          saran: 'Pemda perlu segera membangun jaringan pipa air bersih di desa.',
+          bukti_kutipan: 'sulitnya air bersih sejak Agustus',
+        },
+        {
+          masalah: 'Halusinasi masalah.',
+          saran: 'Saran yang mengutip kalimat palsu.',
+          bukti_kutipan: 'kalimat ini tidak pernah ada',
+        },
+        {
+          masalah: 'Warga berjalan jauh.',
+          saran: 'Sediakan tangki air sementara di titik kumpul warga.',
+          bukti_kutipan: 'berjalan 3 km ke sumber air',
+        },
+      ],
+      articleText,
+      n: 4,
+      personas,
+    })
+
+    expect(filtered).toHaveLength(2)
+    expect(filtered[0]).toMatchObject({
+      persona: personas[0],
+      buktiKutipan: 'sulitnya air bersih sejak Agustus',
+    })
+    expect(filtered[1]).toMatchObject({
+      persona: personas[3],
+      buktiKutipan: 'berjalan 3 km ke sumber air',
+    })
+  })
+})
+
+describe('generateSaranForArticle', () => {
+  it('scrapes article.url, validates quotes, saves Saran, and marks Article completed', async () => {
+    const article = makeArticle({ id: 10, contentText: 'Short fallback' })
+    const { repo, articles } = createInMemorySaranRepo([article])
+
+    const scrapedBody =
+      'Warga Desa Oelbubuk di Kecamatan Mollo Tengah mengeluhkan sulitnya air bersih sejak bulan Agustus lalu. Mereka harus berjalan 3 km ke sumber air terdekat setiap pagi. Kepala desa meminta pemerintah kabupaten membangun bak penampung dan jaringan pipa segera.'
+    const fetchMock = vi.fn(
+      async () =>
+        new Response(
+          `<html><body><article><p>${scrapedBody}</p></article></body></html>`,
+          { status: 200 },
+        ),
+    )
+
+    const generateSaran: GenerateSaranFn = vi.fn(async ({ text, n }) => {
+      expect(text).toContain('Warga Desa Oelbubuk')
+      expect(n).toBeGreaterThanOrEqual(1)
+      return {
+        saran_list: [
+          {
+            masalah: 'Warga Desa Oelbubuk kesulitan mendapatkan air bersih.',
+            saran: 'Pemerintah kabupaten sebaiknya membangun bak penampung dan pipa air bersih.',
+            bukti_kutipan: 'sulitnya air bersih sejak bulan Agustus',
+          },
+        ],
+      }
+    })
+
+    const result = await generateSaranForArticle(
+      { articleId: 10 },
+      { repo, fetch: fetchMock, generateSaran, now: () => new Date('2026-12-01T00:00:00Z') },
+    )
+
+    expect(fetchMock).toHaveBeenCalledTimes(1)
+    expect(generateSaran).toHaveBeenCalledTimes(1)
+    expect(result.status).toBe('completed')
+    expect(result.saran).toHaveLength(1)
+    expect(articles.get(10)?.saranStatus).toBe('completed')
+    expect(articles.get(10)?.saranError).toBeNull()
+  })
+
+  it('marks Article no_problem when Gemini returns empty saran_list or all quotes fail verification', async () => {
+    const article = makeArticle({ id: 11, url: null })
+    const { repo, articles } = createInMemorySaranRepo([article])
+
+    const generateSaran: GenerateSaranFn = vi.fn(async () => ({
+      saran_list: [],
+    }))
+
+    const result = await generateSaranForArticle(
+      { articleId: 11 },
+      { repo, generateSaran },
+    )
+
+    expect(result.status).toBe('no_problem')
+    expect(result.saran).toEqual([])
+    expect(articles.get(11)?.saranStatus).toBe('no_problem')
+  })
+
+  it('rejects already-processed Articles (completed or no_problem) without calling fetch or Gemini', async () => {
+    const completed = makeArticle({ id: 20, saranStatus: 'completed' })
+    const noProblem = makeArticle({ id: 21, saranStatus: 'no_problem' })
+    const { repo } = createInMemorySaranRepo([completed, noProblem])
+    const fetchMock = vi.fn()
+    const generateSaran = vi.fn()
+
+    await expect(
+      generateSaranForArticle(
+        { articleId: 20, retry: true },
+        { repo, fetch: fetchMock, generateSaran },
+      ),
+    ).rejects.toThrow(SaranAlreadyProcessedError)
+
+    await expect(
+      generateSaranForArticle(
+        { articleId: 21 },
+        { repo, fetch: fetchMock, generateSaran },
+      ),
+    ).rejects.toThrow(SaranAlreadyProcessedError)
+
+    expect(fetchMock).not.toHaveBeenCalled()
+    expect(generateSaran).not.toHaveBeenCalled()
+  })
+
+  it('requires retry=true for error Articles and allows retrying them', async () => {
+    const errored = makeArticle({
+      id: 30,
+      url: null,
+      saranStatus: 'error',
+      saranError: 'Previous timeout',
+    })
+    const { repo, articles } = createInMemorySaranRepo([errored])
+
+    const generateSaran: GenerateSaranFn = vi.fn(async () => ({
+      saran_list: [
+        {
+          masalah: 'Warga kesulitan air bersih.',
+          saran: 'Segera bangun jaringan pipa air bersih.',
+          bukti_kutipan: 'sulitnya akses air bersih sejak bulan Agustus',
+        },
+      ],
+    }))
+
+    await expect(
+      generateSaranForArticle({ articleId: 30 }, { repo, generateSaran }),
+    ).rejects.toThrow(SaranValidationError)
+    expect(generateSaran).not.toHaveBeenCalled()
+
+    const retried = await generateSaranForArticle(
+      { articleId: 30, retry: true },
+      { repo, generateSaran },
+    )
+    expect(retried.status).toBe('completed')
+    expect(articles.get(30)?.saranStatus).toBe('completed')
+    expect(articles.get(30)?.saranError).toBeNull()
+  })
+
+  it('records error status on non-429 failures and propagates 429 cleanly while leaving Article pending', async () => {
+    const errArticle = makeArticle({ id: 40, url: null })
+    const rateLimitedArticle = makeArticle({ id: 41, url: null })
+    const { repo, articles } = createInMemorySaranRepo([
+      errArticle,
+      rateLimitedArticle,
+    ])
+
+    await expect(
+      generateSaranForArticle(
+        { articleId: 40 },
+        {
+          repo,
+          generateSaran: async () => {
+            throw new Error('Invalid JSON from model')
+          },
+        },
+      ),
+    ).rejects.toThrow('Invalid JSON from model')
+
+    expect(articles.get(40)?.saranStatus).toBe('error')
+    expect(articles.get(40)?.saranError).toBe('Invalid JSON from model')
+
+    await expect(
+      generateSaranForArticle(
+        { articleId: 41 },
+        {
+          repo,
+          generateSaran: async () => {
+            throw new Error('429 RESOURCE_EXHAUSTED: Quota exceeded')
+          },
+        },
+      ),
+    ).rejects.toThrow(SaranRateLimitError)
+
+    expect(articles.get(41)?.saranStatus).toBe('pending')
+  })
+
+  it('throws SaranNotFoundError for unknown articleId', async () => {
+    const { repo } = createInMemorySaranRepo([])
+    await expect(
+      generateSaranForArticle({ articleId: 999 }, { repo }),
+    ).rejects.toThrow(SaranNotFoundError)
+  })
+})

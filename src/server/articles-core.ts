@@ -11,8 +11,9 @@ import {
   sql,
   type SQL,
 } from 'drizzle-orm'
-import { articles, feeds, getDb } from '@/db'
+import { articles, feeds, getDb, saran, type SaranStatus } from '@/db'
 import { parseGmt8DateBoundary } from '@/lib/date-time'
+import type { SaranItemDto } from './saran-core'
 
 export const ARTICLE_PAGE_SIZE = 25
 
@@ -51,10 +52,14 @@ export interface ArticleListItem {
   contentText: string | null
   publishedAt: Date | null
   collectedAt: Date
+  saranStatus: SaranStatus
 }
 
 export interface ArticleDetail extends ArticleListItem {
   contentHtml: string | null
+  saranError: string | null
+  saranProcessedAt: Date | null
+  saran: SaranItemDto[]
 }
 
 export interface ListArticlesResult {
@@ -222,6 +227,7 @@ export function createDrizzleArticlesRepository(
           contentText: articles.contentText,
           publishedAt: articles.publishedAt,
           collectedAt: articles.collectedAt,
+          saranStatus: articles.saranStatus,
         })
         .from(articles)
         .innerJoin(feeds, eq(articles.feedId, feeds.id))
@@ -247,13 +253,35 @@ export function createDrizzleArticlesRepository(
           contentText: articles.contentText,
           publishedAt: articles.publishedAt,
           collectedAt: articles.collectedAt,
+          saranStatus: articles.saranStatus,
+          saranError: articles.saranError,
+          saranProcessedAt: articles.saranProcessedAt,
         })
         .from(articles)
         .innerJoin(feeds, eq(articles.feedId, feeds.id))
         .where(eq(articles.id, id))
         .limit(1)
 
-      return row ?? null
+      if (!row) return null
+
+      const saranRows = await db
+        .select({
+          id: saran.id,
+          articleId: saran.articleId,
+          masalah: saran.masalah,
+          saran: saran.saran,
+          buktiKutipan: saran.buktiKutipan,
+          persona: saran.persona,
+          createdAt: saran.createdAt,
+        })
+        .from(saran)
+        .where(eq(saran.articleId, id))
+        .orderBy(asc(saran.id))
+
+      return {
+        ...row,
+        saran: saranRows,
+      }
     },
   }
 }
