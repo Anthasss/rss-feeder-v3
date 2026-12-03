@@ -1,13 +1,17 @@
 import '@testing-library/jest-dom/vitest'
+import { useState } from 'react'
 import {
   cleanup,
   fireEvent,
   render,
   screen,
   waitFor,
+  within,
 } from '@testing-library/react'
+import { createPortal } from 'react-dom'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
-import { AppShell } from './app-shell'
+import { AppShell, useToastStackContainer } from './app-shell'
+import { BulkFetchProgressToast } from './bulk-fetch-progress-toast'
 import { SaranBatchProvider, useSaranBatch } from './saran-batch-provider'
 import { ThemeProvider } from './theme-provider'
 
@@ -343,7 +347,7 @@ describe('ThemeProvider & AppShell', () => {
     const toast = await screen.findByRole('region', {
       name: /saran batch progress/i,
     })
-    expect(toast).toHaveClass('fixed', 'bottom-4', 'right-4')
+    expect(toast.parentElement).toHaveClass('fixed', 'bottom-4', 'right-4')
     expect(toast).toHaveTextContent(/0\s*\/\s*2/)
 
     // Navigate to /feeds (pending state) while batch is running
@@ -823,5 +827,258 @@ describe('ThemeProvider & AppShell', () => {
       expect(shell).not.toHaveClass('lg:overflow-hidden')
       expect(main).not.toHaveClass('lg:min-h-0')
     }
+  })
+
+  it('stacks Bulk Fetch Progress and Saran batch progress toasts vertically in a shared bottom-right container without overlap', async () => {
+    const listPendingArticleIds = vi.fn().mockResolvedValue([501, 502])
+    const generateArticleSaran = vi.fn().mockImplementation(
+      () =>
+        new Promise(() => {
+          // Keep batch running
+        }),
+    )
+
+    function DashboardToastHarness() {
+      const { startBatchGeneration } = useSaranBatch()
+      const toastStackContainer = useToastStackContainer()
+
+      return (
+        <div>
+          <button type="button" onClick={() => void startBatchGeneration()}>
+            Start Batch
+          </button>
+          {toastStackContainer &&
+            createPortal(
+              <BulkFetchProgressToast
+                items={[
+                  {
+                    feedId: 1,
+                    feedTitle: 'Feed One',
+                    status: 'succeeded',
+                    addedCount: 2,
+                    skippedCount: 1,
+                    errorMessage: null,
+                    lastFetchedAt: null,
+                  },
+                  {
+                    feedId: 2,
+                    feedTitle: 'Feed Two',
+                    status: 'fetching',
+                    addedCount: 0,
+                    skippedCount: 0,
+                    errorMessage: null,
+                    lastFetchedAt: null,
+                  },
+                ]}
+                isFetching={true}
+                onDismiss={vi.fn()}
+              />,
+              toastStackContainer,
+            )}
+        </div>
+      )
+    }
+
+    render(
+      <ThemeProvider>
+        <SaranBatchProvider
+          pacingMs={0}
+          listPendingArticleIds={listPendingArticleIds}
+          generateArticleSaran={generateArticleSaran}
+        >
+          <AppShell>
+            <DashboardToastHarness />
+          </AppShell>
+        </SaranBatchProvider>
+      </ThemeProvider>,
+    )
+
+    fireEvent.click(screen.getByRole('button', { name: /start batch/i }))
+
+    const saranToast = await screen.findByRole('region', {
+      name: /saran batch progress/i,
+    })
+    const bulkToast = await screen.findByRole('region', {
+      name: /bulk fetch progress/i,
+    })
+
+    const stackContainer = saranToast.parentElement
+    expect(stackContainer).not.toBeNull()
+    expect(bulkToast.parentElement).toBe(stackContainer)
+    expect(stackContainer).toHaveClass(
+      'fixed',
+      'bottom-4',
+      'right-4',
+      'z-40',
+      'flex',
+      'flex-col',
+      'items-end',
+      'gap-2',
+    )
+    expect(saranToast).not.toHaveClass('fixed')
+    expect(bulkToast).not.toHaveClass('fixed')
+  })
+
+  it('updates the shared toast stack independently when minimizing, expanding, or dismissing either toast', async () => {
+    const listPendingArticleIds = vi.fn().mockResolvedValue([601, 602])
+    let resolveFirst!: (value: {
+      articleId: number
+      status: 'completed'
+      error: null
+      processedAt: Date
+      saran: []
+    }) => void
+    const generateArticleSaran = vi.fn(
+      () =>
+        new Promise<{
+          articleId: number
+          status: 'completed'
+          error: null
+          processedAt: Date
+          saran: []
+        }>((resolve) => {
+          resolveFirst = resolve
+        }),
+    )
+
+    function DashboardToastHarness() {
+      const { startBatchGeneration } = useSaranBatch()
+      const toastStackContainer = useToastStackContainer()
+      const [showBulk, setShowBulk] = useState(true)
+
+      return (
+        <div>
+          <button type="button" onClick={() => void startBatchGeneration()}>
+            Start Batch
+          </button>
+          {showBulk &&
+            toastStackContainer &&
+            createPortal(
+              <BulkFetchProgressToast
+                items={[
+                  {
+                    feedId: 1,
+                    feedTitle: 'Feed One',
+                    status: 'succeeded',
+                    addedCount: 2,
+                    skippedCount: 1,
+                    errorMessage: null,
+                    lastFetchedAt: null,
+                  },
+                  {
+                    feedId: 2,
+                    feedTitle: 'Feed Two',
+                    status: 'succeeded',
+                    addedCount: 0,
+                    skippedCount: 3,
+                    errorMessage: null,
+                    lastFetchedAt: null,
+                  },
+                ]}
+                isFetching={false}
+                onDismiss={() => setShowBulk(false)}
+              />,
+              toastStackContainer,
+            )}
+        </div>
+      )
+    }
+
+    render(
+      <ThemeProvider>
+        <SaranBatchProvider
+          pacingMs={0}
+          listPendingArticleIds={listPendingArticleIds}
+          generateArticleSaran={generateArticleSaran}
+        >
+          <AppShell>
+            <DashboardToastHarness />
+          </AppShell>
+        </SaranBatchProvider>
+      </ThemeProvider>,
+    )
+
+    fireEvent.click(screen.getByRole('button', { name: /start batch/i }))
+
+    const saranToast = await screen.findByRole('region', {
+      name: /saran batch progress/i,
+    })
+    const bulkToast = await screen.findByRole('region', {
+      name: /bulk fetch progress/i,
+    })
+
+    // Minimize Bulk Fetch Progress; Saran stays expanded
+    fireEvent.click(within(bulkToast).getByRole('button', { name: /minimize/i }))
+    const minimizedBulk = screen.getByRole('region', {
+      name: /bulk fetch progress/i,
+    })
+    expect(minimizedBulk).toHaveTextContent('Fetch: 2 / 2')
+    expect(minimizedBulk).toHaveClass('w-auto')
+    expect(within(saranToast).getByRole('progressbar')).toBeInTheDocument()
+
+    // Minimize Saran; Bulk Fetch stays minimized
+    fireEvent.click(
+      within(saranToast).getByRole('button', { name: /minimize/i }),
+    )
+    const minimizedSaran = screen.getByRole('region', {
+      name: /saran batch progress/i,
+    })
+    expect(minimizedSaran).toHaveTextContent('Saran: 0 / 2')
+    expect(minimizedSaran).toHaveClass('w-auto')
+    expect(
+      screen.getByRole('region', { name: /bulk fetch progress/i }),
+    ).toHaveTextContent('Fetch: 2 / 2')
+
+    // Expand Bulk Fetch Progress; Saran stays minimized
+    fireEvent.click(
+      within(minimizedBulk).getByRole('button', { name: /expand/i }),
+    )
+    const expandedBulk = screen.getByRole('region', {
+      name: /bulk fetch progress/i,
+    })
+    expect(within(expandedBulk).getByRole('list')).toBeInTheDocument()
+    expect(
+      screen.getByRole('region', { name: /saran batch progress/i }),
+    ).toHaveTextContent('Saran: 0 / 2')
+
+    // Dismiss Bulk Fetch Progress; Saran remains cleanly in the shared stack
+    fireEvent.click(
+      within(expandedBulk).getByRole('button', { name: /dismiss/i }),
+    )
+    expect(
+      screen.queryByRole('region', { name: /bulk fetch progress/i }),
+    ).not.toBeInTheDocument()
+    const remainingSaran = screen.getByRole('region', {
+      name: /saran batch progress/i,
+    })
+    expect(remainingSaran.parentElement).toHaveClass(
+      'fixed',
+      'bottom-4',
+      'right-4',
+    )
+
+    // Expand Saran, complete it, and dismiss it
+    fireEvent.click(
+      within(remainingSaran).getByRole('button', { name: /expand/i }),
+    )
+    expect(
+      screen.getByRole('region', { name: /saran batch progress/i }),
+    ).toHaveClass('w-[min(24rem,calc(100vw-2rem))]')
+
+    // Stop Saran so it becomes dismissible cleanly
+    fireEvent.click(screen.getByRole('button', { name: /stop/i }))
+    resolveFirst({
+      articleId: 601,
+      status: 'completed',
+      error: null,
+      processedAt: new Date('2026-12-02T00:00:00.000Z'),
+      saran: [],
+    })
+
+    const dismissSaran = await screen.findByRole('button', { name: /dismiss/i })
+    fireEvent.click(dismissSaran)
+    expect(
+      screen.queryByRole('region', { name: /saran batch progress/i }),
+    ).not.toBeInTheDocument()
   })
 })

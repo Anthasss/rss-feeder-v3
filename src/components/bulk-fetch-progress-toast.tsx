@@ -48,7 +48,7 @@ export function BulkFetchProgressToast({
       <section
         aria-label="Bulk fetch progress"
         className={cn(
-          'flex w-auto items-center gap-2 rounded-none border border-border bg-card px-3 py-1.5 text-xs shadow-lg',
+          'pointer-events-auto flex w-auto items-center gap-2 rounded-none border border-border bg-card px-3 py-1.5 text-xs shadow-lg',
           className,
         )}
       >
@@ -74,7 +74,7 @@ export function BulkFetchProgressToast({
     <section
       aria-label="Bulk fetch progress"
       className={cn(
-        'w-[min(24rem,calc(100vw-2rem))] space-y-2 rounded-none border border-border bg-card p-3 text-xs shadow-lg',
+        'pointer-events-auto w-[min(24rem,calc(100vw-2rem))] space-y-2 rounded-none border border-border bg-card p-3 text-xs shadow-lg',
         className,
       )}
     >

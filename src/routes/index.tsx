@@ -1,6 +1,8 @@
 import * as React from 'react'
+import { createPortal } from 'react-dom'
 import { createFileRoute, Link } from '@tanstack/react-router'
 import { ArrowRight, RefreshCw } from 'lucide-react'
+import { useToastStackContainer } from '@/components/app-shell'
 import { BulkFetchProgressToast } from '@/components/bulk-fetch-progress-toast'
 import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
@@ -41,6 +43,7 @@ export interface DashboardPageProps {
 }
 
 export function DashboardPage({ initialData }: DashboardPageProps) {
+  const toastStackContainer = useToastStackContainer()
   const [data, setData] = React.useState<DashboardData>(initialData)
   const [refreshError, setRefreshError] = React.useState<string | null>(null)
 
@@ -100,6 +103,15 @@ export function DashboardPage({ initialData }: DashboardPageProps) {
   const recentErrorCount = React.useMemo(
     () => data.recentFetchRuns.filter((run) => run.status === 'error').length,
     [data.recentFetchRuns],
+  )
+
+  const bulkFetchToast = (
+    <BulkFetchProgressToast
+      items={bulkProgressItems}
+      isFetching={isBulkFetching}
+      onDismiss={clearBulkProgress}
+      className={toastStackContainer ? undefined : 'fixed bottom-4 right-4 z-40'}
+    />
   )
 
   return (
@@ -217,12 +229,9 @@ export function DashboardPage({ initialData }: DashboardPageProps) {
         </Card>
       </div>
 
-      <BulkFetchProgressToast
-        items={bulkProgressItems}
-        isFetching={isBulkFetching}
-        onDismiss={clearBulkProgress}
-        className="fixed bottom-4 right-4 z-40"
-      />
+      {toastStackContainer
+        ? createPortal(bulkFetchToast, toastStackContainer)
+        : bulkFetchToast}
 
       <div className="grid gap-6 lg:flex-1 lg:min-h-0 lg:grid-cols-2 lg:grid-rows-[minmax(0,1fr)]">
         <Card aria-label="Quick-Fetch Feeds" className="flex flex-col min-h-0">
