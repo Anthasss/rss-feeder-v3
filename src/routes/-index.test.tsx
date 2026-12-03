@@ -359,4 +359,67 @@ describe('DashboardPage', () => {
       ),
     ).toBeInTheDocument()
   })
+
+  it('displays Bulk Fetch Progress as a floating bottom-right toast with minimize, expand, and post-completion dismiss', async () => {
+    const initialData = makeDashboardData()
+    let resolveFeed1!: (value: CollectFeedResult) => void
+    let resolveFeed2!: (value: CollectFeedResult) => void
+
+    mockCollectFeedFn.mockImplementation(
+      ({ data }: { data: { feedId: number } }) =>
+        new Promise<CollectFeedResult>((resolve) => {
+          if (data.feedId === 1) {
+            resolveFeed1 = resolve
+          } else {
+            resolveFeed2 = resolve
+          }
+        }),
+    )
+    mockGetDashboardDataFn.mockResolvedValue(initialData)
+
+    render(<DashboardPage initialData={initialData} />)
+
+    fireEvent.click(
+      screen.getByRole('button', { name: /fetch all active feeds/i }),
+    )
+
+    const progressRegion = await screen.findByLabelText(/bulk fetch progress/i)
+    expect(progressRegion).toHaveClass('fixed', 'bottom-4', 'right-4')
+    expect(
+      within(progressRegion).queryByRole('button', { name: /dismiss/i }),
+    ).not.toBeInTheDocument()
+
+    resolveFeed1(makeCollectResult({ feedId: 1, addedCount: 1, skippedCount: 0 }))
+    resolveFeed2(makeCollectResult({ feedId: 2, addedCount: 2, skippedCount: 1 }))
+
+    const dismissButton = await within(progressRegion).findByRole('button', {
+      name: /dismiss/i,
+    })
+
+    fireEvent.click(
+      within(progressRegion).getByRole('button', { name: /minimize/i }),
+    )
+
+    const minimizedRegion = screen.getByLabelText(/bulk fetch progress/i)
+    expect(minimizedRegion).toHaveTextContent('Fetch: 2 / 2')
+    expect(within(minimizedRegion).queryByRole('list')).not.toBeInTheDocument()
+
+    fireEvent.click(
+      within(minimizedRegion).getByRole('button', { name: /expand/i }),
+    )
+
+    const expandedRegion = screen.getByLabelText(/bulk fetch progress/i)
+    expect(within(expandedRegion).getByRole('list')).toBeInTheDocument()
+    expect(
+      within(expandedRegion).getByText(/1 added, 0 skipped/i),
+    ).toBeInTheDocument()
+
+    fireEvent.click(
+      within(expandedRegion).getByRole('button', { name: /dismiss/i }),
+    )
+    expect(dismissButton).not.toBeInTheDocument()
+    expect(
+      screen.queryByLabelText(/bulk fetch progress/i),
+    ).not.toBeInTheDocument()
+  })
 })

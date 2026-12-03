@@ -1,6 +1,7 @@
 import * as React from 'react'
 import { createFileRoute, Link } from '@tanstack/react-router'
 import { ArrowRight, RefreshCw } from 'lucide-react'
+import { BulkFetchProgressToast } from '@/components/bulk-fetch-progress-toast'
 import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
 import {
@@ -88,14 +89,6 @@ export function DashboardPage({ initialData }: DashboardPageProps) {
         .map((id) => progressByFeedId[id])
         .filter((item): item is FeedFetchProgress => Boolean(item)),
     [bulkFeedIds, progressByFeedId],
-  )
-
-  const bulkCompletedCount = React.useMemo(
-    () =>
-      bulkProgressItems.filter(
-        (item) => item.status === 'succeeded' || item.status === 'failed',
-      ).length,
-    [bulkProgressItems],
   )
 
   const recentSuccessCount = React.useMemo(
@@ -224,59 +217,12 @@ export function DashboardPage({ initialData }: DashboardPageProps) {
         </Card>
       </div>
 
-      {bulkProgressItems.length > 0 && (
-        <section
-          aria-label="Bulk fetch progress"
-          className="border border-border bg-secondary/30 p-4"
-        >
-          <div className="mb-3 flex items-center justify-between gap-2 border-b border-border pb-2">
-            <div className="text-xs font-medium uppercase tracking-wider text-foreground">
-              Bulk Fetch Progress ({bulkCompletedCount} /{' '}
-              {bulkProgressItems.length} completed)
-            </div>
-            {!isBulkFetching && (
-              <Button
-                type="button"
-                variant="ghost"
-                size="sm"
-                onClick={clearBulkProgress}
-              >
-                Dismiss
-              </Button>
-            )}
-          </div>
-          <ul className="space-y-1.5 text-xs">
-            {bulkProgressItems.map((item) => (
-              <li
-                key={item.feedId}
-                className="flex flex-wrap items-center justify-between gap-2 border border-border/60 bg-background px-3 py-2"
-              >
-                <span className="font-medium text-foreground">
-                  {item.feedTitle}
-                </span>
-                {item.status === 'pending' && (
-                  <span className="font-mono text-muted-foreground">
-                    Pending
-                  </span>
-                )}
-                {item.status === 'fetching' && (
-                  <span className="font-mono text-primary">Fetching...</span>
-                )}
-                {item.status === 'succeeded' && (
-                  <span className="font-mono text-foreground">
-                    {item.addedCount} added, {item.skippedCount} skipped
-                  </span>
-                )}
-                {item.status === 'failed' && (
-                  <span className="font-mono text-destructive">
-                    {item.errorMessage ?? 'Unable to fetch Feed.'}
-                  </span>
-                )}
-              </li>
-            ))}
-          </ul>
-        </section>
-      )}
+      <BulkFetchProgressToast
+        items={bulkProgressItems}
+        isFetching={isBulkFetching}
+        onDismiss={clearBulkProgress}
+        className="fixed bottom-4 right-4 z-40"
+      />
 
       <div className="grid gap-6 lg:grid-cols-2">
         <Card>
