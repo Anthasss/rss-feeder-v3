@@ -103,8 +103,8 @@ export function DashboardPage({ initialData }: DashboardPageProps) {
   )
 
   return (
-    <div className="space-y-6">
-      <div className="flex flex-col gap-3 border-b border-border pb-4 sm:flex-row sm:items-center sm:justify-between">
+    <div className="flex flex-col gap-6 lg:flex-1 lg:min-h-0">
+      <div className="flex shrink-0 flex-col gap-3 border-b border-border pb-4 sm:flex-row sm:items-center sm:justify-between">
         <div>
           <h1 className="text-2xl font-semibold tracking-tight">Dashboard</h1>
           <p className="text-sm text-muted-foreground">
@@ -131,13 +131,13 @@ export function DashboardPage({ initialData }: DashboardPageProps) {
       {refreshError && (
         <p
           role="alert"
-          className="border border-destructive/50 bg-destructive/10 px-3 py-2 text-xs text-destructive"
+          className="shrink-0 border border-destructive/50 bg-destructive/10 px-3 py-2 text-xs text-destructive"
         >
           {refreshError}
         </p>
       )}
 
-      <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
+      <div className="grid shrink-0 gap-4 sm:grid-cols-2 lg:grid-cols-4">
         <Card data-testid="metric-card-feeds">
           <CardHeader>
             <CardDescription>Total Feeds</CardDescription>
@@ -224,9 +224,9 @@ export function DashboardPage({ initialData }: DashboardPageProps) {
         className="fixed bottom-4 right-4 z-40"
       />
 
-      <div className="grid gap-6 lg:grid-cols-2">
-        <Card>
-          <CardHeader className="flex flex-row items-center justify-between gap-2">
+      <div className="grid gap-6 lg:flex-1 lg:min-h-0 lg:grid-cols-2 lg:grid-rows-[minmax(0,1fr)]">
+        <Card aria-label="Quick-Fetch Feeds" className="flex flex-col min-h-0">
+          <CardHeader className="flex shrink-0 flex-row items-center justify-between gap-2">
             <div>
               <CardTitle>Quick-Fetch Feeds</CardTitle>
               <CardDescription>
@@ -240,7 +240,7 @@ export function DashboardPage({ initialData }: DashboardPageProps) {
               </Link>
             </Button>
           </CardHeader>
-          <CardContent>
+          <CardContent className="flex-1 min-h-0 overflow-y-auto">
             {data.feeds.length === 0 ? (
               <div className="border border-dashed border-border p-6 text-center text-sm text-muted-foreground">
                 No Feeds configured yet. Add an RSS or Atom Feed to start
@@ -311,8 +311,8 @@ export function DashboardPage({ initialData }: DashboardPageProps) {
           </CardContent>
         </Card>
 
-        <Card aria-label="Recent Fetch Runs">
-          <CardHeader className="flex flex-row items-center justify-between gap-2">
+        <Card aria-label="Recent Fetch Runs" className="flex flex-col min-h-0">
+          <CardHeader className="flex shrink-0 flex-row items-center justify-between gap-2">
             <div>
               <CardTitle>Recent Fetch Runs</CardTitle>
               <CardDescription>
@@ -326,7 +326,7 @@ export function DashboardPage({ initialData }: DashboardPageProps) {
               </Link>
             </Button>
           </CardHeader>
-          <CardContent>
+          <CardContent className="flex-1 min-h-0 overflow-y-auto">
             {data.recentFetchRuns.length === 0 ? (
               <div className="border border-dashed border-border p-6 text-center text-sm text-muted-foreground">
                 No Fetch Runs recorded yet. Trigger a manual fetch or wait for

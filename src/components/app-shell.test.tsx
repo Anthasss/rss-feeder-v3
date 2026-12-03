@@ -782,4 +782,46 @@ describe('ThemeProvider & AppShell', () => {
       expect(screen.getByText('2 / 2')).toBeInTheDocument()
     })
   })
+
+  it('locks desktop viewport height only on the Dashboard route and keeps normal scrolling on other routes', () => {
+    const { rerender } = render(
+      <ThemeProvider>
+        <AppShell>
+          <div>Dashboard body</div>
+        </AppShell>
+      </ThemeProvider>,
+    )
+
+    const mainOnDashboard = screen.getByRole('main')
+    const shellOnDashboard = mainOnDashboard.parentElement
+    expect(shellOnDashboard).toHaveClass(
+      'min-h-screen',
+      'lg:h-screen',
+      'lg:overflow-hidden',
+    )
+    expect(mainOnDashboard).toHaveClass('lg:min-h-0')
+
+    for (const pathname of ['/feeds', '/articles', '/history', '/login']) {
+      mockRouterState = {
+        location: { pathname },
+        resolvedLocation: { pathname },
+        status: 'idle',
+        isLoading: false,
+      }
+      rerender(
+        <ThemeProvider>
+          <AppShell>
+            <div>{pathname} body</div>
+          </AppShell>
+        </ThemeProvider>,
+      )
+
+      const main = screen.getByRole('main')
+      const shell = main.parentElement
+      expect(shell).toHaveClass('min-h-screen')
+      expect(shell).not.toHaveClass('lg:h-screen')
+      expect(shell).not.toHaveClass('lg:overflow-hidden')
+      expect(main).not.toHaveClass('lg:min-h-0')
+    }
+  })
 })
