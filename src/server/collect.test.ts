@@ -555,6 +555,44 @@ describe('collectFeed', () => {
     expect(storedArticles).toHaveLength(3)
     expect(storedArticles.every((a) => a.url === null)).toBe(true)
   })
+
+  it('sanitizes Drizzle Failed query errors in Fetch Run errorMessage while preserving cause', async () => {
+    const feed = makeFeed()
+    const { repo, fetchRuns } = createInMemoryCollectionRepo([feed])
+    const consoleSpy = vi.spyOn(console, 'error').mockImplementation(() => {})
+
+    const drizzleError = new Error(
+      'Failed query: insert into "articles" ("id", "title") values (default, $1) params: secret-or-huge-payload',
+    ) as Error & { cause?: Error }
+    drizzleError.cause = new Error(
+      'duplicate key value violates unique constraint "articles_url_unique"',
+    )
+    repo.insertArticlesIgnoreDuplicates = vi
+      .fn()
+      .mockRejectedValue(drizzleError)
+
+    const xml = `<?xml version="1.0" encoding="UTF-8"?>
+<rss version="2.0"><channel><title>Ex</title><item><guid>1</guid><title>T</title><link>https://example.com/1</link></item></channel></rss>`
+    const fetchMock = vi
+      .fn()
+      .mockResolvedValue(new Response(xml, { status: 200 }))
+
+    const result = await collectFeed(
+      { feedId: feed.id, trigger: 'cron' },
+      { repo, fetch: fetchMock },
+    )
+
+    expect(result.status).toBe('error')
+    expect(result.errorMessage).toBe(
+      'Database error: duplicate key value violates unique constraint "articles_url_unique"',
+    )
+    expect(result.errorMessage).not.toContain('Failed query:')
+    expect(result.errorMessage).not.toContain('params:')
+    expect(fetchRuns[0].errorMessage).toBe(result.errorMessage)
+    expect(consoleSpy).toHaveBeenCalledOnce()
+
+    consoleSpy.mockRestore()
+  })
 })
 
 describe('createDrizzleCollectionRepository', () => {

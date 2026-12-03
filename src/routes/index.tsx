@@ -415,7 +415,10 @@ export function DashboardPage({ initialData }: DashboardPageProps) {
                       </span>
                     </div>
                     {run.errorMessage && (
-                      <p className="border border-destructive/40 bg-destructive/10 px-2 py-1 font-mono text-xs text-destructive">
+                      <p
+                        title={run.errorMessage}
+                        className="line-clamp-3 break-words border border-destructive/40 bg-destructive/10 px-2 py-1 font-mono text-xs text-destructive"
+                      >
                         {run.errorMessage}
                       </p>
                     )}

@@ -90,6 +90,25 @@ export function createDrizzleCollectionRepository(
 }
 
 /**
+ * Formats a caught collection error for `fetch_runs.error_message` without
+ * leaking raw SQL queries or bound parameter dumps from DrizzleQueryError.
+ */
+function formatCollectionErrorMessage(error: unknown): string {
+  if (!(error instanceof Error)) {
+    return 'Unknown collection error'
+  }
+  const message = error.message.trim()
+  if (message.startsWith('Failed query:')) {
+    const cause = (error as Error & { cause?: unknown }).cause
+    if (cause instanceof Error && cause.message.trim()) {
+      return `Database error: ${cause.message.trim()}`
+    }
+    return 'Database query failed during article collection'
+  }
+  return message || 'Unknown collection error'
+}
+
+/**
  * Collects Articles for a single Feed, deduplicating on (feed_id, external_id) and url,
  * updating `lastFetchedAt` on success, and always recording a Fetch Run.
  */
@@ -164,10 +183,15 @@ export async function collectFeed(
       lastFetchedAt: finishedAt,
     }
   } catch (error) {
+    console.error('[collectFeed] Collection failed', {
+      feedId: feed.id,
+      feedUrl: feed.url,
+      trigger,
+      error,
+    })
     const finishedAt = now()
     const durationMs = Math.max(0, finishedAt.getTime() - startedAt.getTime())
-    const errorMessage =
-      error instanceof Error ? error.message : 'Unknown collection error'
+    const errorMessage = formatCollectionErrorMessage(error)
 
     const fetchRun = await deps.repo.createFetchRun({
       feedId: feed.id,
