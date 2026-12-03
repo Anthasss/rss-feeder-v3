@@ -105,6 +105,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
   })
 
   const isLoginRoute = pathname === '/login'
+  const isDashboardRoute = pathname === '/'
 
   React.useEffect(() => {
     setMobileMenuOpen(false)
@@ -122,7 +123,12 @@ export function AppShell({ children }: { children: React.ReactNode }) {
   }
 
   return (
-    <div className="min-h-screen flex flex-col bg-background text-foreground">
+    <div
+      className={cn(
+        'min-h-screen flex flex-col bg-background text-foreground',
+        isDashboardRoute && 'lg:h-screen lg:overflow-hidden',
+      )}
+    >
       <header className="sticky top-0 z-40 border-b border-border bg-card">
         <div className="mx-auto flex h-14 max-w-7xl items-center justify-between px-4 sm:px-6">
           <div className="flex items-center gap-6">
@@ -229,7 +235,12 @@ export function AppShell({ children }: { children: React.ReactNode }) {
         )}
       </header>
 
-      <main className="flex-1 flex flex-col mx-auto w-full max-w-7xl px-4 py-6 sm:px-6">
+      <main
+        className={cn(
+          'flex-1 flex flex-col mx-auto w-full max-w-7xl px-4 py-6 sm:px-6',
+          isDashboardRoute && 'lg:min-h-0',
+        )}
+      >
         {isNavigating ? (
           <div
             role="status"

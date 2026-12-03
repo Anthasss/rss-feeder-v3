@@ -359,4 +359,45 @@ describe('DashboardPage', () => {
       ),
     ).toBeInTheDocument()
   })
+
+  it('structures Dashboard for desktop viewport-fill with equal-height cards, pinned headers, and scrollable list bodies', () => {
+    const data = makeDashboardData()
+    const { container } = render(<DashboardPage initialData={data} />)
+
+    const root = container.firstElementChild
+    expect(root).toHaveClass('flex', 'flex-col', 'lg:flex-1', 'lg:min-h-0')
+
+    const feedsCard = screen.getByLabelText(/quick-fetch feeds/i)
+    const runsCard = screen.getByLabelText(/recent fetch runs/i)
+    expect(feedsCard).toHaveClass('flex', 'flex-col', 'min-h-0')
+    expect(runsCard).toHaveClass('flex', 'flex-col', 'min-h-0')
+
+    const twoColumnGrid = feedsCard.parentElement
+    expect(twoColumnGrid).toBe(runsCard.parentElement)
+    expect(twoColumnGrid).toHaveClass(
+      'grid',
+      'lg:grid-cols-2',
+      'lg:flex-1',
+      'lg:min-h-0',
+      'lg:grid-rows-[minmax(0,1fr)]',
+    )
+
+    const feedsHeader = within(feedsCard)
+      .getByRole('link', { name: /manage feeds/i })
+      .closest('div')
+    const feedsContent = screen
+      .getByTestId('dashboard-feed-row-1')
+      .closest('ul')?.parentElement
+    expect(feedsHeader).toHaveClass('shrink-0')
+    expect(feedsContent).toHaveClass('flex-1', 'min-h-0', 'overflow-y-auto')
+
+    const runsHeader = within(runsCard)
+      .getByRole('link', { name: /view history/i })
+      .closest('div')
+    const runsContent = within(runsCard)
+      .getByText('Example Tech Blog')
+      .closest('ul')?.parentElement
+    expect(runsHeader).toHaveClass('shrink-0')
+    expect(runsContent).toHaveClass('flex-1', 'min-h-0', 'overflow-y-auto')
+  })
 })
