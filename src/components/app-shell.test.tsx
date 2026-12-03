@@ -10,6 +10,7 @@ import {
 } from '@testing-library/react'
 import { createPortal } from 'react-dom'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import type { FeedFetchProgress } from '@/lib/fanout-fetch'
 import { AppShell, useToastStackContainer } from './app-shell'
 import { BulkFetchProgressToast } from './bulk-fetch-progress-toast'
 import { SaranBatchProvider, useSaranBatch } from './saran-batch-provider'
@@ -65,6 +66,36 @@ vi.mock('@/server/saran', () => ({
   generateArticleSaranFn: vi.fn(),
   listPendingSaranArticleIdsFn: vi.fn(),
 }))
+
+function DashboardToastHarness({
+  items,
+  isFetching,
+}: {
+  items: FeedFetchProgress[]
+  isFetching: boolean
+}) {
+  const { startBatchGeneration } = useSaranBatch()
+  const toastStackContainer = useToastStackContainer()
+  const [showBulk, setShowBulk] = useState(true)
+
+  return (
+    <div>
+      <button type="button" onClick={() => void startBatchGeneration()}>
+        Start Batch
+      </button>
+      {showBulk &&
+        toastStackContainer &&
+        createPortal(
+          <BulkFetchProgressToast
+            items={items}
+            isFetching={isFetching}
+            onDismiss={() => setShowBulk(false)}
+          />,
+          toastStackContainer,
+        )}
+    </div>
+  )
+}
 
 describe('ThemeProvider & AppShell', () => {
   beforeEach(() => {
@@ -838,47 +869,6 @@ describe('ThemeProvider & AppShell', () => {
         }),
     )
 
-    function DashboardToastHarness() {
-      const { startBatchGeneration } = useSaranBatch()
-      const toastStackContainer = useToastStackContainer()
-
-      return (
-        <div>
-          <button type="button" onClick={() => void startBatchGeneration()}>
-            Start Batch
-          </button>
-          {toastStackContainer &&
-            createPortal(
-              <BulkFetchProgressToast
-                items={[
-                  {
-                    feedId: 1,
-                    feedTitle: 'Feed One',
-                    status: 'succeeded',
-                    addedCount: 2,
-                    skippedCount: 1,
-                    errorMessage: null,
-                    lastFetchedAt: null,
-                  },
-                  {
-                    feedId: 2,
-                    feedTitle: 'Feed Two',
-                    status: 'fetching',
-                    addedCount: 0,
-                    skippedCount: 0,
-                    errorMessage: null,
-                    lastFetchedAt: null,
-                  },
-                ]}
-                isFetching={true}
-                onDismiss={vi.fn()}
-              />,
-              toastStackContainer,
-            )}
-        </div>
-      )
-    }
-
     render(
       <ThemeProvider>
         <SaranBatchProvider
@@ -887,7 +877,29 @@ describe('ThemeProvider & AppShell', () => {
           generateArticleSaran={generateArticleSaran}
         >
           <AppShell>
-            <DashboardToastHarness />
+            <DashboardToastHarness
+              items={[
+                {
+                  feedId: 1,
+                  feedTitle: 'Feed One',
+                  status: 'succeeded',
+                  addedCount: 2,
+                  skippedCount: 1,
+                  errorMessage: null,
+                  lastFetchedAt: null,
+                },
+                {
+                  feedId: 2,
+                  feedTitle: 'Feed Two',
+                  status: 'fetching',
+                  addedCount: 0,
+                  skippedCount: 0,
+                  errorMessage: null,
+                  lastFetchedAt: null,
+                },
+              ]}
+              isFetching={true}
+            />
           </AppShell>
         </SaranBatchProvider>
       </ThemeProvider>,
@@ -941,49 +953,6 @@ describe('ThemeProvider & AppShell', () => {
         }),
     )
 
-    function DashboardToastHarness() {
-      const { startBatchGeneration } = useSaranBatch()
-      const toastStackContainer = useToastStackContainer()
-      const [showBulk, setShowBulk] = useState(true)
-
-      return (
-        <div>
-          <button type="button" onClick={() => void startBatchGeneration()}>
-            Start Batch
-          </button>
-          {showBulk &&
-            toastStackContainer &&
-            createPortal(
-              <BulkFetchProgressToast
-                items={[
-                  {
-                    feedId: 1,
-                    feedTitle: 'Feed One',
-                    status: 'succeeded',
-                    addedCount: 2,
-                    skippedCount: 1,
-                    errorMessage: null,
-                    lastFetchedAt: null,
-                  },
-                  {
-                    feedId: 2,
-                    feedTitle: 'Feed Two',
-                    status: 'succeeded',
-                    addedCount: 0,
-                    skippedCount: 3,
-                    errorMessage: null,
-                    lastFetchedAt: null,
-                  },
-                ]}
-                isFetching={false}
-                onDismiss={() => setShowBulk(false)}
-              />,
-              toastStackContainer,
-            )}
-        </div>
-      )
-    }
-
     render(
       <ThemeProvider>
         <SaranBatchProvider
@@ -992,7 +961,29 @@ describe('ThemeProvider & AppShell', () => {
           generateArticleSaran={generateArticleSaran}
         >
           <AppShell>
-            <DashboardToastHarness />
+            <DashboardToastHarness
+              items={[
+                {
+                  feedId: 1,
+                  feedTitle: 'Feed One',
+                  status: 'succeeded',
+                  addedCount: 2,
+                  skippedCount: 1,
+                  errorMessage: null,
+                  lastFetchedAt: null,
+                },
+                {
+                  feedId: 2,
+                  feedTitle: 'Feed Two',
+                  status: 'succeeded',
+                  addedCount: 0,
+                  skippedCount: 3,
+                  errorMessage: null,
+                  lastFetchedAt: null,
+                },
+              ]}
+              isFetching={false}
+            />
           </AppShell>
         </SaranBatchProvider>
       </ThemeProvider>,

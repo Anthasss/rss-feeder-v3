@@ -1,4 +1,4 @@
-import * as React from 'react'
+import { useState } from 'react'
 import { Maximize2, Minimize2, X } from 'lucide-react'
 import { Button } from '@/components/ui/button'
 import { cn } from '@/lib/utils'
@@ -8,8 +8,6 @@ export interface BulkFetchProgressToastProps {
   items: FeedFetchProgress[]
   isFetching: boolean
   onDismiss: () => void
-  isMinimized?: boolean
-  onToggleMinimize?: () => void
   className?: string
 }
 
@@ -20,12 +18,9 @@ export function BulkFetchProgressToast({
   items,
   isFetching,
   onDismiss,
-  isMinimized: controlledMinimized,
-  onToggleMinimize,
   className,
 }: BulkFetchProgressToastProps) {
-  const [localMinimized, setLocalMinimized] = React.useState(false)
-  const isMinimized = controlledMinimized ?? localMinimized
+  const [isMinimized, setIsMinimized] = useState(false)
 
   if (items.length === 0) {
     return null
@@ -36,11 +31,7 @@ export function BulkFetchProgressToast({
   ).length
 
   function handleToggleMinimize() {
-    if (onToggleMinimize) {
-      onToggleMinimize()
-    } else {
-      setLocalMinimized((prev) => !prev)
-    }
+    setIsMinimized((prev) => !prev)
   }
 
   if (isMinimized) {
