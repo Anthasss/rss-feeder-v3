@@ -4,10 +4,10 @@
 
 **Blocked by:** None (can start immediately)
 
-**Status:** ready-for-agent
+**Status:** done
 
-- [ ] Triggering **Fetch All Active Feeds** displays **Bulk Fetch Progress** as a floating bottom-right toast instead of an inline section above the **Dashboard** cards.
-- [ ] The expanded toast matches the **Saran** batch progress toast's compact card style and caps the per-**Feed** list height with internal scrolling.
-- [ ] Clicking **Minimize** collapses the toast to a compact `Fetch: X / Y` summary with an **Expand** button that restores the full view.
-- [ ] The **Dismiss** button is available only after bulk fetching finishes and clears the toast when clicked.
-- [ ] External behavior is verified via **Dashboard** page tests.
+- [x] Triggering **Fetch All Active Feeds** displays **Bulk Fetch Progress** as a floating bottom-right toast instead of an inline section above the **Dashboard** cards.
+- [x] The expanded toast matches the **Saran** batch progress toast's compact card style and caps the per-**Feed** list height with internal scrolling.
+- [x] Clicking **Minimize** collapses the toast to a compact `Fetch: X / Y` summary with an **Expand** button that restores the full view.
+- [x] The **Dismiss** button is available only after bulk fetching finishes and clears the toast when clicked.
+- [x] External behavior is verified via **Dashboard** page tests.

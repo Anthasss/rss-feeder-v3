@@ -4,9 +4,9 @@
 
 **Blocked by:** 02: Floating Bulk Fetch Progress toast with minimize, expand, and dismiss
 
-**Status:** ready-for-agent
+**Status:** done
 
-- [ ] When both **Bulk Fetch Progress** and the **Saran** batch progress toast are visible on the **Dashboard**, both render inside a shared bottom-right stack container with vertical spacing and no overlap.
-- [ ] Minimizing, expanding, or dismissing either toast updates the stack cleanly without affecting the other toast's state.
-- [ ] When only one toast is active, it renders cleanly in the bottom-right corner on desktop and mobile viewports.
-- [ ] External behavior is verified via application shell tests.
+- [x] When both **Bulk Fetch Progress** and the **Saran** batch progress toast are visible on the **Dashboard**, both render inside a shared bottom-right stack container with vertical spacing and no overlap.
+- [x] Minimizing, expanding, or dismissing either toast updates the stack cleanly without affecting the other toast's state.
+- [x] When only one toast is active, it renders cleanly in the bottom-right corner on desktop and mobile viewports.
+- [x] External behavior is verified via application shell tests.
