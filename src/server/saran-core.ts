@@ -1,5 +1,16 @@
 import { GoogleGenAI, Type, type Schema } from '@google/genai'
-import { asc, desc, eq, sql } from 'drizzle-orm'
+import {
+  and,
+  asc,
+  desc,
+  eq,
+  gte,
+  ilike,
+  lte,
+  or,
+  sql,
+  type SQL,
+} from 'drizzle-orm'
 import {
   articles,
   feeds,
@@ -10,6 +21,7 @@ import {
   type SaranStatus,
 } from '@/db'
 import { scrapeArticleText } from '@/lib/article-scraper'
+import { parseGmt8DateBoundary } from '@/lib/date-time'
 import type { FetchLike } from '@/lib/feed-fetcher'
 import {
   isRateLimitError,
@@ -609,7 +621,15 @@ export async function generateSaranForArticle(
   }
 }
 
+export type SaranSortDirection = 'asc' | 'desc'
+
 export interface ListSaranInput {
+  query?: string | null
+  feedId?: number | null
+  persona?: string | null
+  from?: Date | string | null
+  to?: Date | string | null
+  sortOrder?: SaranSortDirection | null
   page?: number | null
 }
 
@@ -636,6 +656,12 @@ export interface ListSaranResult {
 }
 
 export interface SaranListQuery {
+  query?: string
+  feedId?: number
+  persona?: string
+  from?: Date
+  to?: Date
+  sortOrder: SaranSortDirection
   limit: number
   offset: number
 }
@@ -645,10 +671,51 @@ export interface SaranListRepository {
     items: SaranListItem[]
     totalCount: number
   }>
+  listPersonas: () => Promise<string[]>
 }
 
 export interface SaranListDeps {
   repo: SaranListRepository
+}
+
+function escapeLikePattern(value: string): string {
+  return value.replace(/[\\%_]/g, (ch) => `\\${ch}`)
+}
+
+export function buildSaranWhereClause(
+  query: Pick<SaranListQuery, 'query' | 'feedId' | 'persona' | 'from' | 'to'>,
+): SQL | undefined {
+  const conditions: SQL[] = []
+
+  if (query.feedId !== undefined) {
+    conditions.push(eq(articles.feedId, query.feedId))
+  }
+
+  if (query.persona !== undefined) {
+    conditions.push(eq(saran.persona, query.persona))
+  }
+
+  if (query.query !== undefined) {
+    const pattern = `%${escapeLikePattern(query.query)}%`
+    const searchCondition = or(
+      ilike(saran.masalah, pattern),
+      ilike(saran.saran, pattern),
+      ilike(saran.buktiKutipan, pattern),
+    )
+    if (searchCondition) {
+      conditions.push(searchCondition)
+    }
+  }
+
+  if (query.from !== undefined) {
+    conditions.push(gte(saran.createdAt, query.from))
+  }
+
+  if (query.to !== undefined) {
+    conditions.push(lte(saran.createdAt, query.to))
+  }
+
+  return conditions.length > 0 ? and(...conditions) : undefined
 }
 
 export function createDrizzleSaranListRepository(
@@ -656,6 +723,11 @@ export function createDrizzleSaranListRepository(
 ): SaranListRepository {
   return {
     async listSaran(query) {
+      const whereClause = buildSaranWhereClause(query)
+      const orderByClauses =
+        query.sortOrder === 'asc'
+          ? [asc(saran.createdAt), asc(saran.id)]
+          : [desc(saran.createdAt), desc(saran.id)]
       const [items, countRows] = await Promise.all([
         db
           .select({
@@ -674,14 +746,16 @@ export function createDrizzleSaranListRepository(
           .from(saran)
           .innerJoin(articles, eq(saran.articleId, articles.id))
           .innerJoin(feeds, eq(articles.feedId, feeds.id))
-          .orderBy(desc(saran.createdAt), desc(saran.id))
+          .where(whereClause)
+          .orderBy(...orderByClauses)
           .limit(query.limit)
           .offset(query.offset),
         db
           .select({ count: sql<number>`count(*)::int` })
           .from(saran)
           .innerJoin(articles, eq(saran.articleId, articles.id))
-          .innerJoin(feeds, eq(articles.feedId, feeds.id)),
+          .innerJoin(feeds, eq(articles.feedId, feeds.id))
+          .where(whereClause),
       ])
 
       return {
@@ -689,6 +763,37 @@ export function createDrizzleSaranListRepository(
         totalCount: Number(countRows[0]?.count ?? 0),
       }
     },
+
+    async listPersonas() {
+      const rows = await db
+        .selectDistinct({ persona: saran.persona })
+        .from(saran)
+        .orderBy(asc(saran.persona))
+      return rows
+        .map((row) => row.persona.trim())
+        .filter((persona) => persona.length > 0)
+    },
+  }
+}
+
+/**
+ * Returns distinct non-empty Persona values present in the Saran table.
+ */
+export async function listSaranPersonas(
+  deps: SaranListDeps,
+): Promise<string[]> {
+  return deps.repo.listPersonas()
+}
+
+function parseSaranDateBoundary(
+  value: Date | string | null | undefined,
+  bound: 'from' | 'to',
+  label: string,
+): Date | undefined {
+  try {
+    return parseGmt8DateBoundary(value, bound)
+  } catch {
+    throw new SaranValidationError(`${label} must be a valid date.`)
   }
 }
 
@@ -704,7 +809,43 @@ export async function listSaran(
     throw new SaranValidationError('Page must be a positive integer.')
   }
 
+  const feedId =
+    input.feedId !== undefined && input.feedId !== null
+      ? input.feedId
+      : undefined
+  if (
+    feedId !== undefined &&
+    (typeof feedId !== 'number' || !Number.isInteger(feedId) || feedId <= 0)
+  ) {
+    throw new SaranValidationError('Feed id must be a positive integer.')
+  }
+
+  const trimmedPersona = input.persona?.trim()
+  const persona =
+    trimmedPersona && trimmedPersona.length > 0 ? trimmedPersona : undefined
+
+  const trimmedQuery = input.query?.trim()
+  const query =
+    trimmedQuery && trimmedQuery.length > 0 ? trimmedQuery : undefined
+
+  const from = parseSaranDateBoundary(input.from, 'from', 'From date')
+  const to = parseSaranDateBoundary(input.to, 'to', 'To date')
+  if (from && to && from.getTime() > to.getTime()) {
+    throw new SaranValidationError('From date must be on or before To date.')
+  }
+
+  const sortOrder = input.sortOrder ?? 'desc'
+  if (sortOrder !== 'asc' && sortOrder !== 'desc') {
+    throw new SaranValidationError('sortOrder must be "asc" or "desc".')
+  }
+
   const { items, totalCount } = await deps.repo.listSaran({
+    query,
+    feedId,
+    persona,
+    from,
+    to,
+    sortOrder,
     limit: SARAN_PAGE_SIZE,
     offset: (page - 1) * SARAN_PAGE_SIZE,
   })

@@ -8,6 +8,7 @@ import {
   within,
 } from '@testing-library/react'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import type { Feed } from '@/db/schema'
 import type { ListSaranResult, SaranListItem } from '@/server/saran-core'
 
 const mockListSaranFn = vi.fn()
@@ -16,11 +17,31 @@ vi.mock('@tanstack/react-router', () => ({
   createFileRoute: () => (opts: Record<string, unknown>) => opts,
 }))
 
+vi.mock('@/server/feeds', () => ({
+  listFeedsFn: () => Promise.resolve([]),
+}))
+
 vi.mock('@/server/saran', () => ({
   listSaranFn: (opts?: { data?: unknown }) => mockListSaranFn(opts?.data),
+  listSaranPersonasFn: () => Promise.resolve([]),
 }))
 
 import { SaranPage } from './saran'
+
+function makeFeed(overrides: Partial<Feed> = {}): Feed {
+  return {
+    id: 1,
+    url: 'https://news.example.com/rss.xml',
+    title: 'Pos Kupang',
+    description: 'Regional news',
+    siteUrl: null,
+    isActive: true,
+    lastFetchedAt: null,
+    createdAt: new Date('2026-11-01T00:00:00.000Z'),
+    updatedAt: new Date('2026-11-01T00:00:00.000Z'),
+    ...overrides,
+  }
+}
 
 function makeSaranItem(
   overrides: Partial<SaranListItem> = {},
@@ -242,5 +263,229 @@ describe('SaranPage', () => {
 
     expect(screen.queryByRole('table')).not.toBeInTheDocument()
     expect(screen.getByText(/no saran records found/i)).toBeInTheDocument()
+  })
+
+  it('renders searchbar, Feed, Persona, From/To dates, and Sort Order controls without Clear filters by default', () => {
+    const feeds = [
+      makeFeed({ id: 1, title: 'Pos Kupang' }),
+      makeFeed({ id: 2, title: 'Timor Express' }),
+    ]
+    const personas = ['guru', 'mahasiswa yang santai']
+
+    render(
+      <SaranPage
+        initialSaran={makeSaranResult([makeSaranItem()])}
+        feeds={feeds}
+        personas={personas}
+      />,
+    )
+
+    expect(screen.getByLabelText(/search saran/i)).toBeInTheDocument()
+    expect(screen.getByRole('button', { name: /^search$/i })).toBeInTheDocument()
+
+    const feedSelect = screen.getByLabelText(/^feed$/i) as HTMLSelectElement
+    expect(
+      Array.from(feedSelect.options).map((opt) => opt.textContent),
+    ).toEqual(['All Feeds', 'Pos Kupang', 'Timor Express'])
+
+    const personaSelect = screen.getByLabelText(
+      /^persona$/i,
+    ) as HTMLSelectElement
+    expect(
+      Array.from(personaSelect.options).map((opt) => opt.textContent),
+    ).toEqual(['All Personas', 'guru', 'mahasiswa yang santai'])
+
+    expect(screen.getByLabelText(/from date/i)).toBeInTheDocument()
+    expect(screen.getByLabelText(/to date/i)).toBeInTheDocument()
+
+    const sortSelect = screen.getByLabelText(/sort order/i) as HTMLSelectElement
+    expect(sortSelect.value).toBe('desc')
+    expect(
+      Array.from(sortSelect.options).map((opt) => opt.textContent),
+    ).toEqual(['Newest first', 'Oldest first'])
+
+    expect(
+      screen.queryByRole('button', { name: /clear filters/i }),
+    ).not.toBeInTheDocument()
+  })
+
+  it('submits search, applies Feed/Persona/date/sort filters, resets to page 1, and preserves filters across pagination', async () => {
+    const feeds = [
+      makeFeed({ id: 1, title: 'Pos Kupang' }),
+      makeFeed({ id: 2, title: 'Timor Express' }),
+    ]
+    const personas = ['guru', 'nelayan']
+    const page2Initial = makeSaranResult(
+      [makeSaranItem({ id: 1, articleTitle: 'Initial Page 2' })],
+      { totalCount: 30, page: 2, pageSize: 25, totalPages: 2 },
+    )
+    const filteredPage1 = makeSaranResult(
+      [makeSaranItem({ id: 2, articleTitle: 'Filtered Page 1' })],
+      { totalCount: 30, page: 1, pageSize: 25, totalPages: 2 },
+    )
+    const filteredPage2 = makeSaranResult(
+      [makeSaranItem({ id: 3, articleTitle: 'Filtered Page 2' })],
+      { totalCount: 30, page: 2, pageSize: 25, totalPages: 2 },
+    )
+
+    mockListSaranFn
+      .mockResolvedValueOnce(filteredPage1)
+      .mockResolvedValueOnce(filteredPage1)
+      .mockResolvedValueOnce(filteredPage1)
+      .mockResolvedValueOnce(filteredPage1)
+      .mockResolvedValueOnce(filteredPage1)
+      .mockResolvedValueOnce(filteredPage1)
+      .mockResolvedValueOnce(filteredPage2)
+
+    render(
+      <SaranPage
+        initialSaran={page2Initial}
+        feeds={feeds}
+        personas={personas}
+      />,
+    )
+
+    // 1. Searchbar submit resets to page 1
+    const searchInput = screen.getByLabelText(/search saran/i)
+    fireEvent.change(searchInput, { target: { value: '  air bersih  ' } })
+    fireEvent.click(screen.getByRole('button', { name: /^search$/i }))
+
+    await waitFor(() => {
+      expect(mockListSaranFn).toHaveBeenCalledWith({
+        query: 'air bersih',
+        page: 1,
+      })
+    })
+    expect(
+      screen.getByRole('button', { name: /clear filters/i }),
+    ).toBeInTheDocument()
+
+    // 2. Feed filter
+    fireEvent.change(screen.getByLabelText(/^feed$/i), {
+      target: { value: '2' },
+    })
+    await waitFor(() => {
+      expect(mockListSaranFn).toHaveBeenCalledWith({
+        query: 'air bersih',
+        feedId: 2,
+        page: 1,
+      })
+    })
+
+    // 3. Persona filter
+    fireEvent.change(screen.getByLabelText(/^persona$/i), {
+      target: { value: 'nelayan' },
+    })
+    await waitFor(() => {
+      expect(mockListSaranFn).toHaveBeenCalledWith({
+        query: 'air bersih',
+        feedId: 2,
+        persona: 'nelayan',
+        page: 1,
+      })
+    })
+
+    // 4. From / To date filters
+    fireEvent.change(screen.getByLabelText(/from date/i), {
+      target: { value: '2026-11-01' },
+    })
+    await waitFor(() => {
+      expect(mockListSaranFn).toHaveBeenCalledWith({
+        query: 'air bersih',
+        feedId: 2,
+        persona: 'nelayan',
+        from: '2026-11-01',
+        page: 1,
+      })
+    })
+
+    fireEvent.change(screen.getByLabelText(/to date/i), {
+      target: { value: '2026-11-30' },
+    })
+    await waitFor(() => {
+      expect(mockListSaranFn).toHaveBeenCalledWith({
+        query: 'air bersih',
+        feedId: 2,
+        persona: 'nelayan',
+        from: '2026-11-01',
+        to: '2026-11-30',
+        page: 1,
+      })
+    })
+
+    // 5. Sort Order
+    fireEvent.change(screen.getByLabelText(/sort order/i), {
+      target: { value: 'asc' },
+    })
+    await waitFor(() => {
+      expect(mockListSaranFn).toHaveBeenCalledWith({
+        query: 'air bersih',
+        feedId: 2,
+        persona: 'nelayan',
+        from: '2026-11-01',
+        to: '2026-11-30',
+        sortOrder: 'asc',
+        page: 1,
+      })
+    })
+
+    // 6. Pagination preserves active filters
+    fireEvent.click(screen.getByRole('button', { name: /next/i }))
+    await waitFor(() => {
+      expect(mockListSaranFn).toHaveBeenCalledWith({
+        query: 'air bersih',
+        feedId: 2,
+        persona: 'nelayan',
+        from: '2026-11-01',
+        to: '2026-11-30',
+        sortOrder: 'asc',
+        page: 2,
+      })
+    })
+  })
+
+  it('rejects invalid date range cleanly without calling listSaranFn and resets everything on Clear filters', async () => {
+    const defaultResult = makeSaranResult([makeSaranItem()])
+    mockListSaranFn.mockResolvedValue(defaultResult)
+
+    render(
+      <SaranPage
+        initialSaran={defaultResult}
+        feeds={[makeFeed({ id: 1, title: 'Pos Kupang' })]}
+        personas={['guru']}
+      />,
+    )
+
+    fireEvent.change(screen.getByLabelText(/from date/i), {
+      target: { value: '2026-11-20' },
+    })
+    await waitFor(() => {
+      expect(mockListSaranFn).toHaveBeenCalledTimes(1)
+    })
+
+    fireEvent.change(screen.getByLabelText(/to date/i), {
+      target: { value: '2026-11-10' },
+    })
+
+    expect(await screen.findByRole('alert')).toHaveTextContent(
+      /from date must be on or before to date/i,
+    )
+    expect(mockListSaranFn).toHaveBeenCalledTimes(1)
+
+    fireEvent.click(screen.getByRole('button', { name: /clear filters/i }))
+
+    await waitFor(() => {
+      expect(mockListSaranFn).toHaveBeenLastCalledWith({ page: 1 })
+    })
+    expect(screen.queryByRole('alert')).not.toBeInTheDocument()
+    expect(
+      screen.queryByRole('button', { name: /clear filters/i }),
+    ).not.toBeInTheDocument()
+    expect((screen.getByLabelText(/from date/i) as HTMLInputElement).value).toBe(
+      '',
+    )
+    expect((screen.getByLabelText(/to date/i) as HTMLInputElement).value).toBe(
+      '',
+    )
   })
 })
