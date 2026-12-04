@@ -1,7 +1,19 @@
 import { GoogleGenAI, Type, type Schema } from '@google/genai'
-import { asc, eq } from 'drizzle-orm'
+import {
+  and,
+  asc,
+  desc,
+  eq,
+  gte,
+  ilike,
+  lte,
+  or,
+  sql,
+  type SQL,
+} from 'drizzle-orm'
 import {
   articles,
+  feeds,
   getDb,
   saran,
   type Article,
@@ -9,6 +21,7 @@ import {
   type SaranStatus,
 } from '@/db'
 import { scrapeArticleText } from '@/lib/article-scraper'
+import { parseGmt8DateBoundary } from '@/lib/date-time'
 import type { FetchLike } from '@/lib/feed-fetcher'
 import {
   isRateLimitError,
@@ -22,6 +35,7 @@ export const MIN_SARAN_PER_ARTICLE = 1
 export const MAX_SARAN_PER_ARTICLE = 10
 export const MAX_QUOTE_WORDS = 25
 export const SIMILARITY_THRESHOLD = 0.9
+export const SARAN_PAGE_SIZE = 25
 
 const PLAN_SEED = 42
 const TEMPERATURE = 0.7
@@ -604,5 +618,258 @@ export async function generateSaranForArticle(
     saran: saved,
     error: null,
     processedAt,
+  }
+}
+
+export type SaranSortDirection = 'asc' | 'desc'
+
+export interface ListSaranInput {
+  query?: string | null
+  feedId?: number | null
+  persona?: string | null
+  from?: Date | string | null
+  to?: Date | string | null
+  sortOrder?: SaranSortDirection | null
+  page?: number | null
+}
+
+export interface SaranListItem {
+  id: number
+  articleId: number
+  articleTitle: string
+  articleUrl: string | null
+  feedId: number
+  feedTitle: string
+  persona: string
+  masalah: string
+  saran: string
+  buktiKutipan: string
+  createdAt: Date
+}
+
+export interface ListSaranResult {
+  items: SaranListItem[]
+  totalCount: number
+  page: number
+  pageSize: number
+  totalPages: number
+}
+
+export interface SaranListQuery {
+  query?: string
+  feedId?: number
+  persona?: string
+  from?: Date
+  to?: Date
+  sortOrder: SaranSortDirection
+  limit: number
+  offset: number
+}
+
+export interface SaranListRepository {
+  listSaran: (query: SaranListQuery) => Promise<{
+    items: SaranListItem[]
+    totalCount: number
+  }>
+  listPersonas: () => Promise<string[]>
+}
+
+export interface SaranListDeps {
+  repo: SaranListRepository
+}
+
+function escapeLikePattern(value: string): string {
+  return value.replace(/[\\%_]/g, (ch) => `\\${ch}`)
+}
+
+export function buildSaranWhereClause(
+  query: Pick<SaranListQuery, 'query' | 'feedId' | 'persona' | 'from' | 'to'>,
+): SQL | undefined {
+  const conditions: SQL[] = []
+
+  if (query.feedId !== undefined) {
+    conditions.push(eq(articles.feedId, query.feedId))
+  }
+
+  if (query.persona !== undefined) {
+    conditions.push(eq(saran.persona, query.persona))
+  }
+
+  if (query.query !== undefined) {
+    const pattern = `%${escapeLikePattern(query.query)}%`
+    const searchCondition = or(
+      ilike(saran.masalah, pattern),
+      ilike(saran.saran, pattern),
+      ilike(saran.buktiKutipan, pattern),
+    )
+    if (searchCondition) {
+      conditions.push(searchCondition)
+    }
+  }
+
+  if (query.from !== undefined) {
+    conditions.push(gte(saran.createdAt, query.from))
+  }
+
+  if (query.to !== undefined) {
+    conditions.push(lte(saran.createdAt, query.to))
+  }
+
+  return conditions.length > 0 ? and(...conditions) : undefined
+}
+
+export function buildSaranOrderBy(sortOrder: SaranSortDirection) {
+  return sortOrder === 'asc'
+    ? [asc(saran.createdAt), asc(saran.id)]
+    : [desc(saran.createdAt), desc(saran.id)]
+}
+
+export function createDrizzleSaranListRepository(
+  db = getDb(),
+): SaranListRepository {
+  return {
+    async listSaran(query) {
+      const whereClause = buildSaranWhereClause(query)
+      const orderByClauses = buildSaranOrderBy(query.sortOrder)
+      const [items, countRows] = await Promise.all([
+        db
+          .select({
+            id: saran.id,
+            articleId: saran.articleId,
+            articleTitle: articles.title,
+            articleUrl: articles.url,
+            feedId: feeds.id,
+            feedTitle: feeds.title,
+            persona: saran.persona,
+            masalah: saran.masalah,
+            saran: saran.saran,
+            buktiKutipan: saran.buktiKutipan,
+            createdAt: saran.createdAt,
+          })
+          .from(saran)
+          .innerJoin(articles, eq(saran.articleId, articles.id))
+          .innerJoin(feeds, eq(articles.feedId, feeds.id))
+          .where(whereClause)
+          .orderBy(...orderByClauses)
+          .limit(query.limit)
+          .offset(query.offset),
+        db
+          .select({ count: sql<number>`count(*)::int` })
+          .from(saran)
+          .innerJoin(articles, eq(saran.articleId, articles.id))
+          .innerJoin(feeds, eq(articles.feedId, feeds.id))
+          .where(whereClause),
+      ])
+
+      return {
+        items,
+        totalCount: Number(countRows[0]?.count ?? 0),
+      }
+    },
+
+    async listPersonas() {
+      const rows = await db
+        .selectDistinct({ persona: saran.persona })
+        .from(saran)
+        .orderBy(asc(saran.persona))
+      return rows
+        .map((row) => row.persona.trim())
+        .filter((persona) => persona.length > 0)
+    },
+  }
+}
+
+/**
+ * Returns distinct non-empty Persona values present in the Saran table.
+ */
+export async function listSaranPersonas(
+  deps: SaranListDeps,
+): Promise<string[]> {
+  return deps.repo.listPersonas()
+}
+
+function parseSaranDateBoundary(
+  value: Date | string | null | undefined,
+  bound: 'from' | 'to',
+  label: string,
+): Date | undefined {
+  try {
+    return parseGmt8DateBoundary(value, bound)
+  } catch {
+    throw new SaranValidationError(`${label} must be a valid date.`)
+  }
+}
+
+/**
+ * Validates and normalizes Saran list/export filter parameters.
+ */
+export function normalizeSaranListQuery(
+  input: ListSaranInput = {},
+): SaranListQuery {
+  const page = input.page ?? 1
+  if (typeof page !== 'number' || !Number.isInteger(page) || page <= 0) {
+    throw new SaranValidationError('Page must be a positive integer.')
+  }
+
+  const feedId =
+    input.feedId !== undefined && input.feedId !== null
+      ? input.feedId
+      : undefined
+  if (
+    feedId !== undefined &&
+    (typeof feedId !== 'number' || !Number.isInteger(feedId) || feedId <= 0)
+  ) {
+    throw new SaranValidationError('Feed id must be a positive integer.')
+  }
+
+  const trimmedPersona = input.persona?.trim()
+  const persona =
+    trimmedPersona && trimmedPersona.length > 0 ? trimmedPersona : undefined
+
+  const trimmedQuery = input.query?.trim()
+  const query =
+    trimmedQuery && trimmedQuery.length > 0 ? trimmedQuery : undefined
+
+  const from = parseSaranDateBoundary(input.from, 'from', 'From date')
+  const to = parseSaranDateBoundary(input.to, 'to', 'To date')
+  if (from && to && from.getTime() > to.getTime()) {
+    throw new SaranValidationError('From date must be on or before To date.')
+  }
+
+  const sortOrder = input.sortOrder ?? 'desc'
+  if (sortOrder !== 'asc' && sortOrder !== 'desc') {
+    throw new SaranValidationError('sortOrder must be "asc" or "desc".')
+  }
+
+  return {
+    query,
+    feedId,
+    persona,
+    from,
+    to,
+    sortOrder,
+    limit: SARAN_PAGE_SIZE,
+    offset: (page - 1) * SARAN_PAGE_SIZE,
+  }
+}
+
+/**
+ * Returns paginated Saran ordered newest-first with Feed and Article metadata.
+ */
+export async function listSaran(
+  input: ListSaranInput = {},
+  deps: SaranListDeps,
+): Promise<ListSaranResult> {
+  const normalized = normalizeSaranListQuery(input)
+  const page = input.page ?? 1
+
+  const { items, totalCount } = await deps.repo.listSaran(normalized)
+
+  return {
+    items,
+    totalCount,
+    page,
+    pageSize: SARAN_PAGE_SIZE,
+    totalPages: Math.ceil(totalCount / SARAN_PAGE_SIZE),
   }
 }
