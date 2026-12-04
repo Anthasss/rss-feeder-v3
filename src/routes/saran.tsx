@@ -64,18 +64,39 @@ const DEFAULT_FILTERS: SaranFilterState = {
   sortOrder: 'desc',
 }
 
+function buildSaranFilterParams(
+  filters: SaranFilterState,
+): Omit<ListSaranInput, 'page'> {
+  const trimmedQuery = filters.query.trim()
+  const parsedFeedId = filters.feedId
+    ? Number.parseInt(filters.feedId, 10)
+    : undefined
+  return {
+    ...(trimmedQuery.length > 0 ? { query: trimmedQuery } : {}),
+    ...(parsedFeedId !== undefined && Number.isFinite(parsedFeedId)
+      ? { feedId: parsedFeedId }
+      : {}),
+    ...(filters.persona ? { persona: filters.persona } : {}),
+    ...(filters.from ? { from: filters.from } : {}),
+    ...(filters.to ? { to: filters.to } : {}),
+    ...(filters.sortOrder !== 'desc'
+      ? { sortOrder: filters.sortOrder }
+      : {}),
+  }
+}
+
 function buildSaranPageExportUrl(
   format: 'csv' | 'jsonl',
   filters: SaranFilterState,
 ): string {
   const params = new URLSearchParams({ format, scope: 'saran' })
-  const trimmedQuery = filters.query.trim()
-  if (trimmedQuery) params.set('query', trimmedQuery)
-  if (filters.feedId) params.set('feedId', filters.feedId)
-  if (filters.persona) params.set('persona', filters.persona)
-  if (filters.from) params.set('from', filters.from)
-  if (filters.to) params.set('to', filters.to)
-  if (filters.sortOrder) params.set('sortOrder', filters.sortOrder)
+  const filterParams = buildSaranFilterParams(filters)
+  for (const [key, value] of Object.entries(filterParams)) {
+    if (value !== undefined) {
+      params.set(key, String(value))
+    }
+  }
+  params.set('sortOrder', filterParams.sortOrder ?? filters.sortOrder)
   return `/api/saran/export?${params.toString()}`
 }
 
@@ -110,6 +131,8 @@ export function SaranPage({
   const [searchInput, setSearchInput] = React.useState('')
   const [filters, setFilters] =
     React.useState<SaranFilterState>(DEFAULT_FILTERS)
+  const [exportFilters, setExportFilters] =
+    React.useState<SaranFilterState>(DEFAULT_FILTERS)
   const [isLoading, setIsLoading] = React.useState(false)
   const [loadError, setLoadError] = React.useState<string | null>(null)
   const requestSeqRef = React.useRef(0)
@@ -134,24 +157,12 @@ export function SaranPage({
     }
 
     const requestId = ++requestSeqRef.current
+    setExportFilters(nextFilters)
     setIsLoading(true)
     setLoadError(null)
 
-    const trimmedQuery = nextFilters.query.trim()
-    const parsedFeedId = nextFilters.feedId
-      ? Number.parseInt(nextFilters.feedId, 10)
-      : undefined
     const payload: ListSaranInput = {
-      ...(trimmedQuery.length > 0 ? { query: trimmedQuery } : {}),
-      ...(parsedFeedId !== undefined && Number.isFinite(parsedFeedId)
-        ? { feedId: parsedFeedId }
-        : {}),
-      ...(nextFilters.persona ? { persona: nextFilters.persona } : {}),
-      ...(nextFilters.from ? { from: nextFilters.from } : {}),
-      ...(nextFilters.to ? { to: nextFilters.to } : {}),
-      ...(nextFilters.sortOrder !== 'desc'
-        ? { sortOrder: nextFilters.sortOrder }
-        : {}),
+      ...buildSaranFilterParams(nextFilters),
       page,
     }
 
@@ -220,7 +231,7 @@ export function SaranPage({
           <div className="flex items-center gap-1.5">
             <Button variant="outline" size="sm" asChild>
               <a
-                href={buildSaranPageExportUrl('csv', filters)}
+                href={buildSaranPageExportUrl('csv', exportFilters)}
                 download="saran-dataset.csv"
               >
                 <Download />
@@ -229,7 +240,7 @@ export function SaranPage({
             </Button>
             <Button variant="outline" size="sm" asChild>
               <a
-                href={buildSaranPageExportUrl('jsonl', filters)}
+                href={buildSaranPageExportUrl('jsonl', exportFilters)}
                 download="saran-dataset.jsonl"
               >
                 <Download />
