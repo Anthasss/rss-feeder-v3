@@ -472,6 +472,20 @@ describe('SaranPage', () => {
     )
     expect(mockListSaranFn).toHaveBeenCalledTimes(1)
 
+    const csvUrlDuringError = new URL(
+      screen.getByRole('link', { name: /export csv/i }).getAttribute('href')!,
+      'http://localhost',
+    )
+    expect(csvUrlDuringError.searchParams.get('from')).toBe('2026-11-20')
+    expect(csvUrlDuringError.searchParams.get('to')).toBeNull()
+
+    const jsonlUrlDuringError = new URL(
+      screen.getByRole('link', { name: /export jsonl/i }).getAttribute('href')!,
+      'http://localhost',
+    )
+    expect(jsonlUrlDuringError.searchParams.get('from')).toBe('2026-11-20')
+    expect(jsonlUrlDuringError.searchParams.get('to')).toBeNull()
+
     fireEvent.click(screen.getByRole('button', { name: /clear filters/i }))
 
     await waitFor(() => {

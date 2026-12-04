@@ -1,4 +1,4 @@
-import { asc, desc, eq } from 'drizzle-orm'
+import { asc, eq } from 'drizzle-orm'
 import { articles, getDb, saran } from '@/db'
 import {
   ArticleValidationError,
@@ -12,6 +12,7 @@ import {
   type SessionCookieStore,
 } from './auth-core'
 import {
+  buildSaranOrderBy,
   buildSaranWhereClause,
   normalizeSaranListQuery,
   SaranValidationError,
@@ -142,9 +143,7 @@ export function createDrizzleSaranExportRepository(
 
       const orderByClauses =
         query.scope === 'saran'
-          ? query.sortOrder === 'asc'
-            ? [asc(saran.createdAt), asc(saran.id)]
-            : [desc(saran.createdAt), desc(saran.id)]
+          ? buildSaranOrderBy(query.sortOrder)
           : [asc(saran.id)]
 
       const rows = await db

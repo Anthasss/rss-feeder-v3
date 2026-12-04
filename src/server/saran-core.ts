@@ -718,16 +718,19 @@ export function buildSaranWhereClause(
   return conditions.length > 0 ? and(...conditions) : undefined
 }
 
+export function buildSaranOrderBy(sortOrder: SaranSortDirection) {
+  return sortOrder === 'asc'
+    ? [asc(saran.createdAt), asc(saran.id)]
+    : [desc(saran.createdAt), desc(saran.id)]
+}
+
 export function createDrizzleSaranListRepository(
   db = getDb(),
 ): SaranListRepository {
   return {
     async listSaran(query) {
       const whereClause = buildSaranWhereClause(query)
-      const orderByClauses =
-        query.sortOrder === 'asc'
-          ? [asc(saran.createdAt), asc(saran.id)]
-          : [desc(saran.createdAt), desc(saran.id)]
+      const orderByClauses = buildSaranOrderBy(query.sortOrder)
       const [items, countRows] = await Promise.all([
         db
           .select({
