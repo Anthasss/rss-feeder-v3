@@ -201,4 +201,95 @@ describe('handleSaranExportRequest', () => {
       error: 'From date must be on or before To date.',
     })
   })
+
+  it('forwards scope=saran filters (query, feedId, persona, GMT+8 dates, sortOrder) to the repository', async () => {
+    const token = createSessionToken(getSessionSecret())
+    const request = new Request(
+      'http://localhost/api/saran/export?format=csv&scope=saran&query=%20air%20bersih%20&feedId=3&persona=nelayan&from=2026-11-01&to=2026-11-30&sortOrder=asc',
+      {
+        headers: {
+          cookie: `${SESSION_COOKIE_NAME}=${token}`,
+        },
+      },
+    )
+
+    let receivedQuery: unknown
+    const response = await handleSaranExportRequest(request, {
+      repo: {
+        listSaranForExport: async (query) => {
+          receivedQuery = query
+          return []
+        },
+      },
+    })
+
+    expect(response.status).toBe(200)
+    expect(receivedQuery).toEqual({
+      scope: 'saran',
+      query: 'air bersih',
+      feedId: 3,
+      persona: 'nelayan',
+      from: new Date('2026-11-01T00:00:00.000+08:00'),
+      to: new Date('2026-11-30T23:59:59.999+08:00'),
+      sortOrder: 'asc',
+    })
+  })
+
+  it('defaults sortOrder to desc for scope=saran and validates scope=saran parameters', async () => {
+    const token = createSessionToken(getSessionSecret())
+
+    let receivedQuery: unknown
+    const defaultRes = await handleSaranExportRequest(
+      new Request(
+        'http://localhost/api/saran/export?format=jsonl&scope=saran',
+        {
+          headers: { cookie: `${SESSION_COOKIE_NAME}=${token}` },
+        },
+      ),
+      {
+        repo: {
+          listSaranForExport: async (query) => {
+            receivedQuery = query
+            return []
+          },
+        },
+      },
+    )
+    expect(defaultRes.status).toBe(200)
+    expect(receivedQuery).toEqual({
+      scope: 'saran',
+      sortOrder: 'desc',
+    })
+
+    const badSortRes = await handleSaranExportRequest(
+      new Request(
+        'http://localhost/api/saran/export?format=csv&scope=saran&sortOrder=sideways',
+        {
+          headers: { cookie: `${SESSION_COOKIE_NAME}=${token}` },
+        },
+      ),
+      { repo: { listSaranForExport: async () => [] } },
+    )
+    expect(badSortRes.status).toBe(400)
+    expect(await badSortRes.json()).toEqual({
+      error: 'sortOrder must be "asc" or "desc".',
+    })
+
+    const badScopeRes = await handleSaranExportRequest(
+      new Request(
+        'http://localhost/api/saran/export?format=csv&scope=unknown',
+        {
+          headers: { cookie: `${SESSION_COOKIE_NAME}=${token}` },
+        },
+      ),
+      { repo: { listSaranForExport: async () => [] } },
+    )
+    expect(badScopeRes.status).toBe(400)
+
+    const unauthRes = await handleSaranExportRequest(
+      new Request('http://localhost/api/saran/export?format=csv&scope=saran'),
+      { repo: { listSaranForExport: async () => [] } },
+    )
+    expect(unauthRes.status).toBe(401)
+  })
 })

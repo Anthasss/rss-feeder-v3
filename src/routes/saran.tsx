@@ -1,6 +1,6 @@
 import * as React from 'react'
 import { createFileRoute } from '@tanstack/react-router'
-import { ExternalLink, Search, X } from 'lucide-react'
+import { Download, ExternalLink, Search, X } from 'lucide-react'
 import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
 import {
@@ -62,6 +62,21 @@ const DEFAULT_FILTERS: SaranFilterState = {
   from: '',
   to: '',
   sortOrder: 'desc',
+}
+
+function buildSaranPageExportUrl(
+  format: 'csv' | 'jsonl',
+  filters: SaranFilterState,
+): string {
+  const params = new URLSearchParams({ format, scope: 'saran' })
+  const trimmedQuery = filters.query.trim()
+  if (trimmedQuery) params.set('query', trimmedQuery)
+  if (filters.feedId) params.set('feedId', filters.feedId)
+  if (filters.persona) params.set('persona', filters.persona)
+  if (filters.from) params.set('from', filters.from)
+  if (filters.to) params.set('to', filters.to)
+  if (filters.sortOrder) params.set('sortOrder', filters.sortOrder)
+  return `/api/saran/export?${params.toString()}`
 }
 
 function getErrorMessage(error: unknown, fallback: string): string {
@@ -197,11 +212,31 @@ export function SaranPage({
             verbatim quotes.
           </p>
         </div>
-        <div className="flex items-baseline gap-2.5 text-sm text-muted-foreground">
+        <div className="flex flex-wrap items-center gap-2.5 text-sm text-muted-foreground">
           <span>{saranData.totalCount} Saran recorded</span>
           {isLoading && (
             <span className="font-mono text-xs text-primary">Loading...</span>
           )}
+          <div className="flex items-center gap-1.5">
+            <Button variant="outline" size="sm" asChild>
+              <a
+                href={buildSaranPageExportUrl('csv', filters)}
+                download="saran-dataset.csv"
+              >
+                <Download />
+                Export CSV
+              </a>
+            </Button>
+            <Button variant="outline" size="sm" asChild>
+              <a
+                href={buildSaranPageExportUrl('jsonl', filters)}
+                download="saran-dataset.jsonl"
+              >
+                <Download />
+                Export JSONL
+              </a>
+            </Button>
+          </div>
         </div>
       </div>
 

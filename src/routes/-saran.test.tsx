@@ -488,4 +488,97 @@ describe('SaranPage', () => {
       '',
     )
   })
+
+  it('renders Export CSV and Export JSONL links in the header with scope=saran and active filters', async () => {
+    const defaultResult = makeSaranResult([makeSaranItem()])
+    mockListSaranFn.mockResolvedValue(defaultResult)
+
+    render(
+      <SaranPage
+        initialSaran={defaultResult}
+        feeds={[makeFeed({ id: 2, title: 'Timor Express' })]}
+        personas={['nelayan']}
+      />,
+    )
+
+    const csvLink = screen.getByRole('link', { name: /export csv/i })
+    const jsonlLink = screen.getByRole('link', { name: /export jsonl/i })
+
+    expect(csvLink).toHaveAttribute('download', 'saran-dataset.csv')
+    expect(jsonlLink).toHaveAttribute('download', 'saran-dataset.jsonl')
+
+    const initialCsvUrl = new URL(
+      csvLink.getAttribute('href')!,
+      'http://localhost',
+    )
+    expect(initialCsvUrl.pathname).toBe('/api/saran/export')
+    expect(initialCsvUrl.searchParams.get('format')).toBe('csv')
+    expect(initialCsvUrl.searchParams.get('scope')).toBe('saran')
+    expect(initialCsvUrl.searchParams.get('sortOrder')).toBe('desc')
+    expect(initialCsvUrl.searchParams.get('query')).toBeNull()
+
+    fireEvent.change(screen.getByLabelText(/search saran/i), {
+      target: { value: '  air bersih  ' },
+    })
+    fireEvent.click(screen.getByRole('button', { name: /^search$/i }))
+    fireEvent.change(screen.getByLabelText(/^feed$/i), {
+      target: { value: '2' },
+    })
+    fireEvent.change(screen.getByLabelText(/^persona$/i), {
+      target: { value: 'nelayan' },
+    })
+    fireEvent.change(screen.getByLabelText(/from date/i), {
+      target: { value: '2026-11-01' },
+    })
+    fireEvent.change(screen.getByLabelText(/to date/i), {
+      target: { value: '2026-11-30' },
+    })
+    fireEvent.change(screen.getByLabelText(/sort order/i), {
+      target: { value: 'asc' },
+    })
+
+    await waitFor(() => {
+      const updatedJsonlUrl = new URL(
+        screen.getByRole('link', { name: /export jsonl/i }).getAttribute('href')!,
+        'http://localhost',
+      )
+      expect(updatedJsonlUrl.searchParams.get('format')).toBe('jsonl')
+      expect(updatedJsonlUrl.searchParams.get('scope')).toBe('saran')
+      expect(updatedJsonlUrl.searchParams.get('query')).toBe('air bersih')
+      expect(updatedJsonlUrl.searchParams.get('feedId')).toBe('2')
+      expect(updatedJsonlUrl.searchParams.get('persona')).toBe('nelayan')
+      expect(updatedJsonlUrl.searchParams.get('from')).toBe('2026-11-01')
+      expect(updatedJsonlUrl.searchParams.get('to')).toBe('2026-11-30')
+      expect(updatedJsonlUrl.searchParams.get('sortOrder')).toBe('asc')
+    })
+
+    const updatedCsvUrl = new URL(
+      screen.getByRole('link', { name: /export csv/i }).getAttribute('href')!,
+      'http://localhost',
+    )
+    expect(updatedCsvUrl.searchParams.get('format')).toBe('csv')
+    expect(updatedCsvUrl.searchParams.get('scope')).toBe('saran')
+    expect(updatedCsvUrl.searchParams.get('query')).toBe('air bersih')
+    expect(updatedCsvUrl.searchParams.get('feedId')).toBe('2')
+    expect(updatedCsvUrl.searchParams.get('persona')).toBe('nelayan')
+    expect(updatedCsvUrl.searchParams.get('from')).toBe('2026-11-01')
+    expect(updatedCsvUrl.searchParams.get('to')).toBe('2026-11-30')
+    expect(updatedCsvUrl.searchParams.get('sortOrder')).toBe('asc')
+
+    fireEvent.click(screen.getByRole('button', { name: /clear filters/i }))
+
+    await waitFor(() => {
+      const resetCsvUrl = new URL(
+        screen.getByRole('link', { name: /export csv/i }).getAttribute('href')!,
+        'http://localhost',
+      )
+      expect(resetCsvUrl.searchParams.get('scope')).toBe('saran')
+      expect(resetCsvUrl.searchParams.get('sortOrder')).toBe('desc')
+      expect(resetCsvUrl.searchParams.get('query')).toBeNull()
+      expect(resetCsvUrl.searchParams.get('feedId')).toBeNull()
+      expect(resetCsvUrl.searchParams.get('persona')).toBeNull()
+      expect(resetCsvUrl.searchParams.get('from')).toBeNull()
+      expect(resetCsvUrl.searchParams.get('to')).toBeNull()
+    })
+  })
 })
