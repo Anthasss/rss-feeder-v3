@@ -12,6 +12,7 @@ import {
   generateSaranForArticle,
   isQuoteVerified,
   listSaran,
+  listSaranPersonas,
   planSaranForArticle,
   type GenerateSaranFn,
   type SaranListItem,
@@ -429,19 +430,77 @@ describe('listPendingArticleIds', () => {
   })
 })
 
+function makeSaranListItem(
+  overrides: Partial<SaranListItem> = {},
+): SaranListItem {
+  return {
+    id: 1,
+    articleId: 101,
+    articleTitle: 'Berita Daerah',
+    articleUrl: 'https://example.com/articles/101',
+    feedId: 1,
+    feedTitle: 'Civic News',
+    persona: 'mahasiswa yang santai',
+    masalah: 'Masalah umum.',
+    saran: 'Saran umum.',
+    buktiKutipan: 'kutipan umum',
+    createdAt: new Date('2026-11-15T10:00:00.000Z'),
+    ...overrides,
+  }
+}
+
 function createInMemorySaranListRepo(
   initialItems: SaranListItem[] = [],
 ): SaranListRepository {
   return {
     async listSaran(query: SaranListQuery) {
-      const sorted = [...initialItems].sort((a, b) => {
-        const timeDiff = b.createdAt.getTime() - a.createdAt.getTime()
-        return timeDiff !== 0 ? timeDiff : b.id - a.id
+      let filtered = [...initialItems]
+
+      if (query.query !== undefined) {
+        const needle = query.query.toLowerCase()
+        filtered = filtered.filter(
+          (item) =>
+            item.masalah.toLowerCase().includes(needle) ||
+            item.saran.toLowerCase().includes(needle) ||
+            item.buktiKutipan.toLowerCase().includes(needle),
+        )
+      }
+      if (query.feedId !== undefined) {
+        filtered = filtered.filter((item) => item.feedId === query.feedId)
+      }
+      if (query.persona !== undefined) {
+        filtered = filtered.filter((item) => item.persona === query.persona)
+      }
+      if (query.from !== undefined) {
+        const fromMs = query.from.getTime()
+        filtered = filtered.filter((item) => item.createdAt.getTime() >= fromMs)
+      }
+      if (query.to !== undefined) {
+        const toMs = query.to.getTime()
+        filtered = filtered.filter((item) => item.createdAt.getTime() <= toMs)
+      }
+
+      const sorted = filtered.sort((a, b) => {
+        const timeDiff =
+          query.sortOrder === 'asc'
+            ? a.createdAt.getTime() - b.createdAt.getTime()
+            : b.createdAt.getTime() - a.createdAt.getTime()
+        if (timeDiff !== 0) return timeDiff
+        return query.sortOrder === 'asc' ? a.id - b.id : b.id - a.id
       })
       return {
         items: sorted.slice(query.offset, query.offset + query.limit),
         totalCount: sorted.length,
       }
+    },
+    async listPersonas() {
+      return Array.from(
+        new Set(
+          initialItems
+            .map((item) => item.persona.trim())
+            .filter((p) => p.length > 0),
+        ),
+      ).sort((a, b) => a.localeCompare(b))
     },
   }
 }
@@ -507,5 +566,157 @@ describe('listSaran', () => {
     await expect(listSaran({ page: 1.5 }, { repo })).rejects.toThrow(
       SaranValidationError,
     )
+  })
+
+  it('searches case-insensitively across masalah, saran, and buktiKutipan only (excluding persona and articleTitle)', async () => {
+    const repo = createInMemorySaranListRepo([
+      makeSaranListItem({
+        id: 1,
+        masalah: 'Warga kesulitan AIR BERSIH di desa.',
+        saran: 'Bangun pipa.',
+        buktiKutipan: 'jalan kaki',
+        persona: 'guru',
+        articleTitle: 'Berita Lain',
+      }),
+      makeSaranListItem({
+        id: 2,
+        masalah: 'Masalah jalan.',
+        saran: 'Perlu air bersih segera.',
+        buktiKutipan: 'jalan rusak',
+        persona: 'guru',
+        articleTitle: 'Berita Lain',
+      }),
+      makeSaranListItem({
+        id: 3,
+        masalah: 'Masalah fasilitas.',
+        saran: 'Perbaiki fasilitas.',
+        buktiKutipan: 'krisis Air Bersih sejak Agustus',
+        persona: 'guru',
+        articleTitle: 'Berita Lain',
+      }),
+      makeSaranListItem({
+        id: 4,
+        masalah: 'Masalah umum.',
+        saran: 'Saran umum.',
+        buktiKutipan: 'kutipan umum',
+        persona: 'petugas air bersih',
+        articleTitle: 'Krisis Air Bersih di Kota',
+      }),
+    ])
+
+    const matched = await listSaran({ query: '  air bersih  ' }, { repo })
+    expect(matched.totalCount).toBe(3)
+    expect(matched.items.map((item) => item.id).sort()).toEqual([1, 2, 3])
+
+    const blankQuery = await listSaran({ query: '   ' }, { repo })
+    expect(blankQuery.totalCount).toBe(4)
+  })
+
+  it('filters by feedId and persona and rejects invalid feedId', async () => {
+    const repo = createInMemorySaranListRepo([
+      makeSaranListItem({ id: 1, feedId: 1, persona: 'guru' }),
+      makeSaranListItem({ id: 2, feedId: 2, persona: 'guru' }),
+      makeSaranListItem({ id: 3, feedId: 2, persona: 'nelayan' }),
+    ])
+
+    const byFeed = await listSaran({ feedId: 2 }, { repo })
+    expect(byFeed.totalCount).toBe(2)
+    expect(byFeed.items.map((item) => item.id).sort()).toEqual([2, 3])
+
+    const byPersona = await listSaran({ persona: '  guru  ' }, { repo })
+    expect(byPersona.totalCount).toBe(2)
+    expect(byPersona.items.map((item) => item.id).sort()).toEqual([1, 2])
+
+    const combined = await listSaran({ feedId: 2, persona: 'nelayan' }, { repo })
+    expect(combined.totalCount).toBe(1)
+    expect(combined.items[0]?.id).toBe(3)
+
+    await expect(listSaran({ feedId: 0 }, { repo })).rejects.toThrow(
+      SaranValidationError,
+    )
+    await expect(listSaran({ feedId: -3 }, { repo })).rejects.toThrow(
+      SaranValidationError,
+    )
+  })
+
+  it('lists distinct personas via listSaranPersonas', async () => {
+    const repo = createInMemorySaranListRepo([
+      makeSaranListItem({ id: 1, persona: 'nelayan' }),
+      makeSaranListItem({ id: 2, persona: 'guru' }),
+      makeSaranListItem({ id: 3, persona: 'nelayan' }),
+      makeSaranListItem({ id: 4, persona: '  ' }),
+    ])
+
+    const personas = await listSaranPersonas({ repo })
+    expect(personas).toEqual(['guru', 'nelayan'])
+  })
+
+  it('filters createdAt using inclusive GMT+8 day boundaries and rejects invalid date ranges', async () => {
+    const repo = createInMemorySaranListRepo([
+      makeSaranListItem({
+        id: 1,
+        // 2026-11-14 23:59:59.999 GMT+8
+        createdAt: new Date('2026-11-14T15:59:59.999Z'),
+      }),
+      makeSaranListItem({
+        id: 2,
+        // 2026-11-15 00:00:00.000 GMT+8
+        createdAt: new Date('2026-11-14T16:00:00.000Z'),
+      }),
+      makeSaranListItem({
+        id: 3,
+        // 2026-11-15 23:59:59.999 GMT+8
+        createdAt: new Date('2026-11-15T15:59:59.999Z'),
+      }),
+      makeSaranListItem({
+        id: 4,
+        // 2026-11-16 00:00:00.000 GMT+8
+        createdAt: new Date('2026-11-15T16:00:00.000Z'),
+      }),
+    ])
+
+    const singleDay = await listSaran(
+      { from: '2026-11-15', to: '2026-11-15' },
+      { repo },
+    )
+    expect(singleDay.totalCount).toBe(2)
+    expect(singleDay.items.map((item) => item.id).sort()).toEqual([2, 3])
+
+    await expect(
+      listSaran({ from: '2026-11-16', to: '2026-11-15' }, { repo }),
+    ).rejects.toThrow(SaranValidationError)
+    await expect(
+      listSaran({ from: 'not-a-date' }, { repo }),
+    ).rejects.toThrow(SaranValidationError)
+    await expect(listSaran({ to: '2026-99-99' }, { repo })).rejects.toThrow(
+      SaranValidationError,
+    )
+  })
+
+  it('sorts newest-first by default and oldest-first when sortOrder is asc', async () => {
+    const repo = createInMemorySaranListRepo([
+      makeSaranListItem({
+        id: 1,
+        createdAt: new Date('2026-11-10T00:00:00.000Z'),
+      }),
+      makeSaranListItem({
+        id: 2,
+        createdAt: new Date('2026-11-12T00:00:00.000Z'),
+      }),
+      makeSaranListItem({
+        id: 3,
+        createdAt: new Date('2026-11-11T00:00:00.000Z'),
+      }),
+    ])
+
+    const newestFirst = await listSaran({}, { repo })
+    expect(newestFirst.items.map((item) => item.id)).toEqual([2, 3, 1])
+
+    const oldestFirst = await listSaran({ sortOrder: 'asc' }, { repo })
+    expect(oldestFirst.items.map((item) => item.id)).toEqual([1, 3, 2])
+
+    await expect(
+      listSaran({ sortOrder: 'invalid' as 'asc' }, { repo }),
+    ).rejects.toThrow(SaranValidationError)
   })
 })

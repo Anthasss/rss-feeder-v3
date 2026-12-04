@@ -1,24 +1,67 @@
 import * as React from 'react'
 import { createFileRoute } from '@tanstack/react-router'
-import { ExternalLink } from 'lucide-react'
+import { ExternalLink, Search, X } from 'lucide-react'
 import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
-import { Card, CardContent, CardFooter } from '@/components/ui/card'
+import {
+  Card,
+  CardContent,
+  CardFooter,
+  CardHeader,
+} from '@/components/ui/card'
+import type { Feed } from '@/db/schema'
 import { formatGmt8Timestamp } from '@/lib/date-time'
-import { listSaranFn } from '@/server/saran'
-import { SARAN_PAGE_SIZE, type ListSaranResult } from '@/server/saran-core'
+import { listFeedsFn } from '@/server/feeds'
+import { listSaranFn, listSaranPersonasFn } from '@/server/saran'
+import {
+  SARAN_PAGE_SIZE,
+  type ListSaranInput,
+  type ListSaranResult,
+  type SaranSortDirection,
+} from '@/server/saran-core'
 
 export const Route = createFileRoute('/saran')({
   loader: async () => {
-    const initialSaran = await listSaranFn({ data: { page: 1 } })
-    return { initialSaran }
+    const [initialSaran, feeds, personas] = await Promise.all([
+      listSaranFn({ data: { page: 1 } }),
+      listFeedsFn(),
+      listSaranPersonasFn(),
+    ])
+    return { initialSaran, feeds, personas }
   },
   component: SaranRouteComponent,
 })
 
 function SaranRouteComponent() {
-  const { initialSaran } = Route.useLoaderData()
-  return <SaranPage initialSaran={initialSaran} />
+  const { initialSaran, feeds, personas } = Route.useLoaderData()
+  return (
+    <SaranPage
+      initialSaran={initialSaran}
+      feeds={feeds}
+      personas={personas}
+    />
+  )
+}
+
+const INPUT_CLASS =
+  'h-8 rounded-none border border-input bg-background px-2.5 py-1 text-xs text-foreground placeholder:text-muted-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring disabled:opacity-50'
+
+interface SaranFilterState {
+  query: string
+  feedId: string
+  persona: string
+  from: string
+  to: string
+  sortOrder: SaranSortDirection
+}
+
+const DEFAULT_FILTERS: SaranFilterState = {
+  query: '',
+  feedId: '',
+  persona: '',
+  from: '',
+  to: '',
+  sortOrder: 'desc',
 }
 
 function getErrorMessage(error: unknown, fallback: string): string {
@@ -38,24 +81,67 @@ const EMPTY_SARAN: ListSaranResult = {
 
 export interface SaranPageProps {
   initialSaran?: ListSaranResult
+  feeds?: Feed[]
+  personas?: string[]
 }
 
-export function SaranPage({ initialSaran = EMPTY_SARAN }: SaranPageProps) {
+export function SaranPage({
+  initialSaran = EMPTY_SARAN,
+  feeds = [],
+  personas = [],
+}: SaranPageProps) {
   const [saranData, setSaranData] =
     React.useState<ListSaranResult>(initialSaran)
+  const [searchInput, setSearchInput] = React.useState('')
+  const [filters, setFilters] =
+    React.useState<SaranFilterState>(DEFAULT_FILTERS)
   const [isLoading, setIsLoading] = React.useState(false)
   const [loadError, setLoadError] = React.useState<string | null>(null)
   const requestSeqRef = React.useRef(0)
 
-  async function loadPage(page: number) {
+  const hasActiveFilters =
+    searchInput.trim().length > 0 ||
+    filters.query.trim().length > 0 ||
+    filters.feedId !== '' ||
+    filters.persona !== '' ||
+    filters.from !== '' ||
+    filters.to !== '' ||
+    filters.sortOrder !== DEFAULT_FILTERS.sortOrder
+
+  async function loadPage(nextFilters: SaranFilterState, page: number) {
+    if (
+      nextFilters.from &&
+      nextFilters.to &&
+      nextFilters.from > nextFilters.to
+    ) {
+      setLoadError('From date must be on or before To date.')
+      return
+    }
+
     const requestId = ++requestSeqRef.current
     setIsLoading(true)
     setLoadError(null)
 
+    const trimmedQuery = nextFilters.query.trim()
+    const parsedFeedId = nextFilters.feedId
+      ? Number.parseInt(nextFilters.feedId, 10)
+      : undefined
+    const payload: ListSaranInput = {
+      ...(trimmedQuery.length > 0 ? { query: trimmedQuery } : {}),
+      ...(parsedFeedId !== undefined && Number.isFinite(parsedFeedId)
+        ? { feedId: parsedFeedId }
+        : {}),
+      ...(nextFilters.persona ? { persona: nextFilters.persona } : {}),
+      ...(nextFilters.from ? { from: nextFilters.from } : {}),
+      ...(nextFilters.to ? { to: nextFilters.to } : {}),
+      ...(nextFilters.sortOrder !== 'desc'
+        ? { sortOrder: nextFilters.sortOrder }
+        : {}),
+      page,
+    }
+
     try {
-      const result = await listSaranFn({
-        data: { page },
-      })
+      const result = await listSaranFn({ data: payload })
       if (requestId === requestSeqRef.current) {
         setSaranData(result)
       }
@@ -68,6 +154,28 @@ export function SaranPage({ initialSaran = EMPTY_SARAN }: SaranPageProps) {
         setIsLoading(false)
       }
     }
+  }
+
+  function updateFilter<K extends keyof SaranFilterState>(
+    key: K,
+    value: SaranFilterState[K],
+  ) {
+    const nextFilters = { ...filters, [key]: value }
+    setFilters(nextFilters)
+    void loadPage(nextFilters, 1)
+  }
+
+  function handleSearchSubmit(event: React.FormEvent<HTMLFormElement>) {
+    event.preventDefault()
+    const nextFilters = { ...filters, query: searchInput.trim() }
+    setFilters(nextFilters)
+    void loadPage(nextFilters, 1)
+  }
+
+  function handleClearFilters() {
+    setSearchInput('')
+    setFilters(DEFAULT_FILTERS)
+    void loadPage(DEFAULT_FILTERS, 1)
   }
 
   const rangeStart =
@@ -107,6 +215,108 @@ export function SaranPage({ initialSaran = EMPTY_SARAN }: SaranPageProps) {
       )}
 
       <Card>
+        <CardHeader className="border-b border-border">
+          <form
+            onSubmit={handleSearchSubmit}
+            className="flex flex-wrap items-center gap-2"
+          >
+            <div className="flex min-w-[200px] flex-1 items-center gap-1.5">
+              <input
+                id="saran-search"
+                type="search"
+                aria-label="Search Saran"
+                value={searchInput}
+                onChange={(e) => setSearchInput(e.target.value)}
+                placeholder="Search masalah, saran, or kutipan..."
+                className={`${INPUT_CLASS} w-full`}
+              />
+              <Button type="submit" size="sm" disabled={isLoading}>
+                <Search />
+                Search
+              </Button>
+            </div>
+
+            <select
+              id="saran-feed-filter"
+              aria-label="Feed"
+              value={filters.feedId}
+              onChange={(e) => updateFilter('feedId', e.target.value)}
+              className={`${INPUT_CLASS} w-auto max-w-[160px]`}
+            >
+              <option value="">All Feeds</option>
+              {feeds.map((feed) => (
+                <option key={feed.id} value={String(feed.id)}>
+                  {feed.title}
+                </option>
+              ))}
+            </select>
+
+            <select
+              id="saran-persona-filter"
+              aria-label="Persona"
+              value={filters.persona}
+              onChange={(e) => updateFilter('persona', e.target.value)}
+              className={`${INPUT_CLASS} w-auto max-w-[180px]`}
+            >
+              <option value="">All Personas</option>
+              {personas.map((persona) => (
+                <option key={persona} value={persona}>
+                  {persona}
+                </option>
+              ))}
+            </select>
+
+            <div className="flex items-center gap-1.5">
+              <span className="text-xs text-muted-foreground">From</span>
+              <input
+                id="saran-from-filter"
+                type="date"
+                aria-label="From Date"
+                value={filters.from}
+                onChange={(e) => updateFilter('from', e.target.value)}
+                className={`${INPUT_CLASS} w-auto`}
+              />
+            </div>
+
+            <div className="flex items-center gap-1.5">
+              <span className="text-xs text-muted-foreground">To</span>
+              <input
+                id="saran-to-filter"
+                type="date"
+                aria-label="To Date"
+                value={filters.to}
+                onChange={(e) => updateFilter('to', e.target.value)}
+                className={`${INPUT_CLASS} w-auto`}
+              />
+            </div>
+
+            <select
+              id="saran-sort-order"
+              aria-label="Sort Order"
+              value={filters.sortOrder}
+              onChange={(e) =>
+                updateFilter('sortOrder', e.target.value as SaranSortDirection)
+              }
+              className={`${INPUT_CLASS} w-auto`}
+            >
+              <option value="desc">Newest first</option>
+              <option value="asc">Oldest first</option>
+            </select>
+
+            {hasActiveFilters && (
+              <Button
+                type="button"
+                variant="outline"
+                size="sm"
+                onClick={handleClearFilters}
+                disabled={isLoading}
+              >
+                <X />
+                Clear filters
+              </Button>
+            )}
+          </form>
+        </CardHeader>
         <CardContent className="p-0">
           {saranData.items.length === 0 ? (
             <div className="p-6 text-sm text-muted-foreground">
@@ -189,7 +399,7 @@ export function SaranPage({ initialSaran = EMPTY_SARAN }: SaranPageProps) {
                 variant="outline"
                 size="sm"
                 disabled={isLoading || saranData.page <= 1}
-                onClick={() => void loadPage(saranData.page - 1)}
+                onClick={() => void loadPage(filters, saranData.page - 1)}
               >
                 Previous
               </Button>
@@ -198,7 +408,7 @@ export function SaranPage({ initialSaran = EMPTY_SARAN }: SaranPageProps) {
                 variant="outline"
                 size="sm"
                 disabled={isLoading || saranData.page >= saranData.totalPages}
-                onClick={() => void loadPage(saranData.page + 1)}
+                onClick={() => void loadPage(filters, saranData.page + 1)}
               >
                 Next
               </Button>

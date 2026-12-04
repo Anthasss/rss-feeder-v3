@@ -6,11 +6,13 @@ import {
   createDrizzleSaranRepository,
   generateSaranForArticle,
   listSaran,
+  listSaranPersonas,
   type GenerateArticleSaranResult,
   type ListSaranInput,
   type ListSaranResult,
   type SaranItemDto,
   type SaranListItem,
+  type SaranSortDirection,
 } from './saran-core'
 
 export type {
@@ -19,6 +21,7 @@ export type {
   ListSaranResult,
   SaranItemDto,
   SaranListItem,
+  SaranSortDirection,
 }
 
 export const listSaranFn = createServerFn({ method: 'GET' })
@@ -31,11 +34,23 @@ export const listSaranFn = createServerFn({ method: 'GET' })
       throw new SaranValidationError('Invalid Saran query payload.')
     }
     return {
+      query: data.query,
+      feedId: data.feedId,
+      persona: data.persona,
+      from: data.from,
+      to: data.to,
+      sortOrder: data.sortOrder,
       page: data.page,
     }
   })
   .handler(async ({ data }) => {
     return listSaran(data, { repo: createDrizzleSaranListRepository() })
+  })
+
+export const listSaranPersonasFn = createServerFn({ method: 'GET' })
+  .middleware([authMiddleware])
+  .handler(async () => {
+    return listSaranPersonas({ repo: createDrizzleSaranListRepository() })
   })
 
 export const listPendingSaranArticleIdsFn = createServerFn({ method: 'GET' })
