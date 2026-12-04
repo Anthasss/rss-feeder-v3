@@ -16,7 +16,6 @@ import {
   SARAN_PAGE_SIZE,
   type ListSaranInput,
   type ListSaranResult,
-  type SaranSortDirection,
 } from '@/server/saran-core'
 
 export const Route = createFileRoute('/saran')({
@@ -49,18 +48,12 @@ interface SaranFilterState {
   query: string
   feedId: string
   persona: string
-  from: string
-  to: string
-  sortOrder: SaranSortDirection
 }
 
 const DEFAULT_FILTERS: SaranFilterState = {
   query: '',
   feedId: '',
   persona: '',
-  from: '',
-  to: '',
-  sortOrder: 'desc',
 }
 
 function buildSaranFilterParams(
@@ -76,11 +69,6 @@ function buildSaranFilterParams(
       ? { feedId: parsedFeedId }
       : {}),
     ...(filters.persona ? { persona: filters.persona } : {}),
-    ...(filters.from ? { from: filters.from } : {}),
-    ...(filters.to ? { to: filters.to } : {}),
-    ...(filters.sortOrder !== 'desc'
-      ? { sortOrder: filters.sortOrder }
-      : {}),
   }
 }
 
@@ -95,7 +83,6 @@ function buildSaranPageExportUrl(
       params.set(key, String(value))
     }
   }
-  params.set('sortOrder', filterParams.sortOrder ?? filters.sortOrder)
   return `/api/saran/export?${params.toString()}`
 }
 
@@ -140,21 +127,9 @@ export function SaranPage({
     searchInput.trim().length > 0 ||
     filters.query.trim().length > 0 ||
     filters.feedId !== '' ||
-    filters.persona !== '' ||
-    filters.from !== '' ||
-    filters.to !== '' ||
-    filters.sortOrder !== DEFAULT_FILTERS.sortOrder
+    filters.persona !== ''
 
   async function loadPage(nextFilters: SaranFilterState, page: number) {
-    if (
-      nextFilters.from &&
-      nextFilters.to &&
-      nextFilters.from > nextFilters.to
-    ) {
-      setLoadError('From date must be on or before To date.')
-      return
-    }
-
     const requestId = ++requestSeqRef.current
     setExportFilters(nextFilters)
     setIsLoading(true)
@@ -309,43 +284,6 @@ export function SaranPage({
                   {persona}
                 </option>
               ))}
-            </select>
-
-            <div className="flex items-center gap-1.5">
-              <span className="text-xs text-muted-foreground">From</span>
-              <input
-                id="saran-from-filter"
-                type="date"
-                aria-label="From Date"
-                value={filters.from}
-                onChange={(e) => updateFilter('from', e.target.value)}
-                className={`${INPUT_CLASS} w-auto`}
-              />
-            </div>
-
-            <div className="flex items-center gap-1.5">
-              <span className="text-xs text-muted-foreground">To</span>
-              <input
-                id="saran-to-filter"
-                type="date"
-                aria-label="To Date"
-                value={filters.to}
-                onChange={(e) => updateFilter('to', e.target.value)}
-                className={`${INPUT_CLASS} w-auto`}
-              />
-            </div>
-
-            <select
-              id="saran-sort-order"
-              aria-label="Sort Order"
-              value={filters.sortOrder}
-              onChange={(e) =>
-                updateFilter('sortOrder', e.target.value as SaranSortDirection)
-              }
-              className={`${INPUT_CLASS} w-auto`}
-            >
-              <option value="desc">Newest first</option>
-              <option value="asc">Oldest first</option>
             </select>
 
             {hasActiveFilters && (

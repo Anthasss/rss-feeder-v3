@@ -269,7 +269,7 @@ describe('SaranPage', () => {
     expect(screen.getByText(/no saran records found/i)).toBeInTheDocument()
   })
 
-  it('renders searchbar, Feed, Persona, From/To dates, and Sort Order controls without Clear filters by default', () => {
+  it('renders searchbar, Feed, and Persona controls without From/To dates, Sort Order, or Clear filters by default', () => {
     const feeds = [
       makeFeed({ id: 1, title: 'Pos Kupang' }),
       makeFeed({ id: 2, title: 'Timor Express' }),
@@ -299,21 +299,16 @@ describe('SaranPage', () => {
       Array.from(personaSelect.options).map((opt) => opt.textContent),
     ).toEqual(['All Personas', 'guru', 'mahasiswa yang santai'])
 
-    expect(screen.getByLabelText(/from date/i)).toBeInTheDocument()
-    expect(screen.getByLabelText(/to date/i)).toBeInTheDocument()
-
-    const sortSelect = screen.getByLabelText(/sort order/i) as HTMLSelectElement
-    expect(sortSelect.value).toBe('desc')
-    expect(
-      Array.from(sortSelect.options).map((opt) => opt.textContent),
-    ).toEqual(['Newest first', 'Oldest first'])
+    expect(screen.queryByLabelText(/from date/i)).not.toBeInTheDocument()
+    expect(screen.queryByLabelText(/to date/i)).not.toBeInTheDocument()
+    expect(screen.queryByLabelText(/sort order/i)).not.toBeInTheDocument()
 
     expect(
       screen.queryByRole('button', { name: /clear filters/i }),
     ).not.toBeInTheDocument()
   })
 
-  it('submits search, applies Feed/Persona/date/sort filters, resets to page 1, and preserves filters across pagination', async () => {
+  it('submits search, applies Feed and Persona filters, resets to page 1, and preserves filters across pagination', async () => {
     const feeds = [
       makeFeed({ id: 1, title: 'Pos Kupang' }),
       makeFeed({ id: 2, title: 'Timor Express' }),
@@ -333,9 +328,6 @@ describe('SaranPage', () => {
     )
 
     mockListSaranFn
-      .mockResolvedValueOnce(filteredPage1)
-      .mockResolvedValueOnce(filteredPage1)
-      .mockResolvedValueOnce(filteredPage1)
       .mockResolvedValueOnce(filteredPage1)
       .mockResolvedValueOnce(filteredPage1)
       .mockResolvedValueOnce(filteredPage1)
@@ -389,66 +381,19 @@ describe('SaranPage', () => {
       })
     })
 
-    // 4. From / To date filters
-    fireEvent.change(screen.getByLabelText(/from date/i), {
-      target: { value: '2026-11-01' },
-    })
-    await waitFor(() => {
-      expect(mockListSaranFn).toHaveBeenCalledWith({
-        query: 'air bersih',
-        feedId: 2,
-        persona: 'nelayan',
-        from: '2026-11-01',
-        page: 1,
-      })
-    })
-
-    fireEvent.change(screen.getByLabelText(/to date/i), {
-      target: { value: '2026-11-30' },
-    })
-    await waitFor(() => {
-      expect(mockListSaranFn).toHaveBeenCalledWith({
-        query: 'air bersih',
-        feedId: 2,
-        persona: 'nelayan',
-        from: '2026-11-01',
-        to: '2026-11-30',
-        page: 1,
-      })
-    })
-
-    // 5. Sort Order
-    fireEvent.change(screen.getByLabelText(/sort order/i), {
-      target: { value: 'asc' },
-    })
-    await waitFor(() => {
-      expect(mockListSaranFn).toHaveBeenCalledWith({
-        query: 'air bersih',
-        feedId: 2,
-        persona: 'nelayan',
-        from: '2026-11-01',
-        to: '2026-11-30',
-        sortOrder: 'asc',
-        page: 1,
-      })
-    })
-
-    // 6. Pagination preserves active filters
+    // 4. Pagination preserves active filters
     fireEvent.click(screen.getByRole('button', { name: /next/i }))
     await waitFor(() => {
       expect(mockListSaranFn).toHaveBeenCalledWith({
         query: 'air bersih',
         feedId: 2,
         persona: 'nelayan',
-        from: '2026-11-01',
-        to: '2026-11-30',
-        sortOrder: 'asc',
         page: 2,
       })
     })
   })
 
-  it('rejects invalid date range cleanly without calling listSaranFn and resets everything on Clear filters', async () => {
+  it('shows Clear filters when search, Feed, or Persona differs from defaults and resets them', async () => {
     const defaultResult = makeSaranResult([makeSaranItem()])
     mockListSaranFn.mockResolvedValue(defaultResult)
 
@@ -460,51 +405,51 @@ describe('SaranPage', () => {
       />,
     )
 
-    fireEvent.change(screen.getByLabelText(/from date/i), {
-      target: { value: '2026-11-20' },
-    })
+    const searchInput = screen.getByLabelText(
+      /search saran/i,
+    ) as HTMLInputElement
+    const feedSelect = screen.getByLabelText(/^feed$/i) as HTMLSelectElement
+    const personaSelect = screen.getByLabelText(
+      /^persona$/i,
+    ) as HTMLSelectElement
+
+    // Whitespace-only search does not show Clear filters
+    fireEvent.change(searchInput, { target: { value: '   ' } })
+    expect(
+      screen.queryByRole('button', { name: /clear filters/i }),
+    ).not.toBeInTheDocument()
+
+    // Selecting Feed shows Clear filters, and Clear filters resets it
+    fireEvent.change(feedSelect, { target: { value: '1' } })
     await waitFor(() => {
-      expect(mockListSaranFn).toHaveBeenCalledTimes(1)
+      expect(mockListSaranFn).toHaveBeenCalledWith({ feedId: 1, page: 1 })
     })
+    expect(
+      screen.getByRole('button', { name: /clear filters/i }),
+    ).toBeInTheDocument()
 
-    fireEvent.change(screen.getByLabelText(/to date/i), {
-      target: { value: '2026-11-10' },
+    // Also set search and Persona
+    fireEvent.change(searchInput, { target: { value: 'air bersih' } })
+    fireEvent.change(personaSelect, { target: { value: 'guru' } })
+    await waitFor(() => {
+      expect(mockListSaranFn).toHaveBeenCalledWith({
+        feedId: 1,
+        persona: 'guru',
+        page: 1,
+      })
     })
-
-    expect(await screen.findByRole('alert')).toHaveTextContent(
-      /from date must be on or before to date/i,
-    )
-    expect(mockListSaranFn).toHaveBeenCalledTimes(1)
-
-    const csvUrlDuringError = new URL(
-      screen.getByRole('link', { name: /export csv/i }).getAttribute('href')!,
-      'http://localhost',
-    )
-    expect(csvUrlDuringError.searchParams.get('from')).toBe('2026-11-20')
-    expect(csvUrlDuringError.searchParams.get('to')).toBeNull()
-
-    const jsonlUrlDuringError = new URL(
-      screen.getByRole('link', { name: /export jsonl/i }).getAttribute('href')!,
-      'http://localhost',
-    )
-    expect(jsonlUrlDuringError.searchParams.get('from')).toBe('2026-11-20')
-    expect(jsonlUrlDuringError.searchParams.get('to')).toBeNull()
 
     fireEvent.click(screen.getByRole('button', { name: /clear filters/i }))
 
     await waitFor(() => {
       expect(mockListSaranFn).toHaveBeenLastCalledWith({ page: 1 })
     })
-    expect(screen.queryByRole('alert')).not.toBeInTheDocument()
     expect(
       screen.queryByRole('button', { name: /clear filters/i }),
     ).not.toBeInTheDocument()
-    expect((screen.getByLabelText(/from date/i) as HTMLInputElement).value).toBe(
-      '',
-    )
-    expect((screen.getByLabelText(/to date/i) as HTMLInputElement).value).toBe(
-      '',
-    )
+    expect(searchInput.value).toBe('')
+    expect(feedSelect.value).toBe('')
+    expect(personaSelect.value).toBe('')
   })
 
   it('renders Export CSV and Export JSONL links in the header with scope=saran and active filters', async () => {
@@ -532,8 +477,12 @@ describe('SaranPage', () => {
     expect(initialCsvUrl.pathname).toBe('/api/saran/export')
     expect(initialCsvUrl.searchParams.get('format')).toBe('csv')
     expect(initialCsvUrl.searchParams.get('scope')).toBe('saran')
-    expect(initialCsvUrl.searchParams.get('sortOrder')).toBe('desc')
     expect(initialCsvUrl.searchParams.get('query')).toBeNull()
+    expect(initialCsvUrl.searchParams.get('feedId')).toBeNull()
+    expect(initialCsvUrl.searchParams.get('persona')).toBeNull()
+    expect(initialCsvUrl.searchParams.get('from')).toBeNull()
+    expect(initialCsvUrl.searchParams.get('to')).toBeNull()
+    expect(initialCsvUrl.searchParams.get('sortOrder')).toBeNull()
 
     fireEvent.change(screen.getByLabelText(/search saran/i), {
       target: { value: '  air bersih  ' },
@@ -544,15 +493,6 @@ describe('SaranPage', () => {
     })
     fireEvent.change(screen.getByLabelText(/^persona$/i), {
       target: { value: 'nelayan' },
-    })
-    fireEvent.change(screen.getByLabelText(/from date/i), {
-      target: { value: '2026-11-01' },
-    })
-    fireEvent.change(screen.getByLabelText(/to date/i), {
-      target: { value: '2026-11-30' },
-    })
-    fireEvent.change(screen.getByLabelText(/sort order/i), {
-      target: { value: 'asc' },
     })
 
     await waitFor(() => {
@@ -565,9 +505,9 @@ describe('SaranPage', () => {
       expect(updatedJsonlUrl.searchParams.get('query')).toBe('air bersih')
       expect(updatedJsonlUrl.searchParams.get('feedId')).toBe('2')
       expect(updatedJsonlUrl.searchParams.get('persona')).toBe('nelayan')
-      expect(updatedJsonlUrl.searchParams.get('from')).toBe('2026-11-01')
-      expect(updatedJsonlUrl.searchParams.get('to')).toBe('2026-11-30')
-      expect(updatedJsonlUrl.searchParams.get('sortOrder')).toBe('asc')
+      expect(updatedJsonlUrl.searchParams.get('from')).toBeNull()
+      expect(updatedJsonlUrl.searchParams.get('to')).toBeNull()
+      expect(updatedJsonlUrl.searchParams.get('sortOrder')).toBeNull()
     })
 
     const updatedCsvUrl = new URL(
@@ -579,9 +519,9 @@ describe('SaranPage', () => {
     expect(updatedCsvUrl.searchParams.get('query')).toBe('air bersih')
     expect(updatedCsvUrl.searchParams.get('feedId')).toBe('2')
     expect(updatedCsvUrl.searchParams.get('persona')).toBe('nelayan')
-    expect(updatedCsvUrl.searchParams.get('from')).toBe('2026-11-01')
-    expect(updatedCsvUrl.searchParams.get('to')).toBe('2026-11-30')
-    expect(updatedCsvUrl.searchParams.get('sortOrder')).toBe('asc')
+    expect(updatedCsvUrl.searchParams.get('from')).toBeNull()
+    expect(updatedCsvUrl.searchParams.get('to')).toBeNull()
+    expect(updatedCsvUrl.searchParams.get('sortOrder')).toBeNull()
 
     fireEvent.click(screen.getByRole('button', { name: /clear filters/i }))
 
@@ -591,12 +531,12 @@ describe('SaranPage', () => {
         'http://localhost',
       )
       expect(resetCsvUrl.searchParams.get('scope')).toBe('saran')
-      expect(resetCsvUrl.searchParams.get('sortOrder')).toBe('desc')
       expect(resetCsvUrl.searchParams.get('query')).toBeNull()
       expect(resetCsvUrl.searchParams.get('feedId')).toBeNull()
       expect(resetCsvUrl.searchParams.get('persona')).toBeNull()
       expect(resetCsvUrl.searchParams.get('from')).toBeNull()
       expect(resetCsvUrl.searchParams.get('to')).toBeNull()
+      expect(resetCsvUrl.searchParams.get('sortOrder')).toBeNull()
     })
   })
 })
