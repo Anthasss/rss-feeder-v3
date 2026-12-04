@@ -14,6 +14,7 @@ import {
   Moon,
   Newspaper,
   Rss,
+  Sparkles,
   Sun,
   X,
 } from 'lucide-react'
@@ -28,6 +29,7 @@ export const NAV_ITEMS = [
   { to: '/', label: 'Dashboard', icon: LayoutDashboard },
   { to: '/feeds', label: 'Feeds', icon: Rss },
   { to: '/articles', label: 'Articles', icon: Newspaper },
+  { to: '/saran', label: 'Saran', icon: Sparkles },
   { to: '/history', label: 'History', icon: History },
 ] as const
 

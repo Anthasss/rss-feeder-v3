@@ -147,7 +147,7 @@ describe('ThemeProvider & AppShell', () => {
     expect(window.localStorage.getItem('rss-collector-theme')).toBe('dark')
   })
 
-  it('renders persistent navigation links to /, /feeds, /articles, and /history', () => {
+  it('renders persistent navigation links to /, /feeds, /articles, /saran, and /history in order', () => {
     render(
       <ThemeProvider>
         <AppShell>
@@ -157,10 +157,14 @@ describe('ThemeProvider & AppShell', () => {
     )
 
     const nav = screen.getByRole('navigation', { name: /primary navigation/i })
-    expect(nav).toHaveTextContent('Dashboard')
-    expect(nav).toHaveTextContent('Feeds')
-    expect(nav).toHaveTextContent('Articles')
-    expect(nav).toHaveTextContent('History')
+    const links = within(nav).getAllByRole('link')
+    expect(links.map((link) => link.textContent?.trim())).toEqual([
+      'Dashboard',
+      'Feeds',
+      'Articles',
+      'Saran',
+      'History',
+    ])
 
     expect(screen.getByRole('link', { name: /dashboard/i })).toHaveAttribute(
       'href',
@@ -173,6 +177,10 @@ describe('ThemeProvider & AppShell', () => {
     expect(screen.getByRole('link', { name: /articles/i })).toHaveAttribute(
       'href',
       '/articles',
+    )
+    expect(screen.getByRole('link', { name: /saran/i })).toHaveAttribute(
+      'href',
+      '/saran',
     )
     expect(screen.getByRole('link', { name: /history/i })).toHaveAttribute(
       'href',
