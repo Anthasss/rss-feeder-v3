@@ -1,4 +1,4 @@
-import { asc, eq } from 'drizzle-orm'
+import { asc, desc, eq } from 'drizzle-orm'
 import { articles, getDb, saran } from '@/db'
 import {
   ArticleValidationError,
@@ -11,6 +11,12 @@ import {
   UnauthorizedError,
   type SessionCookieStore,
 } from './auth-core'
+import {
+  buildSaranWhereClause,
+  normalizeSaranListQuery,
+  SaranValidationError,
+  type SaranSortDirection,
+} from './saran-core'
 
 export interface SaranExportRow {
   article_url: string
@@ -20,13 +26,24 @@ export interface SaranExportRow {
   persona: string
 }
 
-export interface SaranExportQuery {
-  query?: string
-  feedId?: number
-  from?: Date
-  to?: Date
-  sortBy: ArticleSortField
-}
+export type SaranExportQuery =
+  | {
+      scope?: undefined
+      query?: string
+      feedId?: number
+      from?: Date
+      to?: Date
+      sortBy: ArticleSortField
+    }
+  | {
+      scope: 'saran'
+      query?: string
+      feedId?: number
+      persona?: string
+      from?: Date
+      to?: Date
+      sortOrder: SaranSortDirection
+    }
 
 export interface SaranExportRepository {
   listSaranForExport: (query: SaranExportQuery) => Promise<SaranExportRow[]>
@@ -118,7 +135,17 @@ export function createDrizzleSaranExportRepository(
 ): SaranExportRepository {
   return {
     async listSaranForExport(query) {
-      const whereClause = buildArticleWhereClause(query)
+      const whereClause =
+        query.scope === 'saran'
+          ? buildSaranWhereClause(query)
+          : buildArticleWhereClause(query)
+
+      const orderByClauses =
+        query.scope === 'saran'
+          ? query.sortOrder === 'asc'
+            ? [asc(saran.createdAt), asc(saran.id)]
+            : [desc(saran.createdAt), desc(saran.id)]
+          : [asc(saran.id)]
 
       const rows = await db
         .select({
@@ -131,7 +158,7 @@ export function createDrizzleSaranExportRepository(
         .from(saran)
         .innerJoin(articles, eq(saran.articleId, articles.id))
         .where(whereClause)
-        .orderBy(asc(saran.id))
+        .orderBy(...orderByClauses)
 
       return rows.map((row) => ({
         article_url: row.articleUrl ?? '',
@@ -144,6 +171,12 @@ export function createDrizzleSaranExportRepository(
   }
 }
 
+function parseOptionalPositiveIntParam(raw: string | null): number | undefined {
+  if (raw === null || raw.trim() === '') return undefined
+  const trimmed = raw.trim()
+  return /^\d+$/.test(trimmed) ? Number(trimmed) : Number.NaN
+}
+
 function parseSaranExportParams(searchParams: URLSearchParams): {
   format: 'csv' | 'jsonl'
   query: SaranExportQuery
@@ -153,13 +186,48 @@ function parseSaranExportParams(searchParams: URLSearchParams): {
     throw new ArticleValidationError('format must be "csv" or "jsonl".')
   }
 
-  const rawFeedId = searchParams.get('feedId')
-  const feedId =
-    rawFeedId !== null && rawFeedId.trim() !== ''
-      ? /^\d+$/.test(rawFeedId.trim())
-        ? Number(rawFeedId.trim())
-        : Number.NaN
-      : undefined
+  const rawScope = searchParams.get('scope')
+  if (
+    rawScope !== null &&
+    rawScope !== '' &&
+    rawScope !== 'articles' &&
+    rawScope !== 'saran'
+  ) {
+    throw new SaranValidationError('scope must be "articles" or "saran".')
+  }
+
+  const feedId = parseOptionalPositiveIntParam(searchParams.get('feedId'))
+
+  if (rawScope === 'saran') {
+    const rawSortOrder = searchParams.get('sortOrder')
+    const sortOrder =
+      rawSortOrder !== null && rawSortOrder.trim() !== ''
+        ? (rawSortOrder.trim() as SaranSortDirection)
+        : undefined
+
+    const normalized = normalizeSaranListQuery({
+      query: searchParams.get('query') ?? undefined,
+      feedId,
+      persona: searchParams.get('persona') ?? undefined,
+      from: searchParams.get('from') ?? undefined,
+      to: searchParams.get('to') ?? undefined,
+      sortOrder,
+    })
+
+    const query: SaranExportQuery = {
+      scope: 'saran',
+      sortOrder: normalized.sortOrder,
+      ...(normalized.query !== undefined ? { query: normalized.query } : {}),
+      ...(normalized.feedId !== undefined ? { feedId: normalized.feedId } : {}),
+      ...(normalized.persona !== undefined
+        ? { persona: normalized.persona }
+        : {}),
+      ...(normalized.from !== undefined ? { from: normalized.from } : {}),
+      ...(normalized.to !== undefined ? { to: normalized.to } : {}),
+    }
+
+    return { format, query }
+  }
 
   const rawSortBy = searchParams.get('sortBy')
   const sortBy =
@@ -201,7 +269,10 @@ export async function handleSaranExportRequest(
     const url = new URL(request.url)
     parsed = parseSaranExportParams(url.searchParams)
   } catch (error) {
-    if (error instanceof ArticleValidationError) {
+    if (
+      error instanceof ArticleValidationError ||
+      error instanceof SaranValidationError
+    ) {
       return Response.json({ error: error.message }, { status: 400 })
     }
     throw error

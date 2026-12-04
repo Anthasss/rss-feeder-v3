@@ -798,12 +798,11 @@ function parseSaranDateBoundary(
 }
 
 /**
- * Returns paginated Saran ordered newest-first with Feed and Article metadata.
+ * Validates and normalizes Saran list/export filter parameters.
  */
-export async function listSaran(
+export function normalizeSaranListQuery(
   input: ListSaranInput = {},
-  deps: SaranListDeps,
-): Promise<ListSaranResult> {
+): SaranListQuery {
   const page = input.page ?? 1
   if (typeof page !== 'number' || !Number.isInteger(page) || page <= 0) {
     throw new SaranValidationError('Page must be a positive integer.')
@@ -839,7 +838,7 @@ export async function listSaran(
     throw new SaranValidationError('sortOrder must be "asc" or "desc".')
   }
 
-  const { items, totalCount } = await deps.repo.listSaran({
+  return {
     query,
     feedId,
     persona,
@@ -848,7 +847,20 @@ export async function listSaran(
     sortOrder,
     limit: SARAN_PAGE_SIZE,
     offset: (page - 1) * SARAN_PAGE_SIZE,
-  })
+  }
+}
+
+/**
+ * Returns paginated Saran ordered newest-first with Feed and Article metadata.
+ */
+export async function listSaran(
+  input: ListSaranInput = {},
+  deps: SaranListDeps,
+): Promise<ListSaranResult> {
+  const normalized = normalizeSaranListQuery(input)
+  const page = input.page ?? 1
+
+  const { items, totalCount } = await deps.repo.listSaran(normalized)
 
   return {
     items,
