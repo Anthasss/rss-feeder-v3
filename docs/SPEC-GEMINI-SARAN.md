@@ -69,5 +69,4 @@ Integrate **Saran** generation directly into the password-protected RSS Feed Col
 ## Further Notes
 
 - Builds on [SPEC.md](file:///home/anthasss/Tugas%20Akhir/Code/rss_feeder_v3/docs/SPEC.md), [GLOSSARY.md](file:///home/anthasss/Tugas%20Akhir/Code/rss_feeder_v3/GLOSSARY.md), and [0002-gemini-saran-generation-and-on-the-fly-scraping.md](file:///home/anthasss/Tugas%20Akhir/Code/rss_feeder_v3/docs/adr/0002-gemini-saran-generation-and-on-the-fly-scraping.md).
-- Validated via the Phase 1 prototype notebook [rss_saran_gemini_v1.ipynb](file:///home/anthasss/Tugas%20Akhir/Code/rss_feeder_v3/notebooks/rss_saran_gemini_v1.ipynb).
 - No external issue tracker is configured in this repository; this specification is saved locally at `docs/SPEC-GEMINI-SARAN.md`.
