@@ -2,13 +2,41 @@ import { createServerFn } from '@tanstack/react-start'
 import { authMiddleware } from './auth'
 import {
   SaranValidationError,
+  createDrizzleSaranListRepository,
   createDrizzleSaranRepository,
   generateSaranForArticle,
+  listSaran,
   type GenerateArticleSaranResult,
+  type ListSaranInput,
+  type ListSaranResult,
   type SaranItemDto,
+  type SaranListItem,
 } from './saran-core'
 
-export type { GenerateArticleSaranResult, SaranItemDto }
+export type {
+  GenerateArticleSaranResult,
+  ListSaranInput,
+  ListSaranResult,
+  SaranItemDto,
+  SaranListItem,
+}
+
+export const listSaranFn = createServerFn({ method: 'GET' })
+  .middleware([authMiddleware])
+  .validator((data?: ListSaranInput) => {
+    if (data === undefined || data === null) {
+      return {}
+    }
+    if (typeof data !== 'object') {
+      throw new SaranValidationError('Invalid Saran query payload.')
+    }
+    return {
+      page: data.page,
+    }
+  })
+  .handler(async ({ data }) => {
+    return listSaran(data, { repo: createDrizzleSaranListRepository() })
+  })
 
 export const listPendingSaranArticleIdsFn = createServerFn({ method: 'GET' })
   .middleware([authMiddleware])

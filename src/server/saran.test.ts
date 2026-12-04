@@ -1,6 +1,7 @@
 import { describe, expect, it, vi } from 'vitest'
 import type { Article, Saran, SaranStatus } from '@/db/schema'
 import {
+  SARAN_PAGE_SIZE,
   SARAN_PERSONAS,
   SaranAlreadyProcessedError,
   SaranNotFoundError,
@@ -10,8 +11,12 @@ import {
   filterAndValidateSaran,
   generateSaranForArticle,
   isQuoteVerified,
+  listSaran,
   planSaranForArticle,
   type GenerateSaranFn,
+  type SaranListItem,
+  type SaranListQuery,
+  type SaranListRepository,
   type SaranRepository,
 } from './saran-core'
 
@@ -421,5 +426,86 @@ describe('listPendingArticleIds', () => {
 
     const ids = await repo.listPendingArticleIds()
     expect(ids).toEqual([4, 7, 15])
+  })
+})
+
+function createInMemorySaranListRepo(
+  initialItems: SaranListItem[] = [],
+): SaranListRepository {
+  return {
+    async listSaran(query: SaranListQuery) {
+      const sorted = [...initialItems].sort((a, b) => {
+        const timeDiff = b.createdAt.getTime() - a.createdAt.getTime()
+        return timeDiff !== 0 ? timeDiff : b.id - a.id
+      })
+      return {
+        items: sorted.slice(query.offset, query.offset + query.limit),
+        totalCount: sorted.length,
+      }
+    },
+  }
+}
+
+describe('listSaran', () => {
+  it('returns empty pagination metadata when no Saran records exist', async () => {
+    const repo = createInMemorySaranListRepo([])
+    const result = await listSaran({}, { repo })
+
+    expect(result).toEqual({
+      items: [],
+      totalCount: 0,
+      page: 1,
+      pageSize: SARAN_PAGE_SIZE,
+      totalPages: 0,
+    })
+  })
+
+  it('paginates 25 Saran rows per page ordered newest-first with Feed and Article metadata', async () => {
+    const items: SaranListItem[] = Array.from({ length: 30 }, (_, index) => {
+      const id = index + 1
+      return {
+        id,
+        articleId: 100 + id,
+        articleTitle: `Article ${id}`,
+        articleUrl: id % 2 === 0 ? `https://example.com/articles/${id}` : null,
+        feedId: 1,
+        feedTitle: 'Civic News',
+        persona: 'mahasiswa yang santai',
+        masalah: `Masalah ${id}`,
+        saran: `Saran ${id}`,
+        buktiKutipan: `Kutipan ${id}`,
+        createdAt: new Date(Date.UTC(2026, 10, 1, 0, index, 0)),
+      }
+    })
+
+    const repo = createInMemorySaranListRepo(items)
+
+    const page1 = await listSaran({ page: 1 }, { repo })
+    expect(page1.page).toBe(1)
+    expect(page1.pageSize).toBe(25)
+    expect(page1.totalCount).toBe(30)
+    expect(page1.totalPages).toBe(2)
+    expect(page1.items).toHaveLength(25)
+    expect(page1.items[0]?.id).toBe(30)
+    expect(page1.items[24]?.id).toBe(6)
+
+    const page2 = await listSaran({ page: 2 }, { repo })
+    expect(page2.page).toBe(2)
+    expect(page2.items).toHaveLength(5)
+    expect(page2.items[0]?.id).toBe(5)
+    expect(page2.items[4]?.id).toBe(1)
+  })
+
+  it('rejects invalid page numbers with SaranValidationError', async () => {
+    const repo = createInMemorySaranListRepo([])
+    await expect(listSaran({ page: 0 }, { repo })).rejects.toThrow(
+      SaranValidationError,
+    )
+    await expect(listSaran({ page: -1 }, { repo })).rejects.toThrow(
+      SaranValidationError,
+    )
+    await expect(listSaran({ page: 1.5 }, { repo })).rejects.toThrow(
+      SaranValidationError,
+    )
   })
 })

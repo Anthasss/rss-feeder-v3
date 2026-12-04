@@ -1,7 +1,8 @@
 import { GoogleGenAI, Type, type Schema } from '@google/genai'
-import { asc, eq } from 'drizzle-orm'
+import { asc, desc, eq, sql } from 'drizzle-orm'
 import {
   articles,
+  feeds,
   getDb,
   saran,
   type Article,
@@ -22,6 +23,7 @@ export const MIN_SARAN_PER_ARTICLE = 1
 export const MAX_SARAN_PER_ARTICLE = 10
 export const MAX_QUOTE_WORDS = 25
 export const SIMILARITY_THRESHOLD = 0.9
+export const SARAN_PAGE_SIZE = 25
 
 const PLAN_SEED = 42
 const TEMPERATURE = 0.7
@@ -604,5 +606,114 @@ export async function generateSaranForArticle(
     saran: saved,
     error: null,
     processedAt,
+  }
+}
+
+export interface ListSaranInput {
+  page?: number | null
+}
+
+export interface SaranListItem {
+  id: number
+  articleId: number
+  articleTitle: string
+  articleUrl: string | null
+  feedId: number
+  feedTitle: string
+  persona: string
+  masalah: string
+  saran: string
+  buktiKutipan: string
+  createdAt: Date
+}
+
+export interface ListSaranResult {
+  items: SaranListItem[]
+  totalCount: number
+  page: number
+  pageSize: number
+  totalPages: number
+}
+
+export interface SaranListQuery {
+  limit: number
+  offset: number
+}
+
+export interface SaranListRepository {
+  listSaran: (query: SaranListQuery) => Promise<{
+    items: SaranListItem[]
+    totalCount: number
+  }>
+}
+
+export interface SaranListDeps {
+  repo: SaranListRepository
+}
+
+export function createDrizzleSaranListRepository(
+  db = getDb(),
+): SaranListRepository {
+  return {
+    async listSaran(query) {
+      const [items, countRows] = await Promise.all([
+        db
+          .select({
+            id: saran.id,
+            articleId: saran.articleId,
+            articleTitle: articles.title,
+            articleUrl: articles.url,
+            feedId: feeds.id,
+            feedTitle: feeds.title,
+            persona: saran.persona,
+            masalah: saran.masalah,
+            saran: saran.saran,
+            buktiKutipan: saran.buktiKutipan,
+            createdAt: saran.createdAt,
+          })
+          .from(saran)
+          .innerJoin(articles, eq(saran.articleId, articles.id))
+          .innerJoin(feeds, eq(articles.feedId, feeds.id))
+          .orderBy(desc(saran.createdAt), desc(saran.id))
+          .limit(query.limit)
+          .offset(query.offset),
+        db
+          .select({ count: sql<number>`count(*)::int` })
+          .from(saran)
+          .innerJoin(articles, eq(saran.articleId, articles.id))
+          .innerJoin(feeds, eq(articles.feedId, feeds.id)),
+      ])
+
+      return {
+        items,
+        totalCount: Number(countRows[0]?.count ?? 0),
+      }
+    },
+  }
+}
+
+/**
+ * Returns paginated Saran ordered newest-first with Feed and Article metadata.
+ */
+export async function listSaran(
+  input: ListSaranInput = {},
+  deps: SaranListDeps,
+): Promise<ListSaranResult> {
+  const page = input.page ?? 1
+  if (typeof page !== 'number' || !Number.isInteger(page) || page <= 0) {
+    throw new SaranValidationError('Page must be a positive integer.')
+  }
+
+  const { items, totalCount } = await deps.repo.listSaran({
+    limit: SARAN_PAGE_SIZE,
+    offset: (page - 1) * SARAN_PAGE_SIZE,
+  })
+
+  return {
+    items,
+    totalCount,
+    page,
+    pageSize: SARAN_PAGE_SIZE,
+    totalPages: Math.ceil(totalCount / SARAN_PAGE_SIZE),
   }
 }
