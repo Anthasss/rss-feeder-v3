@@ -10,7 +10,6 @@ import {
   CardHeader,
 } from '@/components/ui/card'
 import type { Feed } from '@/db/schema'
-import { formatGmt8Timestamp } from '@/lib/date-time'
 import { listFeedsFn } from '@/server/feeds'
 import { listSaranFn, listSaranPersonasFn } from '@/server/saran'
 import {
@@ -373,13 +372,11 @@ export function SaranPage({
               <table className="w-full border-collapse text-left text-sm">
                 <thead>
                   <tr className="border-b border-border bg-muted/50 text-xs uppercase tracking-wider text-muted-foreground">
-                    <th className="px-4 py-3 font-medium">Feed</th>
-                    <th className="px-4 py-3 font-medium">Article</th>
-                    <th className="px-4 py-3 font-medium">Persona</th>
-                    <th className="px-4 py-3 font-medium">Masalah</th>
                     <th className="px-4 py-3 font-medium">Saran</th>
+                    <th className="px-4 py-3 font-medium">Masalah</th>
                     <th className="px-4 py-3 font-medium">Bukti Kutipan</th>
-                    <th className="px-4 py-3 font-medium">Created</th>
+                    <th className="px-4 py-3 font-medium">Persona</th>
+                    <th className="px-4 py-3 font-medium">Feed</th>
                   </tr>
                 </thead>
                 <tbody>
@@ -388,10 +385,13 @@ export function SaranPage({
                       key={item.id}
                       className="border-b border-border align-top last:border-b-0 hover:bg-muted/30"
                     >
-                      <td className="px-4 py-3 font-medium text-foreground">
-                        {item.feedTitle}
+                      <td className="min-w-[16rem] whitespace-normal break-words px-4 py-3 text-foreground">
+                        {item.saran}
                       </td>
-                      <td className="min-w-[12rem] px-4 py-3 text-foreground">
+                      <td className="min-w-[14rem] whitespace-normal break-words px-4 py-3 text-foreground">
+                        {item.masalah}
+                      </td>
+                      <td className="min-w-[14rem] whitespace-normal break-words px-4 py-3 text-muted-foreground italic">
                         {item.articleUrl ? (
                           <a
                             href={item.articleUrl}
@@ -399,14 +399,14 @@ export function SaranPage({
                             rel="noopener noreferrer"
                             className="inline-flex items-start gap-1 text-primary underline-offset-4 hover:underline"
                           >
-                            <span>{item.articleTitle}</span>
+                            <span>{item.buktiKutipan}</span>
                             <ExternalLink
                               className="mt-0.5 h-3.5 w-3.5 shrink-0"
                               aria-hidden="true"
                             />
                           </a>
                         ) : (
-                          <span>{item.articleTitle}</span>
+                          <span>{item.buktiKutipan}</span>
                         )}
                       </td>
                       <td className="px-4 py-3">
@@ -414,17 +414,8 @@ export function SaranPage({
                           {item.persona}
                         </Badge>
                       </td>
-                      <td className="min-w-[14rem] whitespace-normal break-words px-4 py-3 text-foreground">
-                        {item.masalah}
-                      </td>
-                      <td className="min-w-[16rem] whitespace-normal break-words px-4 py-3 text-foreground">
-                        {item.saran}
-                      </td>
-                      <td className="min-w-[14rem] whitespace-normal break-words px-4 py-3 text-muted-foreground italic">
-                        {item.buktiKutipan}
-                      </td>
-                      <td className="whitespace-nowrap px-4 py-3 font-mono text-xs text-muted-foreground">
-                        {formatGmt8Timestamp(item.createdAt, '—')}
+                      <td className="px-4 py-3 font-medium text-foreground">
+                        {item.feedTitle}
                       </td>
                     </tr>
                   ))}

@@ -87,7 +87,7 @@ describe('SaranPage', () => {
     cleanup()
   })
 
-  it('renders the Saran header, subtitle, total count, and 7-column read-only table with GMT+8 timestamps', () => {
+  it('renders the Saran header, subtitle, total count, and 5-column read-only table', () => {
     const initialSaran = makeSaranResult(
       [
         makeSaranItem({
@@ -117,25 +117,26 @@ describe('SaranPage', () => {
       .getAllByRole('columnheader')
       .map((th) => th.textContent?.trim())
     expect(headers).toEqual([
-      'Feed',
-      'Article',
-      'Persona',
-      'Masalah',
       'Saran',
+      'Masalah',
       'Bukti Kutipan',
-      'Created',
+      'Persona',
+      'Feed',
     ])
 
     const rows = within(table).getAllByRole('row')
     expect(rows).toHaveLength(2)
 
     const dataRow = rows[1]!
-    expect(dataRow).toHaveTextContent('Pos Kupang')
-    expect(dataRow).toHaveTextContent('mahasiswa yang santai')
-    expect(dataRow).toHaveTextContent('Masalah air bersih di Desa Oelbubuk.')
-    expect(dataRow).toHaveTextContent('Bangun bak penampung air bersih.')
-    expect(dataRow).toHaveTextContent('kesulitan air bersih sejak Agustus')
-    expect(dataRow).toHaveTextContent('2026-11-15 18:30 GMT+8')
+    const cells = within(dataRow).getAllByRole('cell')
+    expect(cells).toHaveLength(5)
+    expect(cells[0]).toHaveTextContent('Bangun bak penampung air bersih.')
+    expect(cells[1]).toHaveTextContent('Masalah air bersih di Desa Oelbubuk.')
+    expect(cells[2]).toHaveTextContent('kesulitan air bersih sejak Agustus')
+    expect(cells[3]).toHaveTextContent('mahasiswa yang santai')
+    expect(cells[4]).toHaveTextContent('Pos Kupang')
+    expect(dataRow).not.toHaveTextContent('Warga Desa Oelbubuk Kesulitan Air Bersih')
+    expect(dataRow).not.toHaveTextContent('2026-11-15 18:30 GMT+8')
   })
 
   it('wraps Masalah, Saran, and Bukti Kutipan naturally without single-line truncation', () => {
@@ -166,46 +167,49 @@ describe('SaranPage', () => {
     }
   })
 
-  it('links Article title to external URL when articleUrl is present and renders plain text otherwise', () => {
+  it('links Bukti Kutipan to external article URL when articleUrl is present and renders plain italic text otherwise', () => {
     render(
       <SaranPage
         initialSaran={makeSaranResult([
           makeSaranItem({
             id: 1,
-            articleTitle: 'Linked Article',
+            buktiKutipan: 'Linked quote from article',
             articleUrl: 'https://news.example.com/linked',
           }),
           makeSaranItem({
             id: 2,
-            articleTitle: 'Unlinked Article',
+            buktiKutipan: 'Unlinked quote without url',
             articleUrl: null,
           }),
         ])}
       />,
     )
 
-    const link = screen.getByRole('link', { name: 'Linked Article' })
+    const link = screen.getByRole('link', { name: 'Linked quote from article' })
     expect(link).toHaveAttribute('href', 'https://news.example.com/linked')
     expect(link).toHaveAttribute('target', '_blank')
     expect(link).toHaveAttribute('rel', 'noopener noreferrer')
+    expect(link.querySelector('svg')).toBeInTheDocument()
 
     expect(
-      screen.queryByRole('link', { name: 'Unlinked Article' }),
+      screen.queryByRole('link', { name: 'Unlinked quote without url' }),
     ).not.toBeInTheDocument()
-    expect(screen.getByText('Unlinked Article')).toBeInTheDocument()
+    const unlinkedQuote = screen.getByText('Unlinked quote without url')
+    expect(unlinkedQuote).toBeInTheDocument()
+    expect(unlinkedQuote.closest('td')).toHaveClass('italic')
   })
 
   it('supports server-side pagination with Showing X–Y of Z · Page P of T and Previous/Next buttons', async () => {
     const page1Items = Array.from({ length: 25 }, (_, index) =>
       makeSaranItem({
         id: index + 1,
-        articleTitle: `Article ${index + 1}`,
+        saran: `Saran ${index + 1}`,
       }),
     )
     const page2Items = Array.from({ length: 5 }, (_, index) =>
       makeSaranItem({
         id: 26 + index,
-        articleTitle: `Article ${26 + index}`,
+        saran: `Saran ${26 + index}`,
       }),
     )
 
@@ -244,7 +248,7 @@ describe('SaranPage', () => {
     expect(
       await screen.findByText(/Showing 26–30 of 30 · Page 2 of 2/),
     ).toBeInTheDocument()
-    expect(screen.getByText('Article 26')).toBeInTheDocument()
+    expect(screen.getByText('Saran 26')).toBeInTheDocument()
     expect(screen.getByRole('button', { name: /previous/i })).toBeEnabled()
     expect(screen.getByRole('button', { name: /next/i })).toBeDisabled()
 
