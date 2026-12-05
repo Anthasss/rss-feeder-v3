@@ -6,7 +6,7 @@ import { isRateLimitError, isServiceUnavailableError } from './rate-limit'
  */
 export const DEFAULT_SARAN_PACING_MS = 4300
 
-export type SaranBatchStatus =
+type SaranBatchStatus =
   | 'idle'
   | 'running'
   | 'completed'
@@ -29,7 +29,7 @@ export type GenerateSaranInvoker = (
   articleId: number,
 ) => Promise<GenerateArticleSaranResult>
 
-export interface FanoutSaranOptions {
+interface FanoutSaranOptions {
   pacingMs?: number
   sleep?: (ms: number, signal?: AbortSignal) => Promise<void>
   signal?: AbortSignal

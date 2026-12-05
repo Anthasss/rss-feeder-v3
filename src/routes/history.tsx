@@ -75,7 +75,7 @@ const EMPTY_HISTORY: ListFetchRunsResult = {
   totalPages: 0,
 }
 
-export interface HistoryPageProps {
+interface HistoryPageProps {
   initialHistory?: ListFetchRunsResult
   feeds?: Feed[]
 }

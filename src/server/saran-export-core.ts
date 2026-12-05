@@ -19,7 +19,7 @@ import {
   type SaranSortDirection,
 } from './saran-core'
 
-export interface SaranExportRow {
+interface SaranExportRow {
   article_url: string
   masalah: string
   saran: string
@@ -27,7 +27,7 @@ export interface SaranExportRow {
   persona: string
 }
 
-export type SaranExportQuery =
+type SaranExportQuery =
   | {
       scope?: undefined
       query?: string
@@ -46,11 +46,11 @@ export type SaranExportQuery =
       sortOrder: SaranSortDirection
     }
 
-export interface SaranExportRepository {
+interface SaranExportRepository {
   listSaranForExport: (query: SaranExportQuery) => Promise<SaranExportRow[]>
 }
 
-export interface SaranExportDeps {
+interface SaranExportDeps {
   repo?: SaranExportRepository
 }
 
@@ -98,7 +98,7 @@ function escapeCsvField(value: string): string {
   return value
 }
 
-export function formatSaranCsv(rows: SaranExportRow[]): string {
+function formatSaranCsv(rows: SaranExportRow[]): string {
   const lines = [
     CSV_HEADERS.join(','),
     ...rows.map((row) =>
@@ -116,7 +116,7 @@ export function formatSaranCsv(rows: SaranExportRow[]): string {
   return `${lines.join('\r\n')}\r\n`
 }
 
-export function formatSaranJsonl(rows: SaranExportRow[]): string {
+function formatSaranJsonl(rows: SaranExportRow[]): string {
   if (rows.length === 0) return ''
   return `${rows
     .map((row) =>
@@ -131,7 +131,7 @@ export function formatSaranJsonl(rows: SaranExportRow[]): string {
     .join('\n')}\n`
 }
 
-export function createDrizzleSaranExportRepository(
+function createDrizzleSaranExportRepository(
   db = getDb(),
 ): SaranExportRepository {
   return {

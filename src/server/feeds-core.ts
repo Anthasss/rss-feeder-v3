@@ -51,14 +51,12 @@ export interface FeedRepository {
   deleteFeed: (id: number) => Promise<boolean>
 }
 
-export interface FeedDeps {
+interface FeedDeps {
   repo: FeedRepository
   fetchFeed?: FetchFeedFn
 }
 
 export class FeedValidationError extends Error {
-  readonly status = 400
-
   constructor(message: string) {
     super(message)
     this.name = 'FeedValidationError'
@@ -66,8 +64,6 @@ export class FeedValidationError extends Error {
 }
 
 export class DuplicateFeedUrlError extends Error {
-  readonly status = 409
-
   constructor(url: string) {
     super(`A Feed with URL "${url}" already exists.`)
     this.name = 'DuplicateFeedUrlError'
@@ -75,8 +71,6 @@ export class DuplicateFeedUrlError extends Error {
 }
 
 export class FeedNotFoundError extends Error {
-  readonly status = 404
-
   constructor(id: number) {
     super(`Feed ${id} was not found.`)
     this.name = 'FeedNotFoundError'

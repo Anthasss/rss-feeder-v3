@@ -1,10 +1,10 @@
 import { createHash, createHmac, timingSafeEqual } from 'node:crypto'
 
 export const SESSION_COOKIE_NAME = 'rss_collector_session'
-export const SESSION_TTL_MS = 1000 * 60 * 60 * 24 * 7 // 7 days
+const SESSION_TTL_MS = 1000 * 60 * 60 * 24 * 7 // 7 days
 const DEFAULT_APP_PASSWORD = 'sretomorozsk'
 
-export function getAppPassword(env: Record<string, string | undefined> = process.env): string {
+function getAppPassword(env: Record<string, string | undefined> = process.env): string {
   return env.APP_PASSWORD || DEFAULT_APP_PASSWORD
 }
 

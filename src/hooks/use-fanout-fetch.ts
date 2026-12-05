@@ -10,13 +10,13 @@ import {
 } from '@/lib/fanout-fetch'
 import { collectFeedFn } from '@/server/collect'
 
-export interface UseFanoutFetchOptions {
+interface UseFanoutFetchOptions {
   concurrency?: number
   collectFeed?: CollectFeedInvoker
   onFeedSucceeded?: (feedId: number, progress: FeedFetchProgress) => void
 }
 
-export interface UseFanoutFetchReturn {
+interface UseFanoutFetchReturn {
   progressByFeedId: Record<number, FeedFetchProgress>
   bulkFeedIds: number[]
   isBulkFetching: boolean

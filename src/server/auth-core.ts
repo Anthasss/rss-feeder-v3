@@ -18,15 +18,13 @@ export interface SessionCookieStore {
 }
 
 export class UnauthorizedError extends Error {
-  readonly status = 401
-
   constructor(message = 'Unauthorized: valid workspace session required.') {
     super(message)
     this.name = 'UnauthorizedError'
   }
 }
 
-export type LoginResult = { ok: true } | { ok: false; error: string }
+type LoginResult = { ok: true } | { ok: false; error: string }
 
 export function getAuthStatus(cookies: SessionCookieStore): {
   authenticated: boolean

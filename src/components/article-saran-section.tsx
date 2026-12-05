@@ -4,7 +4,7 @@ import { Button } from '@/components/ui/button'
 import type { SaranStatus } from '@/db/schema'
 import type { SaranItemDto } from '@/server/saran'
 
-export interface ArticleSaranSectionProps {
+interface ArticleSaranSectionProps {
   articleId: number
   saranStatus: SaranStatus
   saranError: string | null
