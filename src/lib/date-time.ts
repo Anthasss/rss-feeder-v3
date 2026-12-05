@@ -72,3 +72,20 @@ export function parseGmt8DateBoundary(
   }
   throw new Error(`Invalid "${bound}" date.`)
 }
+
+/**
+ * Formats a duration in milliseconds as `'—'` when nullish, `${ms} ms` under
+ * one second, or seconds with the requested decimal precision (`1` or `2`).
+ */
+export function formatDuration(
+  durationMs: number | null | undefined,
+  decimals: 1 | 2 = 2,
+): string {
+  if (durationMs === null || durationMs === undefined) {
+    return '—'
+  }
+  if (durationMs < 1000) {
+    return `${durationMs} ms`
+  }
+  return `${(durationMs / 1000).toFixed(decimals)} s`
+}
