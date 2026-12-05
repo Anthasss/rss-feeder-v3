@@ -1,6 +1,7 @@
-import { asc, desc, eq, sql } from 'drizzle-orm'
+import { asc, desc, sql } from 'drizzle-orm'
 import { articles, feeds, fetchRuns, getDb, saran, type SaranStatus } from '@/db'
 import type { FetchRunHistoryItem } from './history-core'
+import { selectFetchRunsWithFeed } from './query-helpers'
 
 export const RECENT_FETCH_RUNS_LIMIT = 10
 
@@ -122,22 +123,7 @@ export function createDrizzleDashboardRepository(
     },
 
     async listRecentFetchRuns(limit) {
-      return db
-        .select({
-          id: fetchRuns.id,
-          feedId: fetchRuns.feedId,
-          feedTitle: feeds.title,
-          status: fetchRuns.status,
-          trigger: fetchRuns.trigger,
-          startedAt: fetchRuns.startedAt,
-          finishedAt: fetchRuns.finishedAt,
-          durationMs: fetchRuns.durationMs,
-          addedCount: fetchRuns.addedCount,
-          skippedCount: fetchRuns.skippedCount,
-          errorMessage: fetchRuns.errorMessage,
-        })
-        .from(fetchRuns)
-        .innerJoin(feeds, eq(fetchRuns.feedId, feeds.id))
+      return selectFetchRunsWithFeed(db)
         .orderBy(desc(fetchRuns.startedAt), desc(fetchRuns.id))
         .limit(limit)
     },
