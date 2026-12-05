@@ -7,7 +7,7 @@ export interface DataTableColumn {
   className?: string
 }
 
-export interface DataTableShellProps {
+interface DataTableShellProps {
   isEmpty: boolean
   emptyMessage: string
   columns: readonly DataTableColumn[]
