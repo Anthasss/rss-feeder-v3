@@ -1,19 +1,16 @@
 import * as React from 'react'
 import { createFileRoute } from '@tanstack/react-router'
-import { Download, ExternalLink, Search, X } from 'lucide-react'
+import { SaranFilterBar } from '@/components/saran/saran-filter-bar'
 import {
-  DataTableShell,
-  type DataTableColumn,
-} from '@/components/data-table-shell'
-import { FeedFilterSelect } from '@/components/feed-filter-select'
-import { Badge } from '@/components/ui/badge'
-import { Button } from '@/components/ui/button'
-import {
-  Card,
-  CardFooter,
-  CardHeader,
-} from '@/components/ui/card'
+  buildSaranFilterParams,
+  DEFAULT_SARAN_FILTERS,
+  type SaranFilterState,
+} from '@/components/saran/saran-filters'
+import { SaranHeader } from '@/components/saran/saran-header'
+import { SaranTable } from '@/components/saran/saran-table'
+import { Card } from '@/components/ui/card'
 import type { Feed } from '@/db/schema'
+import { getErrorMessage } from '@/lib/error'
 import { listFeedsFn } from '@/server/feeds'
 import { listSaranFn, listSaranPersonasFn } from '@/server/saran'
 import {
@@ -34,14 +31,6 @@ export const Route = createFileRoute('/saran')({
   component: SaranRouteComponent,
 })
 
-const SARAN_TABLE_COLUMNS: readonly DataTableColumn[] = [
-  { label: 'Saran' },
-  { label: 'Masalah' },
-  { label: 'Bukti Kutipan' },
-  { label: 'Persona' },
-  { label: 'Feed' },
-]
-
 function SaranRouteComponent() {
   const { initialSaran, feeds, personas } = Route.useLoaderData()
   return (
@@ -51,58 +40,6 @@ function SaranRouteComponent() {
       personas={personas}
     />
   )
-}
-
-const INPUT_CLASS =
-  'h-8 rounded-none border border-input bg-background px-2.5 py-1 text-xs text-foreground placeholder:text-muted-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring disabled:opacity-50'
-
-interface SaranFilterState {
-  query: string
-  feedId: string
-  persona: string
-}
-
-const DEFAULT_FILTERS: SaranFilterState = {
-  query: '',
-  feedId: '',
-  persona: '',
-}
-
-function buildSaranFilterParams(
-  filters: SaranFilterState,
-): Omit<ListSaranInput, 'page'> {
-  const trimmedQuery = filters.query.trim()
-  const parsedFeedId = filters.feedId
-    ? Number.parseInt(filters.feedId, 10)
-    : undefined
-  return {
-    ...(trimmedQuery.length > 0 ? { query: trimmedQuery } : {}),
-    ...(parsedFeedId !== undefined && Number.isFinite(parsedFeedId)
-      ? { feedId: parsedFeedId }
-      : {}),
-    ...(filters.persona ? { persona: filters.persona } : {}),
-  }
-}
-
-function buildSaranPageExportUrl(
-  format: 'csv' | 'jsonl',
-  filters: SaranFilterState,
-): string {
-  const params = new URLSearchParams({ format, scope: 'saran' })
-  const filterParams = buildSaranFilterParams(filters)
-  for (const [key, value] of Object.entries(filterParams)) {
-    if (value !== undefined) {
-      params.set(key, String(value))
-    }
-  }
-  return `/api/saran/export?${params.toString()}`
-}
-
-function getErrorMessage(error: unknown, fallback: string): string {
-  if (error instanceof Error && error.message.trim()) {
-    return error.message
-  }
-  return fallback
 }
 
 const EMPTY_SARAN: ListSaranResult = {
@@ -127,10 +64,12 @@ export function SaranPage({
   const [saranData, setSaranData] =
     React.useState<ListSaranResult>(initialSaran)
   const [searchInput, setSearchInput] = React.useState('')
-  const [filters, setFilters] =
-    React.useState<SaranFilterState>(DEFAULT_FILTERS)
-  const [exportFilters, setExportFilters] =
-    React.useState<SaranFilterState>(DEFAULT_FILTERS)
+  const [filters, setFilters] = React.useState<SaranFilterState>(
+    DEFAULT_SARAN_FILTERS,
+  )
+  const [exportFilters, setExportFilters] = React.useState<SaranFilterState>(
+    DEFAULT_SARAN_FILTERS,
+  )
   const [isLoading, setIsLoading] = React.useState(false)
   const [loadError, setLoadError] = React.useState<string | null>(null)
   const requestSeqRef = React.useRef(0)
@@ -186,56 +125,17 @@ export function SaranPage({
 
   function handleClearFilters() {
     setSearchInput('')
-    setFilters(DEFAULT_FILTERS)
-    void loadPage(DEFAULT_FILTERS, 1)
+    setFilters(DEFAULT_SARAN_FILTERS)
+    void loadPage(DEFAULT_SARAN_FILTERS, 1)
   }
-
-  const rangeStart =
-    saranData.totalCount === 0
-      ? 0
-      : (saranData.page - 1) * saranData.pageSize + 1
-  const rangeEnd = Math.min(
-    saranData.page * saranData.pageSize,
-    saranData.totalCount,
-  )
 
   return (
     <div className="space-y-6">
-      <div className="flex flex-wrap items-baseline justify-between gap-2 border-b border-border pb-4">
-        <div>
-          <h1 className="text-2xl font-semibold tracking-tight">Saran</h1>
-          <p className="text-sm text-muted-foreground">
-            Browse generated citizen-style Saran, underlying problems, and
-            verbatim quotes.
-          </p>
-        </div>
-        <div className="flex flex-wrap items-center gap-2.5 text-sm text-muted-foreground">
-          <span>{saranData.totalCount} Saran recorded</span>
-          {isLoading && (
-            <span className="font-mono text-xs text-primary">Loading...</span>
-          )}
-          <div className="flex items-center gap-1.5">
-            <Button variant="outline" size="sm" asChild>
-              <a
-                href={buildSaranPageExportUrl('csv', exportFilters)}
-                download="saran-dataset.csv"
-              >
-                <Download />
-                Export CSV
-              </a>
-            </Button>
-            <Button variant="outline" size="sm" asChild>
-              <a
-                href={buildSaranPageExportUrl('jsonl', exportFilters)}
-                download="saran-dataset.jsonl"
-              >
-                <Download />
-                Export JSONL
-              </a>
-            </Button>
-          </div>
-        </div>
-      </div>
+      <SaranHeader
+        totalCount={saranData.totalCount}
+        isLoading={isLoading}
+        exportFilters={exportFilters}
+      />
 
       {loadError && (
         <div
@@ -247,137 +147,23 @@ export function SaranPage({
       )}
 
       <Card>
-        <CardHeader className="border-b border-border">
-          <form
-            onSubmit={handleSearchSubmit}
-            className="flex flex-wrap items-center gap-2"
-          >
-            <div className="flex min-w-[200px] flex-1 items-center gap-1.5">
-              <input
-                id="saran-search"
-                type="search"
-                aria-label="Search Saran"
-                value={searchInput}
-                onChange={(e) => setSearchInput(e.target.value)}
-                placeholder="Search masalah, saran, or kutipan..."
-                className={`${INPUT_CLASS} w-full`}
-              />
-              <Button type="submit" size="sm" disabled={isLoading}>
-                <Search />
-                Search
-              </Button>
-            </div>
-
-            <FeedFilterSelect
-              id="saran-feed-filter"
-              value={filters.feedId}
-              feeds={feeds}
-              onChange={(feedId) => updateFilter('feedId', feedId)}
-              className={`${INPUT_CLASS} w-auto max-w-[160px]`}
-            />
-
-            <select
-              id="saran-persona-filter"
-              aria-label="Persona"
-              value={filters.persona}
-              onChange={(e) => updateFilter('persona', e.target.value)}
-              className={`${INPUT_CLASS} w-auto max-w-[180px]`}
-            >
-              <option value="">All Personas</option>
-              {personas.map((persona) => (
-                <option key={persona} value={persona}>
-                  {persona}
-                </option>
-              ))}
-            </select>
-
-            {hasActiveFilters && (
-              <Button
-                type="button"
-                variant="outline"
-                size="sm"
-                onClick={handleClearFilters}
-                disabled={isLoading}
-              >
-                <X />
-                Clear filters
-              </Button>
-            )}
-          </form>
-        </CardHeader>
-        <DataTableShell
-          isEmpty={saranData.items.length === 0}
-          emptyMessage="No Saran records found."
-          columns={SARAN_TABLE_COLUMNS}
-        >
-                  {saranData.items.map((item) => (
-                    <tr
-                      key={item.id}
-                      className="border-b border-border align-top last:border-b-0 hover:bg-muted/30"
-                    >
-                      <td className="min-w-[16rem] whitespace-normal break-words px-4 py-3 text-foreground">
-                        {item.saran}
-                      </td>
-                      <td className="min-w-[14rem] whitespace-normal break-words px-4 py-3 text-foreground">
-                        {item.masalah}
-                      </td>
-                      <td className="min-w-[14rem] whitespace-normal break-words px-4 py-3 text-muted-foreground italic">
-                        {item.articleUrl ? (
-                          <a
-                            href={item.articleUrl}
-                            target="_blank"
-                            rel="noopener noreferrer"
-                            className="inline-flex items-start gap-1 text-primary underline-offset-4 hover:underline"
-                          >
-                            <span>{item.buktiKutipan}</span>
-                            <ExternalLink
-                              className="mt-0.5 h-3.5 w-3.5 shrink-0"
-                              aria-hidden="true"
-                            />
-                          </a>
-                        ) : (
-                          <span>{item.buktiKutipan}</span>
-                        )}
-                      </td>
-                      <td className="px-4 py-3">
-                        <Badge variant="outline" className="whitespace-normal">
-                          {item.persona}
-                        </Badge>
-                      </td>
-                      <td className="px-4 py-3 font-medium text-foreground">
-                        {item.feedTitle}
-                      </td>
-                    </tr>
-                  ))}
-        </DataTableShell>
-        {saranData.totalPages > 0 && (
-          <CardFooter className="flex flex-wrap items-center justify-between gap-4 border-t border-border pt-4">
-            <div className="text-xs text-muted-foreground">
-              Showing {rangeStart}–{rangeEnd} of {saranData.totalCount} · Page{' '}
-              {saranData.page} of {saranData.totalPages}
-            </div>
-            <div className="flex items-center gap-2">
-              <Button
-                type="button"
-                variant="outline"
-                size="sm"
-                disabled={isLoading || saranData.page <= 1}
-                onClick={() => void loadPage(filters, saranData.page - 1)}
-              >
-                Previous
-              </Button>
-              <Button
-                type="button"
-                variant="outline"
-                size="sm"
-                disabled={isLoading || saranData.page >= saranData.totalPages}
-                onClick={() => void loadPage(filters, saranData.page + 1)}
-              >
-                Next
-              </Button>
-            </div>
-          </CardFooter>
-        )}
+        <SaranFilterBar
+          searchInput={searchInput}
+          filters={filters}
+          feeds={feeds}
+          personas={personas}
+          isLoading={isLoading}
+          hasActiveFilters={hasActiveFilters}
+          onSearchInputChange={setSearchInput}
+          onSearchSubmit={handleSearchSubmit}
+          onFilterChange={updateFilter}
+          onClearFilters={handleClearFilters}
+        />
+        <SaranTable
+          saranData={saranData}
+          isLoading={isLoading}
+          onPageChange={(page) => void loadPage(filters, page)}
+        />
       </Card>
     </div>
   )
