@@ -539,4 +539,15 @@ describe('SaranPage', () => {
       expect(resetCsvUrl.searchParams.get('sortOrder')).toBeNull()
     })
   })
+
+  it('displays an error alert when loading Saran fails', async () => {
+    mockListSaranFn.mockRejectedValueOnce(new Error('Database timeout'))
+
+    render(<SaranPage initialSaran={makeSaranResult([makeSaranItem()])} />)
+
+    fireEvent.click(screen.getByRole('button', { name: /^search$/i }))
+
+    const alert = await screen.findByRole('alert')
+    expect(alert).toHaveTextContent('Database timeout')
+  })
 })
