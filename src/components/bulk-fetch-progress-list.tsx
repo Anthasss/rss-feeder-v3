@@ -1,7 +1,7 @@
 import type { FeedFetchProgress } from '@/lib/fanout-fetch'
 import { cn } from '@/lib/utils'
 
-export interface BulkFetchProgressListProps {
+interface BulkFetchProgressListProps {
   items: readonly FeedFetchProgress[]
   listClassName?: string
   itemClassName?: string
