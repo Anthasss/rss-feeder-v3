@@ -25,9 +25,6 @@ export const DEFAULT_FILTERS: ArticleFilterState = {
   sortOrder: 'desc',
 }
 
-export const FILTER_SELECT_CLASS =
-  'h-8 rounded-none border border-input bg-background px-2.5 py-1 text-xs text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring disabled:opacity-50'
-
 export function buildExcerpt(contentText: string | null, maxLength = 220): string {
   if (!contentText) return ''
   const normalized = contentText.replace(/\s+/g, ' ').trim()

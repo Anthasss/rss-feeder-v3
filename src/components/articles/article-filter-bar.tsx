@@ -1,23 +1,15 @@
 import * as React from 'react'
 import { Search, X } from 'lucide-react'
-import { FeedFilterSelect } from '@/components/feed-filter-select'
+import { FeedFilterSelect, type FeedOption } from '@/components/feed-filter-select'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
+import { Select } from '@/components/ui/select'
 import type {
   ArticleSortField,
   SaranStatusFilter,
   SortDirection,
 } from '@/server/articles'
-import {
-  DEFAULT_FILTERS,
-  FILTER_SELECT_CLASS,
-  type ArticleFilterState,
-} from './article-helpers'
-
-interface FeedOption {
-  id: number
-  title: string
-}
+import { DEFAULT_FILTERS, type ArticleFilterState } from './article-helpers'
 
 interface ArticleFilterBarProps {
   filters: ArticleFilterState
@@ -88,11 +80,12 @@ export function ArticleFilterBar({
         value={filters.feedId}
         feeds={feeds}
         onChange={(feedId) => updateFilter({ feedId })}
-        className={`${FILTER_SELECT_CLASS} w-auto max-w-[160px]`}
+        className="w-auto max-w-[160px]"
       />
 
-      <select
+      <Select
         id="article-saran-status"
+        size="sm"
         aria-label="Saran Status"
         value={filters.saranStatus}
         onChange={(e) =>
@@ -100,14 +93,14 @@ export function ArticleFilterBar({
             saranStatus: e.target.value as SaranStatusFilter,
           })
         }
-        className={`${FILTER_SELECT_CLASS} w-auto`}
+        className="w-auto"
       >
         <option value="all">All Statuses</option>
         <option value="pending">Pending</option>
         <option value="completed">Completed</option>
         <option value="no_problem">No Problem</option>
         <option value="error">Error</option>
-      </select>
+      </Select>
 
       <div className="flex items-center gap-1.5">
         <span className="text-xs text-muted-foreground">From</span>
@@ -135,8 +128,9 @@ export function ArticleFilterBar({
         />
       </div>
 
-      <select
+      <Select
         id="article-sort-by"
+        size="sm"
         aria-label="Sort By"
         value={filters.sortBy}
         onChange={(e) =>
@@ -144,14 +138,15 @@ export function ArticleFilterBar({
             sortBy: e.target.value as ArticleSortField,
           })
         }
-        className={`${FILTER_SELECT_CLASS} w-auto`}
+        className="w-auto"
       >
         <option value="publishedAt">Published date</option>
         <option value="collectedAt">Collected date</option>
-      </select>
+      </Select>
 
-      <select
+      <Select
         id="article-sort-order"
+        size="sm"
         aria-label="Sort Order"
         value={filters.sortOrder}
         onChange={(e) =>
@@ -159,11 +154,11 @@ export function ArticleFilterBar({
             sortOrder: e.target.value as SortDirection,
           })
         }
-        className={`${FILTER_SELECT_CLASS} w-auto`}
+        className="w-auto"
       >
         <option value="desc">Newest first</option>
         <option value="asc">Oldest first</option>
-      </select>
+      </Select>
 
       {hasActiveFilters && (
         <Button

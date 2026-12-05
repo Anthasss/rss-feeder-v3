@@ -48,8 +48,8 @@ export function FeedsPage({ initialFeeds = [] }: FeedsPageProps) {
       if (!progress.lastFetchedAt) return
       const lastFetchedAt = progress.lastFetchedAt
       setFeeds((prev) =>
-        prev.map((item) =>
-          item.id === feedId ? { ...item, lastFetchedAt } : item,
+        prev.map((feed) =>
+          feed.id === feedId ? { ...feed, lastFetchedAt } : feed,
         ),
       )
     },
@@ -79,7 +79,7 @@ export function FeedsPage({ initialFeeds = [] }: FeedsPageProps) {
 
   const handleFeedUpdated = React.useCallback((updated: Feed) => {
     setFeeds((prev) =>
-      prev.map((item) => (item.id === updated.id ? updated : item)),
+      prev.map((feed) => (feed.id === updated.id ? updated : feed)),
     )
   }, [])
 
@@ -88,7 +88,7 @@ export function FeedsPage({ initialFeeds = [] }: FeedsPageProps) {
   }, [])
 
   const handleFeedDeleted = React.useCallback((feedId: number) => {
-    setFeeds((prev) => prev.filter((item) => item.id !== feedId))
+    setFeeds((prev) => prev.filter((feed) => feed.id !== feedId))
   }, [])
 
   return (

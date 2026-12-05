@@ -3,9 +3,9 @@ import {
   DataTableShell,
   type DataTableColumn,
 } from '@/components/data-table-shell'
+import { PaginationFooter } from '@/components/pagination-footer'
 import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
-import { CardFooter } from '@/components/ui/card'
 import { formatDuration, formatGmt8Timestamp } from '@/lib/date-time'
 import type { ListFetchRunsResult } from '@/server/history-core'
 
@@ -112,34 +112,14 @@ export function FetchRunTable({
           )
         })}
       </DataTableShell>
-      {history.totalPages > 0 && (
-        <CardFooter className="flex flex-wrap items-center justify-between gap-4 border-t border-border pt-4">
-          <div className="text-xs text-muted-foreground">
-            Page {history.page} of {history.totalPages} · {history.pageSize} per
-            page
-          </div>
-          <div className="flex items-center gap-2">
-            <Button
-              type="button"
-              variant="outline"
-              size="sm"
-              disabled={isLoading || history.page <= 1}
-              onClick={() => onPageChange(history.page - 1)}
-            >
-              Previous
-            </Button>
-            <Button
-              type="button"
-              variant="outline"
-              size="sm"
-              disabled={isLoading || history.page >= history.totalPages}
-              onClick={() => onPageChange(history.page + 1)}
-            >
-              Next
-            </Button>
-          </div>
-        </CardFooter>
-      )}
+      <PaginationFooter
+        page={history.page}
+        pageSize={history.pageSize}
+        totalCount={history.totalCount}
+        totalPages={history.totalPages}
+        isLoading={isLoading}
+        onPageChange={onPageChange}
+      />
     </>
   )
 }

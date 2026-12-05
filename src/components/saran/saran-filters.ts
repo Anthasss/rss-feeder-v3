@@ -1,3 +1,4 @@
+import { parsePositiveInt } from '@/lib/parse-positive-int'
 import type { ListSaranInput } from '@/server/saran-core'
 
 export interface SaranFilterState {
@@ -19,14 +20,10 @@ export function buildSaranFilterParams(
   filters: SaranFilterState,
 ): Omit<ListSaranInput, 'page'> {
   const trimmedQuery = filters.query.trim()
-  const parsedFeedId = filters.feedId
-    ? Number.parseInt(filters.feedId, 10)
-    : undefined
+  const parsedFeedId = parsePositiveInt(filters.feedId)
   return {
     ...(trimmedQuery.length > 0 ? { query: trimmedQuery } : {}),
-    ...(parsedFeedId !== undefined && Number.isFinite(parsedFeedId)
-      ? { feedId: parsedFeedId }
-      : {}),
+    ...(parsedFeedId !== undefined ? { feedId: parsedFeedId } : {}),
     ...(filters.persona ? { persona: filters.persona } : {}),
   }
 }
