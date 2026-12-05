@@ -4,7 +4,7 @@ import { Button } from '@/components/ui/button'
 import { cn } from '@/lib/utils'
 import type { SaranBatchProgress } from '@/lib/fanout-saran'
 
-export interface SaranBatchProgressBannerProps {
+interface SaranBatchProgressBannerProps {
   progress: SaranBatchProgress
   isRunning: boolean
   loadError: string | null

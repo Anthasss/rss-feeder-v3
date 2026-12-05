@@ -32,11 +32,11 @@ import { parsePageAndFeedId } from './query-helpers'
 
 export { isRateLimitError, isServiceUnavailableError }
 
-export const DEFAULT_GEMINI_MODEL = 'gemini-3.5-flash-lite'
-export const MIN_SARAN_PER_ARTICLE = 1
-export const MAX_SARAN_PER_ARTICLE = 10
-export const MAX_QUOTE_WORDS = 25
-export const SIMILARITY_THRESHOLD = 0.9
+const DEFAULT_GEMINI_MODEL = 'gemini-3.5-flash-lite'
+const MIN_SARAN_PER_ARTICLE = 1
+const MAX_SARAN_PER_ARTICLE = 10
+const MAX_QUOTE_WORDS = 25
+const SIMILARITY_THRESHOLD = 0.9
 export const SARAN_PAGE_SIZE = 25
 
 const PLAN_SEED = 42
@@ -110,17 +110,17 @@ const SARAN_RESPONSE_SCHEMA: Schema = {
   required: ['saran_list'],
 }
 
-export interface RawSaranItem {
+interface RawSaranItem {
   masalah: string
   saran: string
   bukti_kutipan: string
 }
 
-export interface RawSaranResponse {
+interface RawSaranResponse {
   saran_list: RawSaranItem[]
 }
 
-export interface ValidatedSaranInput {
+interface ValidatedSaranInput {
   masalah: string
   saran: string
   buktiKutipan: string
@@ -137,7 +137,7 @@ export interface SaranItemDto {
   createdAt: Date
 }
 
-export interface GenerateSaranInput {
+interface GenerateSaranInput {
   title: string
   date: string
   text: string
@@ -165,7 +165,7 @@ export interface SaranRepository {
   }) => Promise<void>
 }
 
-export interface GenerateSaranDeps {
+interface GenerateSaranDeps {
   repo: SaranRepository
   fetch?: FetchLike
   generateSaran?: GenerateSaranFn
@@ -270,7 +270,7 @@ export function planSaranForArticle(url: string): {
   }
 }
 
-export function normalizeSaranText(value: string | null | undefined): string {
+function normalizeSaranText(value: string | null | undefined): string {
   return (value ?? '').replace(/\s+/g, ' ').trim().toLowerCase()
 }
 
@@ -309,7 +309,7 @@ function lcsLength(a: string, b: string): number {
   return prev[n]
 }
 
-export function sequenceSimilarity(a: string, b: string): number {
+function sequenceSimilarity(a: string, b: string): number {
   const total = a.length + b.length
   if (total === 0) return 1
   return (2 * lcsLength(a, b)) / total
@@ -361,7 +361,7 @@ export function filterAndValidateSaran(params: {
   return rows
 }
 
-export function createGeminiSaranGenerator(
+function createGeminiSaranGenerator(
   options: { apiKey?: string; model?: string } = {},
 ): GenerateSaranFn {
   return async ({ title, date, text, n, personas }) => {
@@ -676,7 +676,7 @@ export interface SaranListRepository {
   listPersonas: () => Promise<string[]>
 }
 
-export interface SaranListDeps {
+interface SaranListDeps {
   repo: SaranListRepository
 }
 

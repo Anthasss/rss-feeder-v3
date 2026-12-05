@@ -101,7 +101,7 @@ const EMPTY_SARAN: ListSaranResult = {
   totalPages: 0,
 }
 
-export interface SaranPageProps {
+interface SaranPageProps {
   initialSaran?: ListSaranResult
   feeds?: Feed[]
   personas?: string[]

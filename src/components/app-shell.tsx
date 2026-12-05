@@ -25,7 +25,7 @@ import { useTheme } from '@/components/theme-provider'
 import { cn } from '@/lib/utils'
 import { logoutFn } from '@/server/auth'
 
-export const NAV_ITEMS = [
+const NAV_ITEMS = [
   { to: '/', label: 'Dashboard', icon: LayoutDashboard },
   { to: '/feeds', label: 'Feeds', icon: Rss },
   { to: '/articles', label: 'Articles', icon: Newspaper },

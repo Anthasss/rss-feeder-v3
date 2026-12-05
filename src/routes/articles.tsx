@@ -165,7 +165,7 @@ function applySaranStatuses(
   return changed ? { ...prev, items: nextItems } : prev
 }
 
-export interface ArticlesPageProps {
+interface ArticlesPageProps {
   initialArticles?: ListArticlesResult
   initialFeeds?: Feed[]
   saranPacingMs?: number

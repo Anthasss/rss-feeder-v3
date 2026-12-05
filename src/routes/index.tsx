@@ -38,7 +38,7 @@ function formatDuration(durationMs: number | null): string {
   return `${(durationMs / 1000).toFixed(1)} s`
 }
 
-export interface DashboardPageProps {
+interface DashboardPageProps {
   initialData: DashboardData
 }
 

@@ -16,7 +16,7 @@ export class FeedFetchError extends Error {
   }
 }
 
-export interface FetchFeedOptions {
+interface FetchFeedOptions {
   fetch?: FetchLike
   timeoutMs?: number
   signal?: AbortSignal
