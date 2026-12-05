@@ -1,11 +1,14 @@
 import * as React from 'react'
 import { createFileRoute } from '@tanstack/react-router'
 import { Search, X } from 'lucide-react'
+import {
+  DataTableShell,
+  type DataTableColumn,
+} from '@/components/data-table-shell'
 import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
 import {
   Card,
-  CardContent,
   CardFooter,
   CardHeader,
 } from '@/components/ui/card'
@@ -29,6 +32,17 @@ export const Route = createFileRoute('/history')({
   },
   component: HistoryRouteComponent,
 })
+
+const HISTORY_TABLE_COLUMNS: readonly DataTableColumn[] = [
+  { label: 'Feed' },
+  { label: 'Status' },
+  { label: 'Trigger' },
+  { label: 'Timestamp' },
+  { label: 'Duration' },
+  { label: 'Added', className: 'text-right' },
+  { label: 'Skipped', className: 'text-right' },
+  { label: 'Details', className: 'text-right' },
+]
 
 function HistoryRouteComponent() {
   const { initialHistory, feeds } = Route.useLoaderData()
@@ -286,31 +300,11 @@ export function HistoryPage({
               )}
           </form>
         </CardHeader>
-        <CardContent className="p-0">
-          {history.items.length === 0 ? (
-            <div className="p-6 text-sm text-muted-foreground">
-              No Fetch Runs found matching the current filters.
-            </div>
-          ) : (
-            <div className="overflow-x-auto">
-              <table className="w-full border-collapse text-left text-sm">
-                <thead>
-                  <tr className="border-b border-border bg-muted/50 text-xs uppercase tracking-wider text-muted-foreground">
-                    <th className="px-4 py-3 font-medium">Feed</th>
-                    <th className="px-4 py-3 font-medium">Status</th>
-                    <th className="px-4 py-3 font-medium">Trigger</th>
-                    <th className="px-4 py-3 font-medium">Timestamp</th>
-                    <th className="px-4 py-3 font-medium">Duration</th>
-                    <th className="px-4 py-3 font-medium text-right">Added</th>
-                    <th className="px-4 py-3 font-medium text-right">
-                      Skipped
-                    </th>
-                    <th className="px-4 py-3 font-medium text-right">
-                      Details
-                    </th>
-                  </tr>
-                </thead>
-                <tbody>
+        <DataTableShell
+          isEmpty={history.items.length === 0}
+          emptyMessage="No Fetch Runs found matching the current filters."
+          columns={HISTORY_TABLE_COLUMNS}
+        >
                   {history.items.map((run) => {
                     const hasError =
                       run.status === 'error' || Boolean(run.errorMessage)
@@ -383,11 +377,7 @@ export function HistoryPage({
                       </React.Fragment>
                     )
                   })}
-                </tbody>
-              </table>
-            </div>
-          )}
-        </CardContent>
+        </DataTableShell>
         {history.totalPages > 0 && (
           <CardFooter className="flex flex-wrap items-center justify-between gap-4 border-t border-border pt-4">
             <div className="text-xs text-muted-foreground">

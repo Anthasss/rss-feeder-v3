@@ -3,6 +3,7 @@ import type { CollectFeedResult } from '@/server/collect-core'
 import {
   DEFAULT_FANOUT_CONCURRENCY,
   fanoutFetchFeeds,
+  selectBulkProgressItems,
   type FanoutFeedTarget,
   type FeedFetchProgress,
 } from './fanout-fetch'
@@ -176,5 +177,39 @@ describe('fanoutFetchFeeds', () => {
       status: 'failed',
       errorMessage: 'Network connection lost',
     })
+  })
+})
+
+describe('selectBulkProgressItems', () => {
+  it('returns progress items in bulkFeedIds order and skips missing entries', () => {
+    const first: FeedFetchProgress = {
+      feedId: 10,
+      feedTitle: 'First Feed',
+      status: 'succeeded',
+      addedCount: 3,
+      skippedCount: 1,
+      errorMessage: null,
+      lastFetchedAt: null,
+    }
+    const second: FeedFetchProgress = {
+      feedId: 20,
+      feedTitle: 'Second Feed',
+      status: 'fetching',
+      addedCount: 0,
+      skippedCount: 0,
+      errorMessage: null,
+      lastFetchedAt: null,
+    }
+
+    const result = selectBulkProgressItems([20, 99, 10], {
+      10: first,
+      20: second,
+    })
+
+    expect(result).toEqual([second, first])
+  })
+
+  it('returns an empty array when bulkFeedIds is empty', () => {
+    expect(selectBulkProgressItems([], {})).toEqual([])
   })
 })
