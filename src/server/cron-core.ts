@@ -125,44 +125,80 @@ function verifyCronSecret(
   return timingSafeEqual(tokenDigest, expectedDigest)
 }
 
-async function runCronSaranBatch(
-  deps: CronFetchDeps,
-  cronStartedAtMs: number,
-): Promise<CronSaranSummary> {
-  if (!deps.generateSaran && !process.env.GEMINI_API_KEY) {
-    return {
-      attemptedCount: 0,
-      completedCount: 0,
-      noProblemCount: 0,
-      errorCount: 0,
-      generatedSaranCount: 0,
-      stoppedReason: 'missing_api_key',
-    }
-  }
-
-  const now = deps.now ?? (() => new Date())
-  const batchLimit = Math.max(
-    0,
-    deps.saranBatchLimit ?? DEFAULT_CRON_SARAN_BATCH_LIMIT,
-  )
-  const timeBudgetMs = Math.max(
-    0,
-    deps.saranTimeBudgetMs ?? DEFAULT_CRON_SARAN_TIME_BUDGET_MS,
-  )
-
-  const summary: CronSaranSummary = {
+function createEmptyCronSaranSummary(
+  stoppedReason: CronSaranStopReason = 'completed',
+): CronSaranSummary {
+  return {
     attemptedCount: 0,
     completedCount: 0,
     noProblemCount: 0,
     errorCount: 0,
     generatedSaranCount: 0,
-    stoppedReason: 'completed',
+    stoppedReason,
+  }
+}
+
+async function processCronSaranArticle(
+  articleId: number,
+  deps: CronFetchDeps,
+  summary: CronSaranSummary,
+): Promise<'continue' | 'rate_limited'> {
+  summary.attemptedCount++
+  try {
+    const result = await generateSaranForArticle(
+      { articleId },
+      {
+        repo: deps.repo,
+        fetch: deps.fetch,
+        generateSaran: deps.generateSaran,
+        now: deps.now,
+      },
+    )
+    if (result.status === 'completed') {
+      summary.completedCount++
+      summary.generatedSaranCount += result.saran.length
+    } else if (result.status === 'no_problem') {
+      summary.noProblemCount++
+    }
+    return 'continue'
+  } catch (error) {
+    if (error instanceof SaranRateLimitError || isRateLimitError(error)) {
+      summary.stoppedReason = 'rate_limited'
+      return 'rate_limited'
+    }
+    if (
+      error instanceof SaranServiceUnavailableError ||
+      isServiceUnavailableError(error)
+    ) {
+      return 'continue'
+    }
+    summary.errorCount++
+    return 'continue'
+  }
+}
+
+async function runCronSaranBatch(
+  deps: CronFetchDeps,
+  cronStartedAtMs: number,
+): Promise<CronSaranSummary> {
+  if (!deps.generateSaran && !process.env.GEMINI_API_KEY) {
+    return createEmptyCronSaranSummary('missing_api_key')
   }
 
+  const batchLimit = Math.max(
+    0,
+    deps.saranBatchLimit ?? DEFAULT_CRON_SARAN_BATCH_LIMIT,
+  )
   if (batchLimit === 0) {
-    return summary
+    return createEmptyCronSaranSummary('completed')
   }
 
+  const now = deps.now ?? (() => new Date())
+  const timeBudgetMs = Math.max(
+    0,
+    deps.saranTimeBudgetMs ?? DEFAULT_CRON_SARAN_TIME_BUDGET_MS,
+  )
+  const summary = createEmptyCronSaranSummary('completed')
   const pendingArticleIds =
     await deps.repo.listPendingSaranArticleIds(batchLimit)
 
@@ -172,35 +208,9 @@ async function runCronSaranBatch(
       break
     }
 
-    summary.attemptedCount++
-    try {
-      const result = await generateSaranForArticle(
-        { articleId },
-        {
-          repo: deps.repo,
-          fetch: deps.fetch,
-          generateSaran: deps.generateSaran,
-          now: deps.now,
-        },
-      )
-      if (result.status === 'completed') {
-        summary.completedCount++
-        summary.generatedSaranCount += result.saran.length
-      } else if (result.status === 'no_problem') {
-        summary.noProblemCount++
-      }
-    } catch (error) {
-      if (error instanceof SaranRateLimitError || isRateLimitError(error)) {
-        summary.stoppedReason = 'rate_limited'
-        break
-      }
-      if (
-        error instanceof SaranServiceUnavailableError ||
-        isServiceUnavailableError(error)
-      ) {
-        continue
-      }
-      summary.errorCount++
+    const outcome = await processCronSaranArticle(articleId, deps, summary)
+    if (outcome === 'rate_limited') {
+      break
     }
   }
 
