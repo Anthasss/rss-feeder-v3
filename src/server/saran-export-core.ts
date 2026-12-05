@@ -19,7 +19,7 @@ import {
   type SaranSortDirection,
 } from './saran-core'
 
-export interface SaranExportRow {
+interface SaranExportRow {
   article_url: string
   masalah: string
   saran: string
@@ -27,7 +27,7 @@ export interface SaranExportRow {
   persona: string
 }
 
-export type SaranExportQuery =
+type SaranExportQuery =
   | {
       scope?: undefined
       query?: string
@@ -46,11 +46,11 @@ export type SaranExportQuery =
       sortOrder: SaranSortDirection
     }
 
-export interface SaranExportRepository {
+interface SaranExportRepository {
   listSaranForExport: (query: SaranExportQuery) => Promise<SaranExportRow[]>
 }
 
-export interface SaranExportDeps {
+interface SaranExportDeps {
   repo?: SaranExportRepository
 }
 
@@ -98,7 +98,7 @@ function escapeCsvField(value: string): string {
   return value
 }
 
-export function formatSaranCsv(rows: SaranExportRow[]): string {
+function formatSaranCsv(rows: SaranExportRow[]): string {
   const lines = [
     CSV_HEADERS.join(','),
     ...rows.map((row) =>
@@ -116,7 +116,7 @@ export function formatSaranCsv(rows: SaranExportRow[]): string {
   return `${lines.join('\r\n')}\r\n`
 }
 
-export function formatSaranJsonl(rows: SaranExportRow[]): string {
+function formatSaranJsonl(rows: SaranExportRow[]): string {
   if (rows.length === 0) return ''
   return `${rows
     .map((row) =>
@@ -131,7 +131,7 @@ export function formatSaranJsonl(rows: SaranExportRow[]): string {
     .join('\n')}\n`
 }
 
-export function createDrizzleSaranExportRepository(
+function createDrizzleSaranExportRepository(
   db = getDb(),
 ): SaranExportRepository {
   return {
@@ -176,63 +176,82 @@ function parseOptionalPositiveIntParam(raw: string | null): number | undefined {
   return /^\d+$/.test(trimmed) ? Number(trimmed) : Number.NaN
 }
 
-function parseSaranExportParams(searchParams: URLSearchParams): {
-  format: 'csv' | 'jsonl'
-  query: SaranExportQuery
-} {
+function getOptionalTrimmedParam(
+  searchParams: URLSearchParams,
+  key: string,
+): string | undefined {
+  const raw = searchParams.get(key)
+  if (raw === null) return undefined
+  const trimmed = raw.trim()
+  return trimmed.length > 0 ? trimmed : undefined
+}
+
+function omitUndefined<T extends Record<string, unknown>>(obj: T): T {
+  const result: Record<string, unknown> = {}
+  for (const [key, value] of Object.entries(obj)) {
+    if (value !== undefined) {
+      result[key] = value
+    }
+  }
+  return result as T
+}
+
+function parseExportFormat(searchParams: URLSearchParams): 'csv' | 'jsonl' {
   const format = searchParams.get('format')
   if (format !== 'csv' && format !== 'jsonl') {
     throw new ArticleValidationError('format must be "csv" or "jsonl".')
   }
+  return format
+}
 
+function parseExportScope(
+  searchParams: URLSearchParams,
+): 'articles' | 'saran' {
   const rawScope = searchParams.get('scope')
-  if (
-    rawScope !== null &&
-    rawScope !== '' &&
-    rawScope !== 'articles' &&
-    rawScope !== 'saran'
-  ) {
-    throw new SaranValidationError('scope must be "articles" or "saran".')
+  if (rawScope === null || rawScope === '' || rawScope === 'articles') {
+    return 'articles'
   }
-
-  const feedId = parseOptionalPositiveIntParam(searchParams.get('feedId'))
-
   if (rawScope === 'saran') {
-    const rawSortOrder = searchParams.get('sortOrder')
-    const sortOrder =
-      rawSortOrder !== null && rawSortOrder.trim() !== ''
-        ? (rawSortOrder.trim() as SaranSortDirection)
-        : undefined
-
-    const normalized = normalizeSaranListQuery({
-      query: searchParams.get('query') ?? undefined,
-      feedId,
-      persona: searchParams.get('persona') ?? undefined,
-      from: searchParams.get('from') ?? undefined,
-      to: searchParams.get('to') ?? undefined,
-      sortOrder,
-    })
-
-    const query: SaranExportQuery = {
-      scope: 'saran',
-      sortOrder: normalized.sortOrder,
-      ...(normalized.query !== undefined ? { query: normalized.query } : {}),
-      ...(normalized.feedId !== undefined ? { feedId: normalized.feedId } : {}),
-      ...(normalized.persona !== undefined
-        ? { persona: normalized.persona }
-        : {}),
-      ...(normalized.from !== undefined ? { from: normalized.from } : {}),
-      ...(normalized.to !== undefined ? { to: normalized.to } : {}),
-    }
-
-    return { format, query }
+    return 'saran'
   }
+  throw new SaranValidationError('scope must be "articles" or "saran".')
+}
 
-  const rawSortBy = searchParams.get('sortBy')
-  const sortBy =
-    rawSortBy !== null && rawSortBy.trim() !== ''
-      ? (rawSortBy.trim() as ArticleSortField)
-      : undefined
+function buildSaranScopeExportQuery(
+  searchParams: URLSearchParams,
+  feedId: number | undefined,
+): SaranExportQuery {
+  const sortOrder = getOptionalTrimmedParam(searchParams, 'sortOrder') as
+    | SaranSortDirection
+    | undefined
+
+  const normalized = normalizeSaranListQuery({
+    query: searchParams.get('query') ?? undefined,
+    feedId,
+    persona: searchParams.get('persona') ?? undefined,
+    from: searchParams.get('from') ?? undefined,
+    to: searchParams.get('to') ?? undefined,
+    sortOrder,
+  })
+
+  return omitUndefined({
+    scope: 'saran' as const,
+    sortOrder: normalized.sortOrder,
+    query: normalized.query,
+    feedId: normalized.feedId,
+    persona: normalized.persona,
+    from: normalized.from,
+    to: normalized.to,
+  })
+}
+
+function buildArticlesScopeExportQuery(
+  searchParams: URLSearchParams,
+  feedId: number | undefined,
+): SaranExportQuery {
+  const sortBy = getOptionalTrimmedParam(searchParams, 'sortBy') as
+    | ArticleSortField
+    | undefined
 
   const normalized = normalizeArticleQuery({
     query: searchParams.get('query') ?? undefined,
@@ -242,13 +261,26 @@ function parseSaranExportParams(searchParams: URLSearchParams): {
     sortBy,
   })
 
-  const query: SaranExportQuery = {
+  return omitUndefined({
     sortBy: normalized.sortBy,
-    ...(normalized.query !== undefined ? { query: normalized.query } : {}),
-    ...(normalized.feedId !== undefined ? { feedId: normalized.feedId } : {}),
-    ...(normalized.from !== undefined ? { from: normalized.from } : {}),
-    ...(normalized.to !== undefined ? { to: normalized.to } : {}),
-  }
+    query: normalized.query,
+    feedId: normalized.feedId,
+    from: normalized.from,
+    to: normalized.to,
+  })
+}
+
+function parseSaranExportParams(searchParams: URLSearchParams): {
+  format: 'csv' | 'jsonl'
+  query: SaranExportQuery
+} {
+  const format = parseExportFormat(searchParams)
+  const scope = parseExportScope(searchParams)
+  const feedId = parseOptionalPositiveIntParam(searchParams.get('feedId'))
+  const query =
+    scope === 'saran'
+      ? buildSaranScopeExportQuery(searchParams, feedId)
+      : buildArticlesScopeExportQuery(searchParams, feedId)
 
   return { format, query }
 }

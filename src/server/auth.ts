@@ -9,11 +9,8 @@ import {
   getAuthStatus,
   performLogin,
   performLogout,
-  type LoginResult,
   type SessionCookieStore,
 } from './auth-core'
-
-export type { LoginResult }
 
 function getRequestCookieStore(): SessionCookieStore {
   return {

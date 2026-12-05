@@ -1,6 +1,6 @@
 import * as React from 'react'
 
-export type Theme = 'dark' | 'light'
+type Theme = 'dark' | 'light'
 
 export const THEME_STORAGE_KEY = 'rss-collector-theme'
 

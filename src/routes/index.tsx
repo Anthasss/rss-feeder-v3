@@ -15,7 +15,7 @@ import {
 } from '@/components/ui/card'
 import { useFanoutFetch } from '@/hooks/use-fanout-fetch'
 import { formatGmt8Timestamp } from '@/lib/date-time'
-import type { FeedFetchProgress } from '@/lib/fanout-fetch'
+import { selectBulkProgressItems } from '@/lib/fanout-fetch'
 import {
   getDashboardDataFn,
   type DashboardData,
@@ -38,7 +38,7 @@ function formatDuration(durationMs: number | null): string {
   return `${(durationMs / 1000).toFixed(1)} s`
 }
 
-export interface DashboardPageProps {
+interface DashboardPageProps {
   initialData: DashboardData
 }
 
@@ -87,10 +87,7 @@ export function DashboardPage({ initialData }: DashboardPageProps) {
   }
 
   const bulkProgressItems = React.useMemo(
-    () =>
-      bulkFeedIds
-        .map((id) => progressByFeedId[id])
-        .filter((item): item is FeedFetchProgress => Boolean(item)),
+    () => selectBulkProgressItems(bulkFeedIds, progressByFeedId),
     [bulkFeedIds, progressByFeedId],
   )
 

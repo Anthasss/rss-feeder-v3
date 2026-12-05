@@ -1,10 +1,11 @@
 import { useState } from 'react'
 import { Maximize2, Minimize2, X } from 'lucide-react'
+import { BulkFetchProgressList } from '@/components/bulk-fetch-progress-list'
 import { Button } from '@/components/ui/button'
 import { cn } from '@/lib/utils'
 import type { FeedFetchProgress } from '@/lib/fanout-fetch'
 
-export interface BulkFetchProgressToastProps {
+interface BulkFetchProgressToastProps {
   items: FeedFetchProgress[]
   isFetching: boolean
   onDismiss: () => void
@@ -100,34 +101,12 @@ export function BulkFetchProgressToast({
           )}
         </div>
       </div>
-      <ul className="max-h-56 space-y-1.5 overflow-y-auto pr-0.5 text-xs">
-        {items.map((item) => (
-          <li
-            key={item.feedId}
-            className="flex flex-wrap items-center justify-between gap-2 border border-border/60 bg-background px-2.5 py-1.5"
-          >
-            <span className="min-w-0 truncate font-medium text-foreground">
-              {item.feedTitle}
-            </span>
-            {item.status === 'pending' && (
-              <span className="font-mono text-muted-foreground">Pending</span>
-            )}
-            {item.status === 'fetching' && (
-              <span className="font-mono text-primary">Fetching...</span>
-            )}
-            {item.status === 'succeeded' && (
-              <span className="font-mono text-foreground">
-                {item.addedCount} added, {item.skippedCount} skipped
-              </span>
-            )}
-            {item.status === 'failed' && (
-              <span className="font-mono text-destructive">
-                {item.errorMessage ?? 'Unable to fetch Feed.'}
-              </span>
-            )}
-          </li>
-        ))}
-      </ul>
+      <BulkFetchProgressList
+        items={items}
+        listClassName="max-h-56 overflow-y-auto pr-0.5"
+        itemClassName="px-2.5 py-1.5"
+        titleClassName="min-w-0 truncate"
+      />
     </section>
   )
 }

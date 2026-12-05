@@ -1,11 +1,12 @@
 import { and, desc, eq, gte, ilike, lte, or, sql, type SQL } from 'drizzle-orm'
 import { feeds, fetchRuns, getDb } from '@/db'
 import { parseGmt8DateBoundary } from '@/lib/date-time'
+import { parsePageAndFeedId, selectFetchRunsWithFeed } from './query-helpers'
 
 export const FETCH_RUNS_PAGE_SIZE = 25
 
 export type FetchRunStatus = 'success' | 'error'
-export type FetchRunTrigger = 'manual' | 'cron'
+type FetchRunTrigger = 'manual' | 'cron'
 
 export interface ListFetchRunsInput {
   query?: string | null
@@ -55,13 +56,11 @@ export interface HistoryRepository {
   }>
 }
 
-export interface HistoryDeps {
+interface HistoryDeps {
   repo: HistoryRepository
 }
 
 export class HistoryValidationError extends Error {
-  readonly status = 400
-
   constructor(message: string) {
     super(message)
     this.name = 'HistoryValidationError'
@@ -100,22 +99,7 @@ export function createDrizzleHistoryRepository(
       const whereClause = conditions.length > 0 ? and(...conditions) : undefined
 
       const [items, countRows] = await Promise.all([
-        db
-          .select({
-            id: fetchRuns.id,
-            feedId: fetchRuns.feedId,
-            feedTitle: feeds.title,
-            status: fetchRuns.status,
-            trigger: fetchRuns.trigger,
-            startedAt: fetchRuns.startedAt,
-            finishedAt: fetchRuns.finishedAt,
-            durationMs: fetchRuns.durationMs,
-            addedCount: fetchRuns.addedCount,
-            skippedCount: fetchRuns.skippedCount,
-            errorMessage: fetchRuns.errorMessage,
-          })
-          .from(fetchRuns)
-          .innerJoin(feeds, eq(fetchRuns.feedId, feeds.id))
+        selectFetchRunsWithFeed(db)
           .where(whereClause)
           .orderBy(desc(fetchRuns.startedAt), desc(fetchRuns.id))
           .limit(filters.limit)
@@ -154,21 +138,10 @@ export async function listFetchRuns(
   input: ListFetchRunsInput = {},
   deps: HistoryDeps,
 ): Promise<ListFetchRunsResult> {
-  const page = input.page ?? 1
-  if (typeof page !== 'number' || !Number.isInteger(page) || page <= 0) {
-    throw new HistoryValidationError('Page must be a positive integer.')
-  }
-
-  const feedId =
-    input.feedId !== undefined && input.feedId !== null
-      ? input.feedId
-      : undefined
-  if (
-    feedId !== undefined &&
-    (typeof feedId !== 'number' || !Number.isInteger(feedId) || feedId <= 0)
-  ) {
-    throw new HistoryValidationError('Feed id must be a positive integer.')
-  }
+  const { page, feedId } = parsePageAndFeedId(
+    input,
+    (message) => new HistoryValidationError(message),
+  )
 
   const status =
     input.status !== undefined && input.status !== null
