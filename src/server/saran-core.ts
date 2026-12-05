@@ -11,6 +11,7 @@ import {
   sql,
   type SQL,
 } from 'drizzle-orm'
+import type { SelectedFields } from 'drizzle-orm/pg-core'
 import {
   articles,
   feeds,
@@ -27,6 +28,7 @@ import {
   isRateLimitError,
   isServiceUnavailableError,
 } from '@/lib/rate-limit'
+import { parsePageAndFeedId } from './query-helpers'
 
 export { isRateLimitError, isServiceUnavailableError }
 
@@ -727,13 +729,24 @@ export function buildSaranOrderBy(sortOrder: SaranSortDirection) {
 export function createDrizzleSaranListRepository(
   db = getDb(),
 ): SaranListRepository {
+  const querySaranWithFeed = (
+    selection: SelectedFields,
+    whereClause: SQL | undefined,
+  ) =>
+    db
+      .select(selection)
+      .from(saran)
+      .innerJoin(articles, eq(saran.articleId, articles.id))
+      .innerJoin(feeds, eq(articles.feedId, feeds.id))
+      .where(whereClause)
+
   return {
     async listSaran(query) {
       const whereClause = buildSaranWhereClause(query)
       const orderByClauses = buildSaranOrderBy(query.sortOrder)
       const [items, countRows] = await Promise.all([
-        db
-          .select({
+        querySaranWithFeed(
+          {
             id: saran.id,
             articleId: saran.articleId,
             articleTitle: articles.title,
@@ -745,24 +758,20 @@ export function createDrizzleSaranListRepository(
             saran: saran.saran,
             buktiKutipan: saran.buktiKutipan,
             createdAt: saran.createdAt,
-          })
-          .from(saran)
-          .innerJoin(articles, eq(saran.articleId, articles.id))
-          .innerJoin(feeds, eq(articles.feedId, feeds.id))
-          .where(whereClause)
+          },
+          whereClause,
+        )
           .orderBy(...orderByClauses)
           .limit(query.limit)
           .offset(query.offset),
-        db
-          .select({ count: sql<number>`count(*)::int` })
-          .from(saran)
-          .innerJoin(articles, eq(saran.articleId, articles.id))
-          .innerJoin(feeds, eq(articles.feedId, feeds.id))
-          .where(whereClause),
+        querySaranWithFeed(
+          { count: sql<number>`count(*)::int` },
+          whereClause,
+        ),
       ])
 
       return {
-        items,
+        items: items as unknown as SaranListItem[],
         totalCount: Number(countRows[0]?.count ?? 0),
       }
     },
@@ -806,21 +815,10 @@ function parseSaranDateBoundary(
 export function normalizeSaranListQuery(
   input: ListSaranInput = {},
 ): SaranListQuery {
-  const page = input.page ?? 1
-  if (typeof page !== 'number' || !Number.isInteger(page) || page <= 0) {
-    throw new SaranValidationError('Page must be a positive integer.')
-  }
-
-  const feedId =
-    input.feedId !== undefined && input.feedId !== null
-      ? input.feedId
-      : undefined
-  if (
-    feedId !== undefined &&
-    (typeof feedId !== 'number' || !Number.isInteger(feedId) || feedId <= 0)
-  ) {
-    throw new SaranValidationError('Feed id must be a positive integer.')
-  }
+  const { page, feedId } = parsePageAndFeedId(
+    input,
+    (message) => new SaranValidationError(message),
+  )
 
   const trimmedPersona = input.persona?.trim()
   const persona =
