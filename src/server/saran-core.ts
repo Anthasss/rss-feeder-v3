@@ -315,6 +315,32 @@ function sequenceSimilarity(a: string, b: string): number {
   return (2 * lcsLength(a, b)) / total
 }
 
+function validateRawSaranItem(
+  item: RawSaranItem | null | undefined,
+  articleText: string,
+): { masalah: string; saran: string; buktiKutipan: string } | null {
+  if (!item || typeof item !== 'object') return null
+
+  const masalah = String(item.masalah ?? '').trim()
+  const saranText = String(item.saran ?? '').trim()
+  const kutipan = String(item.bukti_kutipan ?? '').trim()
+
+  if (!masalah || !saranText) return null
+  if (!isQuoteVerified(kutipan, articleText)) return null
+
+  return { masalah, saran: saranText, buktiKutipan: kutipan }
+}
+
+function isDuplicateSaran(
+  normalizedSaran: string,
+  keptNormalized: string[],
+): boolean {
+  return keptNormalized.some(
+    (existing) =>
+      sequenceSimilarity(normalizedSaran, existing) > SIMILARITY_THRESHOLD,
+  )
+}
+
 /**
  * Filters raw Gemini saran_list items using verbatim quote verification and > 0.9 deduplication.
  */
@@ -329,31 +355,16 @@ export function filterAndValidateSaran(params: {
 
   for (let idx = 0; idx < params.items.length; idx += 1) {
     if (rows.length >= params.n) break
-    const item = params.items[idx]
-    if (!item || typeof item !== 'object') continue
 
-    const masalah = String(item.masalah ?? '').trim()
-    const saranText = String(item.saran ?? '').trim()
-    const kutipan = String(item.bukti_kutipan ?? '').trim()
+    const candidate = validateRawSaranItem(params.items[idx], params.articleText)
+    if (!candidate) continue
 
-    if (!masalah || !saranText) continue
-    if (!isQuoteVerified(kutipan, params.articleText)) continue
-
-    const normalizedSaran = normalizeSaranText(saranText)
-    if (
-      keptNormalized.some(
-        (existing) =>
-          sequenceSimilarity(normalizedSaran, existing) > SIMILARITY_THRESHOLD,
-      )
-    ) {
-      continue
-    }
+    const normalizedSaran = normalizeSaranText(candidate.saran)
+    if (isDuplicateSaran(normalizedSaran, keptNormalized)) continue
 
     keptNormalized.push(normalizedSaran)
     rows.push({
-      masalah,
-      saran: saranText,
-      buktiKutipan: kutipan,
+      ...candidate,
       persona: params.personas[idx] ?? '',
     })
   }
@@ -480,20 +491,18 @@ function formatArticleDate(article: Article): string {
   return dt.toISOString().slice(0, 10)
 }
 
-/**
- * Generates, verifies, and persists Saran for a single unprocessed (or retried error) Article.
- */
-export async function generateSaranForArticle(
-  input: { articleId: number; retry?: boolean },
-  deps: GenerateSaranDeps,
-): Promise<GenerateArticleSaranResult> {
-  if (!Number.isInteger(input.articleId) || input.articleId <= 0) {
+async function loadEligibleArticle(
+  articleId: number,
+  retry: boolean | undefined,
+  repo: SaranRepository,
+): Promise<Article> {
+  if (!Number.isInteger(articleId) || articleId <= 0) {
     throw new SaranValidationError('Article id must be a positive integer.')
   }
 
-  const article = await deps.repo.findArticleForSaran(input.articleId)
+  const article = await repo.findArticleForSaran(articleId)
   if (!article) {
-    throw new SaranNotFoundError(input.articleId)
+    throw new SaranNotFoundError(articleId)
   }
 
   if (
@@ -503,97 +512,131 @@ export async function generateSaranForArticle(
     throw new SaranAlreadyProcessedError(article.id, article.saranStatus)
   }
 
-  if (article.saranStatus === 'error' && !input.retry) {
+  if (article.saranStatus === 'error' && !retry) {
     throw new SaranValidationError(
       `Article ${article.id} failed previously; pass retry=true to reprocess.`,
     )
   }
 
-  const now = deps.now ?? (() => new Date())
-  const generateSaran = deps.generateSaran ?? createGeminiSaranGenerator()
+  return article
+}
 
+async function extractArticleTextOrFail(
+  article: Article,
+  deps: GenerateSaranDeps,
+  now: () => Date,
+): Promise<string> {
   const articleText = await scrapeArticleText(
     { url: article.url, contentText: article.contentText },
     { fetch: deps.fetch },
   )
 
   if (!articleText) {
-    const processedAt = now()
     const errorMessage = 'Article has no extractable text content.'
     await deps.repo.markArticleSaranStatus({
       articleId: article.id,
       status: 'error',
       error: errorMessage,
-      processedAt,
+      processedAt: now(),
     })
     throw new SaranValidationError(errorMessage)
   }
 
+  return articleText
+}
+
+async function handleSaranGenerationError(
+  article: Article,
+  error: unknown,
+  repo: SaranRepository,
+  now: () => Date,
+): Promise<never> {
+  if (isRateLimitError(error)) {
+    const msg =
+      error instanceof Error
+        ? error.message
+        : 'Gemini API rate limit (429 RESOURCE_EXHAUSTED) reached.'
+    throw new SaranRateLimitError(msg)
+  }
+
+  if (isServiceUnavailableError(error)) {
+    if (article.saranStatus !== 'pending') {
+      await repo.markArticleSaranStatus({
+        articleId: article.id,
+        status: 'pending',
+        error: null,
+        processedAt: null,
+      })
+    }
+    const msg =
+      error instanceof Error
+        ? error.message
+        : 'Gemini API is temporarily unavailable (503 UNAVAILABLE).'
+    throw new SaranServiceUnavailableError(msg)
+  }
+
+  const errorMessage =
+    error instanceof Error && error.message.trim()
+      ? error.message
+      : 'Failed to generate Saran.'
+  await repo.markArticleSaranStatus({
+    articleId: article.id,
+    status: 'error',
+    error: errorMessage,
+    processedAt: now(),
+  })
+  throw error
+}
+
+async function invokeSaranGenerator(
+  article: Article,
+  articleText: string,
+  deps: GenerateSaranDeps,
+  now: () => Date,
+): Promise<{
+  rawResponse: RawSaranResponse
+  n: number
+  personas: string[]
+}> {
+  const generateSaran = deps.generateSaran ?? createGeminiSaranGenerator()
   const seedKey = article.url ?? `article:${article.id}`
   const { n, personas } = planSaranForArticle(seedKey)
 
-  let rawResponse: RawSaranResponse
   try {
-    rawResponse = await generateSaran({
+    const rawResponse = await generateSaran({
       title: article.title,
       date: formatArticleDate(article),
       text: articleText,
       n,
       personas,
     })
+    return { rawResponse, n, personas }
   } catch (error) {
-    if (isRateLimitError(error)) {
-      const msg =
-        error instanceof Error
-          ? error.message
-          : 'Gemini API rate limit (429 RESOURCE_EXHAUSTED) reached.'
-      throw new SaranRateLimitError(msg)
-    }
-
-    if (isServiceUnavailableError(error)) {
-      if (article.saranStatus !== 'pending') {
-        await deps.repo.markArticleSaranStatus({
-          articleId: article.id,
-          status: 'pending',
-          error: null,
-          processedAt: null,
-        })
-      }
-      const msg =
-        error instanceof Error
-          ? error.message
-          : 'Gemini API is temporarily unavailable (503 UNAVAILABLE).'
-      throw new SaranServiceUnavailableError(msg)
-    }
-
-    const processedAt = now()
-    const errorMessage =
-      error instanceof Error && error.message.trim()
-        ? error.message
-        : 'Failed to generate Saran.'
-    await deps.repo.markArticleSaranStatus({
-      articleId: article.id,
-      status: 'error',
-      error: errorMessage,
-      processedAt,
-    })
-    throw error
+    return handleSaranGenerationError(article, error, deps.repo, now)
   }
+}
 
-  const rawList = rawResponse.saran_list ?? []
+async function persistValidatedSaran(
+  article: Article,
+  articleText: string,
+  generation: { rawResponse: RawSaranResponse; n: number; personas: string[] },
+  repo: SaranRepository,
+  now: () => Date,
+): Promise<GenerateArticleSaranResult> {
+  const rawList = generation.rawResponse.saran_list ?? []
   const validated =
     rawList.length === 0
       ? []
       : filterAndValidateSaran({
           items: rawList,
           articleText,
-          n,
-          personas,
+          n: generation.n,
+          personas: generation.personas,
         })
 
   const processedAt = now()
   if (validated.length === 0) {
-    await deps.repo.markArticleSaranStatus({
+    await repo.markArticleSaranStatus({
       articleId: article.id,
       status: 'no_problem',
       error: null,
@@ -608,7 +651,7 @@ export async function generateSaranForArticle(
     }
   }
 
-  const saved = await deps.repo.saveCompletedSaran({
+  const saved = await repo.saveCompletedSaran({
     articleId: article.id,
     items: validated,
     processedAt,
@@ -621,6 +664,24 @@ export async function generateSaranForArticle(
     error: null,
     processedAt,
   }
+}
+
+/**
+ * Generates, verifies, and persists Saran for a single unprocessed (or retried error) Article.
+ */
+export async function generateSaranForArticle(
+  input: { articleId: number; retry?: boolean },
+  deps: GenerateSaranDeps,
+): Promise<GenerateArticleSaranResult> {
+  const now = deps.now ?? (() => new Date())
+  const article = await loadEligibleArticle(
+    input.articleId,
+    input.retry,
+    deps.repo,
+  )
+  const articleText = await extractArticleTextOrFail(article, deps, now)
+  const generation = await invokeSaranGenerator(article, articleText, deps, now)
+  return persistValidatedSaran(article, articleText, generation, deps.repo, now)
 }
 
 export type SaranSortDirection = 'asc' | 'desc'
@@ -809,6 +870,35 @@ function parseSaranDateBoundary(
   }
 }
 
+function normalizeOptionalString(
+  value: string | null | undefined,
+): string | undefined {
+  const trimmed = value?.trim()
+  return trimmed && trimmed.length > 0 ? trimmed : undefined
+}
+
+function parseSaranDateRange(
+  fromInput: Date | string | null | undefined,
+  toInput: Date | string | null | undefined,
+): { from?: Date; to?: Date } {
+  const from = parseSaranDateBoundary(fromInput, 'from', 'From date')
+  const to = parseSaranDateBoundary(toInput, 'to', 'To date')
+  if (from && to && from.getTime() > to.getTime()) {
+    throw new SaranValidationError('From date must be on or before To date.')
+  }
+  return { from, to }
+}
+
+function normalizeSaranSortOrder(
+  sortOrder: SaranSortDirection | null | undefined,
+): SaranSortDirection {
+  const resolved = sortOrder ?? 'desc'
+  if (resolved !== 'asc' && resolved !== 'desc') {
+    throw new SaranValidationError('sortOrder must be "asc" or "desc".')
+  }
+  return resolved
+}
+
 /**
  * Validates and normalizes Saran list/export filter parameters.
  */
@@ -819,33 +909,15 @@ export function normalizeSaranListQuery(
     input,
     (message) => new SaranValidationError(message),
   )
-
-  const trimmedPersona = input.persona?.trim()
-  const persona =
-    trimmedPersona && trimmedPersona.length > 0 ? trimmedPersona : undefined
-
-  const trimmedQuery = input.query?.trim()
-  const query =
-    trimmedQuery && trimmedQuery.length > 0 ? trimmedQuery : undefined
-
-  const from = parseSaranDateBoundary(input.from, 'from', 'From date')
-  const to = parseSaranDateBoundary(input.to, 'to', 'To date')
-  if (from && to && from.getTime() > to.getTime()) {
-    throw new SaranValidationError('From date must be on or before To date.')
-  }
-
-  const sortOrder = input.sortOrder ?? 'desc'
-  if (sortOrder !== 'asc' && sortOrder !== 'desc') {
-    throw new SaranValidationError('sortOrder must be "asc" or "desc".')
-  }
+  const { from, to } = parseSaranDateRange(input.from, input.to)
 
   return {
-    query,
+    query: normalizeOptionalString(input.query),
     feedId,
-    persona,
+    persona: normalizeOptionalString(input.persona),
     from,
     to,
-    sortOrder,
+    sortOrder: normalizeSaranSortOrder(input.sortOrder),
     limit: SARAN_PAGE_SIZE,
     offset: (page - 1) * SARAN_PAGE_SIZE,
   }
