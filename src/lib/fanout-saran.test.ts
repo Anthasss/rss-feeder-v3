@@ -234,4 +234,31 @@ describe('fanoutGenerateSaran', () => {
       vi.useRealTimers()
     }
   })
+
+  it('stops immediately without invoking generator if signal is already aborted', async () => {
+    const controller = new AbortController()
+    controller.abort()
+
+    const generate = vi.fn()
+    const sleep = vi.fn()
+
+    const final = await fanoutGenerateSaran([10, 20], generate, {
+      sleep,
+      signal: controller.signal,
+    })
+
+    expect(generate).not.toHaveBeenCalled()
+    expect(sleep).not.toHaveBeenCalled()
+    expect(final).toEqual({
+      status: 'stopped',
+      total: 2,
+      processed: 0,
+      completedCount: 0,
+      noProblemCount: 0,
+      errorCount: 0,
+      remainingCount: 2,
+      currentArticleId: null,
+      rateLimitMessage: null,
+    })
+  })
 })

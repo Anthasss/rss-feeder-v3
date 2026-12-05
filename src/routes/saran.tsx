@@ -1,11 +1,15 @@
 import * as React from 'react'
 import { createFileRoute } from '@tanstack/react-router'
 import { Download, ExternalLink, Search, X } from 'lucide-react'
+import {
+  DataTableShell,
+  type DataTableColumn,
+} from '@/components/data-table-shell'
+import { FeedFilterSelect } from '@/components/feed-filter-select'
 import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
 import {
   Card,
-  CardContent,
   CardFooter,
   CardHeader,
 } from '@/components/ui/card'
@@ -29,6 +33,14 @@ export const Route = createFileRoute('/saran')({
   },
   component: SaranRouteComponent,
 })
+
+const SARAN_TABLE_COLUMNS: readonly DataTableColumn[] = [
+  { label: 'Saran' },
+  { label: 'Masalah' },
+  { label: 'Bukti Kutipan' },
+  { label: 'Persona' },
+  { label: 'Feed' },
+]
 
 function SaranRouteComponent() {
   const { initialSaran, feeds, personas } = Route.useLoaderData()
@@ -256,20 +268,13 @@ export function SaranPage({
               </Button>
             </div>
 
-            <select
+            <FeedFilterSelect
               id="saran-feed-filter"
-              aria-label="Feed"
               value={filters.feedId}
-              onChange={(e) => updateFilter('feedId', e.target.value)}
+              feeds={feeds}
+              onChange={(feedId) => updateFilter('feedId', feedId)}
               className={`${INPUT_CLASS} w-auto max-w-[160px]`}
-            >
-              <option value="">All Feeds</option>
-              {feeds.map((feed) => (
-                <option key={feed.id} value={String(feed.id)}>
-                  {feed.title}
-                </option>
-              ))}
-            </select>
+            />
 
             <select
               id="saran-persona-filter"
@@ -300,24 +305,11 @@ export function SaranPage({
             )}
           </form>
         </CardHeader>
-        <CardContent className="p-0">
-          {saranData.items.length === 0 ? (
-            <div className="p-6 text-sm text-muted-foreground">
-              No Saran records found.
-            </div>
-          ) : (
-            <div className="overflow-x-auto">
-              <table className="w-full border-collapse text-left text-sm">
-                <thead>
-                  <tr className="border-b border-border bg-muted/50 text-xs uppercase tracking-wider text-muted-foreground">
-                    <th className="px-4 py-3 font-medium">Saran</th>
-                    <th className="px-4 py-3 font-medium">Masalah</th>
-                    <th className="px-4 py-3 font-medium">Bukti Kutipan</th>
-                    <th className="px-4 py-3 font-medium">Persona</th>
-                    <th className="px-4 py-3 font-medium">Feed</th>
-                  </tr>
-                </thead>
-                <tbody>
+        <DataTableShell
+          isEmpty={saranData.items.length === 0}
+          emptyMessage="No Saran records found."
+          columns={SARAN_TABLE_COLUMNS}
+        >
                   {saranData.items.map((item) => (
                     <tr
                       key={item.id}
@@ -357,11 +349,7 @@ export function SaranPage({
                       </td>
                     </tr>
                   ))}
-                </tbody>
-              </table>
-            </div>
-          )}
-        </CardContent>
+        </DataTableShell>
         {saranData.totalPages > 0 && (
           <CardFooter className="flex flex-wrap items-center justify-between gap-4 border-t border-border pt-4">
             <div className="text-xs text-muted-foreground">
