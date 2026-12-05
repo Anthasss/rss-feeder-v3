@@ -1,20 +1,15 @@
 import * as React from 'react'
 import { createPortal } from 'react-dom'
-import { createFileRoute, Link } from '@tanstack/react-router'
-import { ArrowRight, RefreshCw } from 'lucide-react'
+import { createFileRoute } from '@tanstack/react-router'
+import { RefreshCw } from 'lucide-react'
 import { useToastStackContainer } from '@/components/app-shell'
 import { BulkFetchProgressToast } from '@/components/bulk-fetch-progress-toast'
-import { Badge } from '@/components/ui/badge'
+import { DashboardSummaryCards } from '@/components/dashboard/dashboard-summary-cards'
+import { QuickFetchFeedsCard } from '@/components/dashboard/quick-fetch-feeds-card'
+import { RecentFetchRunsCard } from '@/components/dashboard/recent-fetch-runs-card'
 import { Button } from '@/components/ui/button'
-import {
-  Card,
-  CardContent,
-  CardDescription,
-  CardHeader,
-  CardTitle,
-} from '@/components/ui/card'
 import { useFanoutFetch } from '@/hooks/use-fanout-fetch'
-import { formatGmt8Timestamp } from '@/lib/date-time'
+import { getErrorMessage } from '@/lib/error'
 import { selectBulkProgressItems } from '@/lib/fanout-fetch'
 import {
   getDashboardDataFn,
@@ -30,12 +25,6 @@ export const Route = createFileRoute('/')({
 function DashboardRouteComponent() {
   const initialData = Route.useLoaderData()
   return <DashboardPage initialData={initialData} />
-}
-
-function formatDuration(durationMs: number | null): string {
-  if (durationMs === null || durationMs === undefined) return '—'
-  if (durationMs < 1000) return `${durationMs} ms`
-  return `${(durationMs / 1000).toFixed(1)} s`
 }
 
 interface DashboardPageProps {
@@ -67,9 +56,7 @@ export function DashboardPage({ initialData }: DashboardPageProps) {
       setData(latest)
     } catch (error) {
       setRefreshError(
-        error instanceof Error && error.message.trim()
-          ? error.message
-          : 'Unable to refresh Dashboard metrics.',
+        getErrorMessage(error, 'Unable to refresh Dashboard metrics.'),
       )
     }
   }, [])
@@ -89,17 +76,6 @@ export function DashboardPage({ initialData }: DashboardPageProps) {
   const bulkProgressItems = React.useMemo(
     () => selectBulkProgressItems(bulkFeedIds, progressByFeedId),
     [bulkFeedIds, progressByFeedId],
-  )
-
-  const recentSuccessCount = React.useMemo(
-    () =>
-      data.recentFetchRuns.filter((run) => run.status === 'success').length,
-    [data.recentFetchRuns],
-  )
-
-  const recentErrorCount = React.useMemo(
-    () => data.recentFetchRuns.filter((run) => run.status === 'error').length,
-    [data.recentFetchRuns],
   )
 
   const bulkFetchToast = (
@@ -146,240 +122,24 @@ export function DashboardPage({ initialData }: DashboardPageProps) {
         </p>
       )}
 
-      <div className="grid shrink-0 gap-4 sm:grid-cols-2 lg:grid-cols-4">
-        <Card data-testid="metric-card-feeds">
-          <CardHeader>
-            <CardDescription>Total Feeds</CardDescription>
-            <CardTitle className="font-mono text-3xl">
-              {data.metrics.feeds.total}
-            </CardTitle>
-          </CardHeader>
-          <CardContent className="flex items-center gap-2 text-xs text-muted-foreground">
-            <span className="font-mono text-foreground">
-              {data.metrics.feeds.active} active
-            </span>
-            <span>·</span>
-            <span className="font-mono">
-              {data.metrics.feeds.disabled} disabled
-            </span>
-          </CardContent>
-        </Card>
-
-        <Card data-testid="metric-card-articles">
-          <CardHeader>
-            <CardDescription>Collected Articles</CardDescription>
-            <CardTitle className="font-mono text-3xl">
-              {data.metrics.articles.total}
-            </CardTitle>
-          </CardHeader>
-          <CardContent className="text-xs text-muted-foreground">
-            Unique Articles stored across Feeds
-          </CardContent>
-        </Card>
-
-        <Card data-testid="metric-card-saran">
-          <CardHeader>
-            <CardDescription>Collected Saran</CardDescription>
-            <CardTitle className="font-mono text-3xl">
-              {data.metrics.saran.total}
-            </CardTitle>
-          </CardHeader>
-          <CardContent className="flex flex-wrap items-center gap-x-2 gap-y-1 text-xs text-muted-foreground">
-            <span className="font-mono text-foreground">
-              {data.metrics.articles.byStatus.completed} completed
-            </span>
-            <span>·</span>
-            <span className="font-mono">
-              {data.metrics.articles.byStatus.pending} pending
-            </span>
-            <span>·</span>
-            <span className="font-mono">
-              {data.metrics.articles.byStatus.no_problem} no_problem
-            </span>
-            <span>·</span>
-            <span className="font-mono">
-              {data.metrics.articles.byStatus.error} error
-            </span>
-          </CardContent>
-        </Card>
-
-        <Card data-testid="metric-card-fetch-runs">
-          <CardHeader>
-            <CardDescription>Recent Fetch Runs</CardDescription>
-            <CardTitle className="font-mono text-3xl">
-              {data.recentFetchRuns.length}
-            </CardTitle>
-          </CardHeader>
-          <CardContent className="flex items-center gap-2 text-xs text-muted-foreground">
-            {data.recentFetchRuns.length === 0 ? (
-              <span>Manual and scheduled Fetch Run executions</span>
-            ) : (
-              <>
-                <span className="font-mono text-foreground">
-                  {recentSuccessCount} succeeded
-                </span>
-                <span>·</span>
-                <span className="font-mono">{recentErrorCount} failed</span>
-              </>
-            )}
-          </CardContent>
-        </Card>
-      </div>
+      <DashboardSummaryCards
+        metrics={data.metrics}
+        recentFetchRuns={data.recentFetchRuns}
+      />
 
       {toastStackContainer
         ? createPortal(bulkFetchToast, toastStackContainer)
         : bulkFetchToast}
 
       <div className="grid gap-6 lg:flex-1 lg:min-h-0 lg:grid-cols-2 lg:grid-rows-[minmax(0,1fr)]">
-        <Card aria-label="Quick-Fetch Feeds" className="flex flex-col min-h-0">
-          <CardHeader className="flex shrink-0 flex-row items-center justify-between gap-2">
-            <div>
-              <CardTitle>Quick-Fetch Feeds</CardTitle>
-              <CardDescription>
-                Pull updates from an individual Feed immediately.
-              </CardDescription>
-            </div>
-            <Button asChild variant="ghost" size="sm">
-              <Link to="/feeds">
-                Manage Feeds
-                <ArrowRight className="h-3.5 w-3.5" />
-              </Link>
-            </Button>
-          </CardHeader>
-          <CardContent className="flex-1 min-h-0 overflow-y-auto">
-            {data.feeds.length === 0 ? (
-              <div className="border border-dashed border-border p-6 text-center text-sm text-muted-foreground">
-                No Feeds configured yet. Add an RSS or Atom Feed to start
-                collecting Articles.
-              </div>
-            ) : (
-              <ul className="divide-y divide-border border border-border">
-                {data.feeds.map((feed) => {
-                  const progress = progressByFeedId[feed.id]
-                  const isFetching = progress?.status === 'fetching'
-                  return (
-                    <li
-                      key={feed.id}
-                      data-testid={`dashboard-feed-row-${feed.id}`}
-                      className="flex flex-col gap-3 p-3 sm:flex-row sm:items-center sm:justify-between"
-                    >
-                      <div className="min-w-0 space-y-1">
-                        <div className="flex flex-wrap items-center gap-2">
-                          <span className="truncate font-medium text-foreground">
-                            {feed.title}
-                          </span>
-                          <Badge
-                            variant={feed.isActive ? 'default' : 'secondary'}
-                          >
-                            {feed.isActive ? 'Active' : 'Disabled'}
-                          </Badge>
-                        </div>
-                        <div className="truncate font-mono text-xs text-muted-foreground">
-                          {feed.url}
-                        </div>
-                        <div className="flex flex-wrap items-center gap-2 text-xs text-muted-foreground">
-                          <span>
-                            Last fetched:{' '}
-                            <span className="font-mono">
-                              {formatGmt8Timestamp(feed.lastFetchedAt, 'Never')}
-                            </span>
-                          </span>
-                          {progress?.status === 'succeeded' && (
-                            <span className="font-mono text-primary">
-                              · {progress.addedCount} added,{' '}
-                              {progress.skippedCount} skipped
-                            </span>
-                          )}
-                          {progress?.status === 'failed' && (
-                            <span className="font-mono text-destructive">
-                              · {progress.errorMessage ?? 'Fetch failed'}
-                            </span>
-                          )}
-                        </div>
-                      </div>
-                      <Button
-                        type="button"
-                        variant="outline"
-                        size="sm"
-                        disabled={isFetching || isBulkFetching}
-                        onClick={() => void handleFetchSingle(feed)}
-                      >
-                        <RefreshCw
-                          className={`h-3.5 w-3.5 ${isFetching ? 'animate-spin' : ''}`}
-                        />
-                        {isFetching ? 'Fetching...' : 'Fetch Now'}
-                      </Button>
-                    </li>
-                  )
-                })}
-              </ul>
-            )}
-          </CardContent>
-        </Card>
+        <QuickFetchFeedsCard
+          feeds={data.feeds}
+          progressByFeedId={progressByFeedId}
+          isBulkFetching={isBulkFetching}
+          onFetchFeed={(feed) => void handleFetchSingle(feed)}
+        />
 
-        <Card aria-label="Recent Fetch Runs" className="flex flex-col min-h-0">
-          <CardHeader className="flex shrink-0 flex-row items-center justify-between gap-2">
-            <div>
-              <CardTitle>Recent Fetch Runs</CardTitle>
-              <CardDescription>
-                Latest manual and scheduled collection activity.
-              </CardDescription>
-            </div>
-            <Button asChild variant="ghost" size="sm">
-              <Link to="/history">
-                View History
-                <ArrowRight className="h-3.5 w-3.5" />
-              </Link>
-            </Button>
-          </CardHeader>
-          <CardContent className="flex-1 min-h-0 overflow-y-auto">
-            {data.recentFetchRuns.length === 0 ? (
-              <div className="border border-dashed border-border p-6 text-center text-sm text-muted-foreground">
-                No Fetch Runs recorded yet. Trigger a manual fetch or wait for
-                the daily Cron run.
-              </div>
-            ) : (
-              <ul className="divide-y divide-border border border-border">
-                {data.recentFetchRuns.map((run) => (
-                  <li key={run.id} className="space-y-1.5 p-3">
-                    <div className="flex flex-wrap items-center justify-between gap-2">
-                      <span className="font-medium text-foreground">
-                        {run.feedTitle}
-                      </span>
-                      <div className="flex items-center gap-1.5">
-                        <Badge
-                          variant={
-                            run.status === 'success' ? 'default' : 'destructive'
-                          }
-                        >
-                          {run.status}
-                        </Badge>
-                        <Badge variant="outline">{run.trigger}</Badge>
-                      </div>
-                    </div>
-                    <div className="flex flex-wrap items-center justify-between gap-2 font-mono text-xs text-muted-foreground">
-                      <span>
-                        {formatGmt8Timestamp(run.startedAt, 'Never')} ·{' '}
-                        {formatDuration(run.durationMs)}
-                      </span>
-                      <span className="text-foreground">
-                        {run.addedCount} added, {run.skippedCount} skipped
-                      </span>
-                    </div>
-                    {run.errorMessage && (
-                      <p
-                        title={run.errorMessage}
-                        className="line-clamp-3 break-words border border-destructive/40 bg-destructive/10 px-2 py-1 font-mono text-xs text-destructive"
-                      >
-                        {run.errorMessage}
-                      </p>
-                    )}
-                  </li>
-                ))}
-              </ul>
-            )}
-          </CardContent>
-        </Card>
+        <RecentFetchRunsCard runs={data.recentFetchRuns} />
       </div>
     </div>
   )
