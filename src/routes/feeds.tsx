@@ -1,6 +1,7 @@
 import * as React from 'react'
 import { createFileRoute } from '@tanstack/react-router'
 import { Pencil, Plus, Power, RefreshCw, Trash2 } from 'lucide-react'
+import { BulkFetchProgressList } from '@/components/bulk-fetch-progress-list'
 import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
 import {
@@ -13,7 +14,7 @@ import {
 import type { Feed } from '@/db/schema'
 import { useFanoutFetch } from '@/hooks/use-fanout-fetch'
 import { formatGmt8Timestamp } from '@/lib/date-time'
-import type { FeedFetchProgress } from '@/lib/fanout-fetch'
+import { selectBulkProgressItems } from '@/lib/fanout-fetch'
 import {
   createFeedFn,
   deleteFeedFn,
@@ -113,10 +114,7 @@ export function FeedsPage({ initialFeeds = [] }: FeedsPageProps) {
   )
 
   const bulkProgressItems = React.useMemo(
-    () =>
-      bulkFeedIds
-        .map((id) => progressByFeedId[id])
-        .filter((item): item is FeedFetchProgress => Boolean(item)),
+    () => selectBulkProgressItems(bulkFeedIds, progressByFeedId),
     [bulkFeedIds, progressByFeedId],
   )
 
@@ -370,38 +368,7 @@ export function FeedsPage({ initialFeeds = [] }: FeedsPageProps) {
                   </Button>
                 )}
               </div>
-              <ul className="space-y-1.5 text-xs">
-                {bulkProgressItems.map((item) => (
-                  <li
-                    key={item.feedId}
-                    className="flex flex-wrap items-center justify-between gap-2 border border-border/60 bg-background px-3 py-2"
-                  >
-                    <span className="font-medium text-foreground">
-                      {item.feedTitle}
-                    </span>
-                    {item.status === 'pending' && (
-                      <span className="font-mono text-muted-foreground">
-                        Pending
-                      </span>
-                    )}
-                    {item.status === 'fetching' && (
-                      <span className="font-mono text-primary">
-                        Fetching...
-                      </span>
-                    )}
-                    {item.status === 'succeeded' && (
-                      <span className="font-mono text-foreground">
-                        {item.addedCount} added, {item.skippedCount} skipped
-                      </span>
-                    )}
-                    {item.status === 'failed' && (
-                      <span className="font-mono text-destructive">
-                        {item.errorMessage ?? 'Unable to fetch Feed.'}
-                      </span>
-                    )}
-                  </li>
-                ))}
-              </ul>
+              <BulkFetchProgressList items={bulkProgressItems} />
             </section>
           )}
           {actionError && (

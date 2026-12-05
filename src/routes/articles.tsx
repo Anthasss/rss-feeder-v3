@@ -10,6 +10,7 @@ import {
   X,
 } from 'lucide-react'
 import { ArticleSaranSection } from '@/components/article-saran-section'
+import { FeedFilterSelect } from '@/components/feed-filter-select'
 import { useSaranBatch } from '@/components/saran-batch-provider'
 import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
@@ -520,20 +521,13 @@ export function ArticlesPage({
                 </Button>
               </div>
 
-              <select
+              <FeedFilterSelect
                 id="article-feed"
-                aria-label="Feed"
                 value={filters.feedId}
-                onChange={(e) => updateAndFetch({ feedId: e.target.value })}
+                feeds={feeds}
+                onChange={(feedId) => updateAndFetch({ feedId })}
                 className={`${INPUT_CLASS} w-auto max-w-[160px]`}
-              >
-                <option value="">All Feeds</option>
-                {feeds.map((feed) => (
-                  <option key={feed.id} value={String(feed.id)}>
-                    {feed.title}
-                  </option>
-                ))}
-              </select>
+              />
 
               <select
                 id="article-saran-status"

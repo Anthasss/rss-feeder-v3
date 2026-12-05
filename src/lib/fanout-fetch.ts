@@ -185,3 +185,15 @@ export async function fanoutFetchFeeds(
     failedCount,
   }
 }
+
+/**
+ * Derives ordered FeedFetchProgress items from bulkFeedIds and a progress map.
+ */
+export function selectBulkProgressItems(
+  bulkFeedIds: readonly number[],
+  progressByFeedId: Record<number, FeedFetchProgress | undefined>,
+): FeedFetchProgress[] {
+  return bulkFeedIds
+    .map((id) => progressByFeedId[id])
+    .filter((item): item is FeedFetchProgress => Boolean(item))
+}
