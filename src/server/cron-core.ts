@@ -19,17 +19,17 @@ import {
   type SaranRepository,
 } from './saran-core'
 
-export const DEFAULT_CRON_CONCURRENCY = 5
+const DEFAULT_CRON_CONCURRENCY = 5
 export const DEFAULT_CRON_TIMEOUT_MS = 8000
 export const DEFAULT_CRON_SARAN_BATCH_LIMIT = 5
-export const DEFAULT_CRON_SARAN_TIME_BUDGET_MS = 20000
+const DEFAULT_CRON_SARAN_TIME_BUDGET_MS = 20000
 
 export interface CronRepository extends CollectionRepository, SaranRepository {
   listActiveFeeds: () => Promise<Feed[]>
   listPendingSaranArticleIds: (limit: number) => Promise<number[]>
 }
 
-export interface CronFetchDeps {
+interface CronFetchDeps {
   repo: CronRepository
   fetchFeed?: FetchFeedFn
   fetch?: FetchLike
@@ -41,7 +41,7 @@ export interface CronFetchDeps {
   saranTimeBudgetMs?: number
 }
 
-export interface CronFeedOutcome {
+interface CronFeedOutcome {
   feedId: number
   status: 'success' | 'error'
   addedCount: number
@@ -49,13 +49,13 @@ export interface CronFeedOutcome {
   errorMessage: string | null
 }
 
-export type CronSaranStopReason =
+type CronSaranStopReason =
   | 'completed'
   | 'rate_limited'
   | 'time_budget'
   | 'missing_api_key'
 
-export interface CronSaranSummary {
+interface CronSaranSummary {
   attemptedCount: number
   completedCount: number
   noProblemCount: number
@@ -64,7 +64,7 @@ export interface CronSaranSummary {
   stoppedReason: CronSaranStopReason
 }
 
-export interface CronFetchSummary {
+interface CronFetchSummary {
   ok: boolean
   totalActiveFeeds: number
   succeededCount: number
@@ -75,7 +75,7 @@ export interface CronFetchSummary {
   saran: CronSaranSummary
 }
 
-export function createDrizzleCronRepository(db = getDb()): CronRepository {
+function createDrizzleCronRepository(db = getDb()): CronRepository {
   return {
     ...createDrizzleCollectionRepository(db),
     ...createDrizzleSaranRepository(db),
@@ -103,7 +103,7 @@ export function createDrizzleCronRepository(db = getDb()): CronRepository {
  * Verifies an HTTP `Authorization: Bearer <secret>` header against the expected
  * CRON_SECRET using SHA-256 digests and `timingSafeEqual`.
  */
-export function verifyCronSecret(
+function verifyCronSecret(
   authHeader: string | null | undefined,
   expectedSecret: string | undefined,
 ): boolean {

@@ -12,7 +12,7 @@ export interface DashboardFeedItem {
   lastFetchedAt: Date | null
 }
 
-export interface DashboardMetrics {
+interface DashboardMetrics {
   feeds: {
     total: number
     active: number
@@ -46,7 +46,7 @@ export interface DashboardRepository {
   listRecentFetchRuns: (limit: number) => Promise<FetchRunHistoryItem[]>
 }
 
-export interface DashboardDeps {
+interface DashboardDeps {
   repo: DashboardRepository
   recentLimit?: number
 }

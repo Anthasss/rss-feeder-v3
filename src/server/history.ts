@@ -4,20 +4,8 @@ import {
   HistoryValidationError,
   createDrizzleHistoryRepository,
   listFetchRuns,
-  type FetchRunHistoryItem,
-  type FetchRunStatus,
-  type FetchRunTrigger,
   type ListFetchRunsInput,
-  type ListFetchRunsResult,
 } from './history-core'
-
-export type {
-  FetchRunHistoryItem,
-  FetchRunStatus,
-  FetchRunTrigger,
-  ListFetchRunsInput,
-  ListFetchRunsResult,
-}
 
 export const listFetchRunsFn = createServerFn({ method: 'GET' })
   .middleware([authMiddleware])

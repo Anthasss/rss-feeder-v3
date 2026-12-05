@@ -13,7 +13,7 @@ export class FeedParseError extends Error {
   }
 }
 
-export interface ParsedArticle {
+interface ParsedArticle {
   externalId: string
   title: string
   url: string | null
@@ -31,7 +31,7 @@ export interface ParsedFeed {
   articles: ParsedArticle[]
 }
 
-export interface ExternalIdInput {
+interface ExternalIdInput {
   guid?: string | null
   id?: string | null
   link?: string | null

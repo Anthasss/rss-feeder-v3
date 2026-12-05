@@ -13,12 +13,12 @@ import {
   type GenerateArticleSaranResult,
 } from '@/server/saran'
 
-export type SaranArticleDoneListener = (
+type SaranArticleDoneListener = (
   articleId: number,
   result: GenerateArticleSaranResult,
 ) => void
 
-export interface SaranBatchProviderProps {
+interface SaranBatchProviderProps {
   children: React.ReactNode
   pacingMs?: number
   sleep?: (ms: number) => Promise<void>
@@ -26,7 +26,7 @@ export interface SaranBatchProviderProps {
   generateArticleSaran?: GenerateSaranInvoker
 }
 
-export interface SaranBatchContextValue {
+interface SaranBatchContextValue {
   progress: SaranBatchProgress
   isRunning: boolean
   loadError: string | null

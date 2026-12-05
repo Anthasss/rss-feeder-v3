@@ -4,7 +4,7 @@ import { Button } from '@/components/ui/button'
 import { cn } from '@/lib/utils'
 import type { FeedFetchProgress } from '@/lib/fanout-fetch'
 
-export interface BulkFetchProgressToastProps {
+interface BulkFetchProgressToastProps {
   items: FeedFetchProgress[]
   isFetching: boolean
   onDismiss: () => void

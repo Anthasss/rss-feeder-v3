@@ -18,7 +18,6 @@ export type {
   ArticleDetail,
   ArticleListItem,
   ArticleSortField,
-  ListArticlesInput,
   ListArticlesResult,
   SaranStatusFilter,
   SortDirection,
