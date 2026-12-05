@@ -12,6 +12,7 @@ import { useSaranBatch } from '@/components/saran-batch-provider'
 import { Card, CardContent, CardHeader } from '@/components/ui/card'
 import type { Feed, SaranStatus } from '@/db/schema'
 import { getErrorMessage } from '@/lib/error'
+import { parsePositiveInt } from '@/lib/parse-positive-int'
 import {
   listArticlesFn,
   type ArticleListItem,
@@ -116,18 +117,13 @@ export function ArticlesPage({
     setIsLoading(true)
 
     const trimmedQuery = nextFilters.query.trim()
-    const parsedFeedId = nextFilters.feedId
-      ? Number.parseInt(nextFilters.feedId, 10)
-      : undefined
+    const parsedFeedId = parsePositiveInt(nextFilters.feedId)
 
     try {
       const result = await listArticlesFn({
         data: {
           query: trimmedQuery.length > 0 ? trimmedQuery : undefined,
-          feedId:
-            parsedFeedId !== undefined && Number.isFinite(parsedFeedId)
-              ? parsedFeedId
-              : undefined,
+          feedId: parsedFeedId,
           ...(nextFilters.saranStatus !== 'all'
             ? { saranStatus: nextFilters.saranStatus }
             : {}),

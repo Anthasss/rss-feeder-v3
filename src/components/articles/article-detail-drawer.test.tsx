@@ -72,7 +72,7 @@ describe('ArticleDetailDrawer', () => {
           id: 1,
           articleId: 42,
           masalah: 'Problem',
-          saran: 'Suggestion',
+          saran: 'Saran text',
           buktiKutipan: 'Quote',
           persona: 'Citizen',
           createdAt: new Date('2026-12-01T10:00:00.000Z'),

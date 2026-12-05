@@ -4,11 +4,9 @@ import { FeedFilterSelect } from '@/components/feed-filter-select'
 import { Button } from '@/components/ui/button'
 import { CardHeader } from '@/components/ui/card'
 import { Input } from '@/components/ui/input'
+import { Select } from '@/components/ui/select'
 import type { Feed } from '@/db/schema'
 import type { SaranFilterState } from './saran-filters'
-
-const SELECT_CLASS =
-  'h-8 rounded-none border border-input bg-background px-2.5 py-1 text-xs text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring disabled:opacity-50'
 
 interface SaranFilterBarProps {
   searchInput: string
@@ -68,15 +66,16 @@ export function SaranFilterBar({
           value={filters.feedId}
           feeds={feeds}
           onChange={(feedId) => onFilterChange('feedId', feedId)}
-          className={`${SELECT_CLASS} w-auto max-w-[160px]`}
+          className="w-auto max-w-[160px]"
         />
 
-        <select
+        <Select
           id="saran-persona-filter"
+          size="sm"
           aria-label="Persona"
           value={filters.persona}
           onChange={(e) => onFilterChange('persona', e.target.value)}
-          className={`${SELECT_CLASS} w-auto max-w-[180px]`}
+          className="w-auto max-w-[180px]"
         >
           <option value="">All Personas</option>
           {personas.map((persona) => (
@@ -84,7 +83,7 @@ export function SaranFilterBar({
               {persona}
             </option>
           ))}
-        </select>
+        </Select>
 
         {hasActiveFilters && (
           <Button

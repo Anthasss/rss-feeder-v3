@@ -1,8 +1,9 @@
 import type * as React from 'react'
 import { Search, X } from 'lucide-react'
-import { FeedFilterSelect } from '@/components/feed-filter-select'
+import { FeedFilterSelect, type FeedOption } from '@/components/feed-filter-select'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
+import { Select } from '@/components/ui/select'
 import type { FetchRunStatus } from '@/server/history-core'
 
 export interface FetchRunFilterState {
@@ -19,14 +20,6 @@ export const DEFAULT_FETCH_RUN_FILTERS: FetchRunFilterState = {
   status: 'all',
   from: '',
   to: '',
-}
-
-const COMPACT_SELECT_CLASS =
-  'h-8 rounded-none border border-input bg-background px-2.5 py-1 text-xs text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring disabled:opacity-50'
-
-interface FeedOption {
-  id: number
-  title: string
 }
 
 interface FetchRunFilterBarProps {
@@ -86,13 +79,14 @@ export function FetchRunFilterBar({
         value={filters.feedId}
         feeds={feeds}
         onChange={(feedId) => onFilterChange('feedId', feedId)}
-        className={`${COMPACT_SELECT_CLASS} w-auto max-w-[160px]`}
+        className="w-auto max-w-[160px]"
       />
 
-      <select
+      <Select
         id="history-status-filter"
+        size="sm"
         aria-label="Status"
-        className={`${COMPACT_SELECT_CLASS} w-auto`}
+        className="w-auto"
         value={filters.status}
         onChange={(e) =>
           onFilterChange('status', e.target.value as 'all' | FetchRunStatus)
@@ -101,7 +95,7 @@ export function FetchRunFilterBar({
         <option value="all">All statuses</option>
         <option value="success">success</option>
         <option value="error">error</option>
-      </select>
+      </Select>
 
       <div className="flex items-center gap-1.5">
         <span className="text-xs text-muted-foreground">From</span>

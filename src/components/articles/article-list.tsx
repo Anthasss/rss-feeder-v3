@@ -1,6 +1,5 @@
-import { ChevronLeft, ChevronRight } from 'lucide-react'
+import { PaginationFooter } from '@/components/pagination-footer'
 import { Badge } from '@/components/ui/badge'
-import { Button } from '@/components/ui/button'
 import { formatGmt8Timestamp } from '@/lib/date-time'
 import type { ArticleListItem, ListArticlesResult } from '@/server/articles'
 import {
@@ -27,15 +26,6 @@ export function ArticleList({
   onSelectArticle,
   onPageChange,
 }: ArticleListProps) {
-  const rangeStart =
-    articlesResult.totalCount === 0
-      ? 0
-      : (articlesResult.page - 1) * articlesResult.pageSize + 1
-  const rangeEnd = Math.min(
-    articlesResult.page * articlesResult.pageSize,
-    articlesResult.totalCount,
-  )
-
   return (
     <>
       {listError && (
@@ -101,38 +91,17 @@ export function ArticleList({
         </ul>
       )}
 
-      {articlesResult.totalPages > 0 && (
-        <div className="mt-4 flex flex-wrap items-center justify-between gap-3 border-t border-border pt-4">
-          <p className="font-mono text-xs text-muted-foreground">
-            Showing {rangeStart}–{rangeEnd} of {articlesResult.totalCount} · Page{' '}
-            {articlesResult.page} of {articlesResult.totalPages}
-          </p>
-          <div className="flex items-center gap-2">
-            <Button
-              type="button"
-              variant="outline"
-              size="sm"
-              onClick={() => onPageChange(articlesResult.page - 1)}
-              disabled={isLoading || articlesResult.page <= 1}
-            >
-              <ChevronLeft />
-              Previous
-            </Button>
-            <Button
-              type="button"
-              variant="outline"
-              size="sm"
-              onClick={() => onPageChange(articlesResult.page + 1)}
-              disabled={
-                isLoading || articlesResult.page >= articlesResult.totalPages
-              }
-            >
-              Next
-              <ChevronRight />
-            </Button>
-          </div>
-        </div>
-      )}
+      <PaginationFooter
+        page={articlesResult.page}
+        pageSize={articlesResult.pageSize}
+        totalCount={articlesResult.totalCount}
+        totalPages={articlesResult.totalPages}
+        isLoading={isLoading}
+        onPageChange={onPageChange}
+        variant="inline"
+        showIcons
+        summaryClassName="font-mono"
+      />
     </>
   )
 }

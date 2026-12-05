@@ -1,6 +1,7 @@
 import * as React from 'react'
 import { Plus } from 'lucide-react'
 import { Button } from '@/components/ui/button'
+import { DialogShell } from '@/components/ui/dialog-shell'
 import { Input } from '@/components/ui/input'
 import type { Feed } from '@/db/schema'
 import { getErrorMessage } from '@/lib/error'
@@ -90,21 +91,11 @@ export function AddFeedDialog({ open, onClose, onCreated }: AddFeedDialogProps) 
   if (!open) return null
 
   return (
-    <div
-      className="fixed inset-0 z-50 flex items-center justify-center bg-black/70 p-4"
-      onClick={(e) => {
-        if (e.target === e.currentTarget) {
-          handleClose()
-        }
-      }}
+    <DialogShell
+      labelledBy="add-feed-dialog-title"
+      onBackdropClick={handleClose}
     >
-      <div
-        role="dialog"
-        aria-modal="true"
-        aria-labelledby="add-feed-dialog-title"
-        className="w-full max-w-lg rounded-none border border-border bg-card text-card-foreground shadow-lg"
-      >
-        <div className="border-b border-border px-5 py-4">
+      <div className="border-b border-border px-5 py-4">
           <h2
             id="add-feed-dialog-title"
             className="text-base font-semibold tracking-tight"
@@ -196,7 +187,6 @@ export function AddFeedDialog({ open, onClose, onCreated }: AddFeedDialogProps) 
             </Button>
           </div>
         </form>
-      </div>
-    </div>
+    </DialogShell>
   )
 }

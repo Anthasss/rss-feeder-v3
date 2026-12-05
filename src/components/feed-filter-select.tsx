@@ -1,4 +1,6 @@
-interface FeedFilterOption {
+import { Select } from '@/components/ui/select'
+
+export interface FeedOption {
   id: number
   title: string
 }
@@ -6,8 +8,9 @@ interface FeedFilterOption {
 interface FeedFilterSelectProps {
   id: string
   value: string
-  feeds: readonly FeedFilterOption[]
+  feeds: readonly FeedOption[]
   onChange: (feedId: string) => void
+  size?: 'default' | 'sm'
   className?: string
 }
 
@@ -19,11 +22,13 @@ export function FeedFilterSelect({
   value,
   feeds,
   onChange,
+  size = 'sm',
   className,
 }: FeedFilterSelectProps) {
   return (
-    <select
+    <Select
       id={id}
+      size={size}
       aria-label="Feed"
       value={value}
       onChange={(e) => onChange(e.target.value)}
@@ -35,6 +40,6 @@ export function FeedFilterSelect({
           {feed.title}
         </option>
       ))}
-    </select>
+    </Select>
   )
 }
