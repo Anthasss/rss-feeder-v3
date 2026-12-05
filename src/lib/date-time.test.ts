@@ -1,5 +1,9 @@
 import { describe, expect, it } from 'vitest'
-import { formatGmt8Timestamp, parseGmt8DateBoundary } from './date-time'
+import {
+  formatDuration,
+  formatGmt8Timestamp,
+  parseGmt8DateBoundary,
+} from './date-time'
 
 describe('formatGmt8Timestamp', () => {
   it('formats a UTC Date in fixed GMT+8', () => {
@@ -67,5 +71,30 @@ describe('parseGmt8DateBoundary', () => {
       parseGmt8DateBoundary(new Date('invalid'), 'from'),
     ).toThrow()
     expect(() => parseGmt8DateBoundary('not-a-date', 'to')).toThrow()
+  })
+})
+
+describe('formatDuration', () => {
+  it('returns em-dash for null or undefined durations', () => {
+    expect(formatDuration(null)).toBe('—')
+    expect(formatDuration(undefined)).toBe('—')
+  })
+
+  it('formats sub-second durations in milliseconds', () => {
+    expect(formatDuration(0)).toBe('0 ms')
+    expect(formatDuration(450)).toBe('450 ms')
+    expect(formatDuration(999)).toBe('999 ms')
+  })
+
+  it('formats durations >= 1000 ms in seconds with 2 decimals by default', () => {
+    expect(formatDuration(1000)).toBe('1.00 s')
+    expect(formatDuration(1523)).toBe('1.52 s')
+    expect(formatDuration(12345)).toBe('12.35 s')
+  })
+
+  it('supports 1-decimal precision when requested', () => {
+    expect(formatDuration(1000, 1)).toBe('1.0 s')
+    expect(formatDuration(1523, 1)).toBe('1.5 s')
+    expect(formatDuration(12360, 1)).toBe('12.4 s')
   })
 })

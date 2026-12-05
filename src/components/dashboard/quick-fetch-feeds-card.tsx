@@ -1,0 +1,118 @@
+import { Link } from '@tanstack/react-router'
+import { ArrowRight, RefreshCw } from 'lucide-react'
+import { Badge } from '@/components/ui/badge'
+import { Button } from '@/components/ui/button'
+import {
+  Card,
+  CardContent,
+  CardDescription,
+  CardHeader,
+  CardTitle,
+} from '@/components/ui/card'
+import { formatGmt8Timestamp } from '@/lib/date-time'
+import type { FeedFetchProgress } from '@/lib/fanout-fetch'
+import type { DashboardFeedItem } from '@/server/dashboard'
+
+interface QuickFetchFeedsCardProps {
+  feeds: DashboardFeedItem[]
+  progressByFeedId: Record<number, FeedFetchProgress>
+  isBulkFetching: boolean
+  onFetchFeed: (feed: DashboardFeedItem) => void
+}
+
+/**
+ * Renders the scrollable Quick-Fetch Feeds card allowing immediate manual
+ * collection of individual Feeds.
+ */
+export function QuickFetchFeedsCard({
+  feeds,
+  progressByFeedId,
+  isBulkFetching,
+  onFetchFeed,
+}: QuickFetchFeedsCardProps) {
+  return (
+    <Card aria-label="Quick-Fetch Feeds" className="flex flex-col min-h-0">
+      <CardHeader className="flex shrink-0 flex-row items-center justify-between gap-2">
+        <div>
+          <CardTitle>Quick-Fetch Feeds</CardTitle>
+          <CardDescription>
+            Pull updates from an individual Feed immediately.
+          </CardDescription>
+        </div>
+        <Button asChild variant="ghost" size="sm">
+          <Link to="/feeds">
+            Manage Feeds
+            <ArrowRight className="h-3.5 w-3.5" />
+          </Link>
+        </Button>
+      </CardHeader>
+      <CardContent className="flex-1 min-h-0 overflow-y-auto">
+        {feeds.length === 0 ? (
+          <div className="border border-dashed border-border p-6 text-center text-sm text-muted-foreground">
+            No Feeds configured yet. Add an RSS or Atom Feed to start
+            collecting Articles.
+          </div>
+        ) : (
+          <ul className="divide-y divide-border border border-border">
+            {feeds.map((feed) => {
+              const progress = progressByFeedId[feed.id]
+              const isFetching = progress?.status === 'fetching'
+              return (
+                <li
+                  key={feed.id}
+                  data-testid={`dashboard-feed-row-${feed.id}`}
+                  className="flex flex-col gap-3 p-3 sm:flex-row sm:items-center sm:justify-between"
+                >
+                  <div className="min-w-0 space-y-1">
+                    <div className="flex flex-wrap items-center gap-2">
+                      <span className="truncate font-medium text-foreground">
+                        {feed.title}
+                      </span>
+                      <Badge variant={feed.isActive ? 'default' : 'secondary'}>
+                        {feed.isActive ? 'Active' : 'Disabled'}
+                      </Badge>
+                    </div>
+                    <div className="truncate font-mono text-xs text-muted-foreground">
+                      {feed.url}
+                    </div>
+                    <div className="flex flex-wrap items-center gap-2 text-xs text-muted-foreground">
+                      <span>
+                        Last fetched:{' '}
+                        <span className="font-mono">
+                          {formatGmt8Timestamp(feed.lastFetchedAt, 'Never')}
+                        </span>
+                      </span>
+                      {progress?.status === 'succeeded' && (
+                        <span className="font-mono text-primary">
+                          · {progress.addedCount} added, {progress.skippedCount}{' '}
+                          skipped
+                        </span>
+                      )}
+                      {progress?.status === 'failed' && (
+                        <span className="font-mono text-destructive">
+                          · {progress.errorMessage ?? 'Fetch failed'}
+                        </span>
+                      )}
+                    </div>
+                  </div>
+                  <Button
+                    type="button"
+                    variant="outline"
+                    size="sm"
+                    disabled={isFetching || isBulkFetching}
+                    onClick={() => onFetchFeed(feed)}
+                  >
+                    <RefreshCw
+                      className={`h-3.5 w-3.5 ${isFetching ? 'animate-spin' : ''}`}
+                    />
+                    {isFetching ? 'Fetching...' : 'Fetch Now'}
+                  </Button>
+                </li>
+              )
+            })}
+          </ul>
+        )}
+      </CardContent>
+    </Card>
+  )
+}

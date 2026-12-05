@@ -463,4 +463,73 @@ describe('DashboardPage', () => {
     expect(runsHeader).toHaveClass('shrink-0')
     expect(runsContent).toHaveClass('flex-1', 'min-h-0', 'overflow-y-auto')
   })
+
+  it('formats Fetch Run durations in Recent Fetch Runs using ms under 1s, 1-decimal s, and em-dash when null', () => {
+    const data = makeDashboardData({
+      recentFetchRuns: [
+        {
+          id: 51,
+          feedId: 1,
+          feedTitle: 'Sub-second Feed',
+          status: 'success',
+          trigger: 'manual',
+          startedAt: new Date('2026-03-15T10:30:00.000Z'),
+          finishedAt: new Date('2026-03-15T10:30:00.450Z'),
+          durationMs: 450,
+          addedCount: 1,
+          skippedCount: 0,
+          errorMessage: null,
+        },
+        {
+          id: 50,
+          feedId: 2,
+          feedTitle: 'Multi-second Feed',
+          status: 'success',
+          trigger: 'manual',
+          startedAt: new Date('2026-03-15T10:25:00.000Z'),
+          finishedAt: new Date('2026-03-15T10:25:01.250Z'),
+          durationMs: 1250,
+          addedCount: 2,
+          skippedCount: 0,
+          errorMessage: null,
+        },
+        {
+          id: 49,
+          feedId: 3,
+          feedTitle: 'Null Duration Feed',
+          status: 'error',
+          trigger: 'cron',
+          startedAt: new Date('2026-03-15T10:20:00.000Z'),
+          finishedAt: null,
+          durationMs: null,
+          addedCount: 0,
+          skippedCount: 0,
+          errorMessage: 'Timeout',
+        },
+      ],
+    })
+
+    render(<DashboardPage initialData={data} />)
+
+    const recentSection = screen.getByLabelText(/recent fetch runs/i)
+    expect(within(recentSection).getByText(/450 ms/)).toBeInTheDocument()
+    expect(within(recentSection).getByText(/1\.3 s/)).toBeInTheDocument()
+    expect(within(recentSection).getByText(/· —$/)).toBeInTheDocument()
+  })
+
+  it('displays an alert when refreshing Dashboard metrics fails after a fetch', async () => {
+    const initialData = makeDashboardData()
+    mockCollectFeedFn.mockResolvedValue(
+      makeCollectResult({ feedId: 1, addedCount: 1, skippedCount: 0 }),
+    )
+    mockGetDashboardDataFn.mockRejectedValue(new Error('Database unavailable'))
+
+    render(<DashboardPage initialData={initialData} />)
+
+    const feedRow = screen.getByTestId('dashboard-feed-row-1')
+    fireEvent.click(within(feedRow).getByRole('button', { name: /fetch now/i }))
+
+    const alert = await screen.findByRole('alert')
+    expect(alert).toHaveTextContent('Database unavailable')
+  })
 })
