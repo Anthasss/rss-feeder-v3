@@ -1,24 +1,18 @@
 import * as React from 'react'
 import { createFileRoute } from '@tanstack/react-router'
-import { Search, X } from 'lucide-react'
 import {
-  DataTableShell,
-  type DataTableColumn,
-} from '@/components/data-table-shell'
-import { Badge } from '@/components/ui/badge'
-import { Button } from '@/components/ui/button'
-import {
-  Card,
-  CardFooter,
-  CardHeader,
-} from '@/components/ui/card'
+  DEFAULT_FETCH_RUN_FILTERS,
+  FetchRunFilterBar,
+  type FetchRunFilterState,
+} from '@/components/history/fetch-run-filter-bar'
+import { FetchRunTable } from '@/components/history/fetch-run-table'
+import { Card, CardHeader } from '@/components/ui/card'
 import type { Feed } from '@/db/schema'
-import { formatGmt8Timestamp } from '@/lib/date-time'
+import { getErrorMessage } from '@/lib/error'
 import { listFeedsFn } from '@/server/feeds'
 import { listFetchRunsFn } from '@/server/history'
 import {
   FETCH_RUNS_PAGE_SIZE,
-  type FetchRunStatus,
   type ListFetchRunsResult,
 } from '@/server/history-core'
 
@@ -33,52 +27,9 @@ export const Route = createFileRoute('/history')({
   component: HistoryRouteComponent,
 })
 
-const HISTORY_TABLE_COLUMNS: readonly DataTableColumn[] = [
-  { label: 'Feed' },
-  { label: 'Status' },
-  { label: 'Trigger' },
-  { label: 'Timestamp' },
-  { label: 'Duration' },
-  { label: 'Added', className: 'text-right' },
-  { label: 'Skipped', className: 'text-right' },
-  { label: 'Details', className: 'text-right' },
-]
-
 function HistoryRouteComponent() {
   const { initialHistory, feeds } = Route.useLoaderData()
   return <HistoryPage initialHistory={initialHistory} feeds={feeds} />
-}
-
-const INPUT_CLASS =
-  'h-8 rounded-none border border-input bg-background px-2.5 py-1 text-xs text-foreground placeholder:text-muted-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring disabled:opacity-50'
-
-function formatDuration(durationMs: number | null | undefined): string {
-  if (durationMs === null || durationMs === undefined) return '—'
-  if (durationMs < 1000) return `${durationMs} ms`
-  return `${(durationMs / 1000).toFixed(2)} s`
-}
-
-function getErrorMessage(error: unknown, fallback: string): string {
-  if (error instanceof Error && error.message.trim()) {
-    return error.message
-  }
-  return fallback
-}
-
-interface FilterState {
-  query: string
-  feedId: string
-  status: 'all' | FetchRunStatus
-  from: string
-  to: string
-}
-
-const DEFAULT_FILTERS: FilterState = {
-  query: '',
-  feedId: '',
-  status: 'all',
-  from: '',
-  to: '',
 }
 
 const EMPTY_HISTORY: ListFetchRunsResult = {
@@ -101,7 +52,9 @@ export function HistoryPage({
   const [history, setHistory] =
     React.useState<ListFetchRunsResult>(initialHistory)
   const [searchInput, setSearchInput] = React.useState('')
-  const [filters, setFilters] = React.useState<FilterState>(DEFAULT_FILTERS)
+  const [filters, setFilters] = React.useState<FetchRunFilterState>(
+    DEFAULT_FETCH_RUN_FILTERS,
+  )
   const [expandedRunIds, setExpandedRunIds] = React.useState<Set<number>>(
     () => new Set(),
   )
@@ -116,7 +69,7 @@ export function HistoryPage({
     filters.from !== '' ||
     filters.to !== ''
 
-  async function loadPage(nextFilters: FilterState, page: number) {
+  async function loadPage(nextFilters: FetchRunFilterState, page: number) {
     const requestId = ++requestSeqRef.current
     setIsLoading(true)
     setLoadError(null)
@@ -159,9 +112,9 @@ export function HistoryPage({
     })
   }
 
-  function updateFilter<K extends keyof FilterState>(
+  function updateFilter<K extends keyof FetchRunFilterState>(
     key: K,
-    value: FilterState[K],
+    value: FetchRunFilterState[K],
   ) {
     const nextFilters = { ...filters, [key]: value }
     setFilters(nextFilters)
@@ -175,8 +128,8 @@ export function HistoryPage({
 
   function handleClearFilters() {
     setSearchInput('')
-    setFilters(DEFAULT_FILTERS)
-    void loadPage(DEFAULT_FILTERS, 1)
+    setFilters(DEFAULT_FETCH_RUN_FILTERS)
+    void loadPage(DEFAULT_FETCH_RUN_FILTERS, 1)
   }
 
   return (
@@ -210,202 +163,25 @@ export function HistoryPage({
 
       <Card>
         <CardHeader className="border-b border-border">
-          <form
-            onSubmit={handleSearchSubmit}
-            className="flex flex-wrap items-center gap-2"
-          >
-            <div className="flex min-w-[200px] flex-1 items-center gap-1.5">
-              <input
-                id="history-search"
-                type="search"
-                aria-label="Search Fetch Runs"
-                value={searchInput}
-                onChange={(e) => setSearchInput(e.target.value)}
-                placeholder="Search Feed or error message..."
-                className={`${INPUT_CLASS} w-full`}
-              />
-              <Button type="submit" size="sm" disabled={isLoading}>
-                <Search />
-                Search
-              </Button>
-            </div>
-
-            <select
-              id="history-feed-filter"
-              aria-label="Feed"
-              className={`${INPUT_CLASS} w-auto max-w-[160px]`}
-              value={filters.feedId}
-              onChange={(e) => updateFilter('feedId', e.target.value)}
-            >
-                <option value="">All Feeds</option>
-                {feeds.map((feed) => (
-                  <option key={feed.id} value={String(feed.id)}>
-                    {feed.title}
-                  </option>
-                ))}
-              </select>
-
-              <select
-                id="history-status-filter"
-                aria-label="Status"
-                className={`${INPUT_CLASS} w-auto`}
-                value={filters.status}
-                onChange={(e) =>
-                  updateFilter(
-                    'status',
-                    e.target.value as 'all' | FetchRunStatus,
-                  )
-                }
-              >
-                <option value="all">All statuses</option>
-                <option value="success">success</option>
-                <option value="error">error</option>
-              </select>
-
-              <div className="flex items-center gap-1.5">
-                <span className="text-xs text-muted-foreground">From</span>
-                <input
-                  id="history-from-filter"
-                  type="date"
-                  aria-label="From"
-                  className={`${INPUT_CLASS} w-auto`}
-                  value={filters.from}
-                  onChange={(e) => updateFilter('from', e.target.value)}
-                />
-              </div>
-
-              <div className="flex items-center gap-1.5">
-                <span className="text-xs text-muted-foreground">To</span>
-                <input
-                  id="history-to-filter"
-                  type="date"
-                  aria-label="To"
-                  className={`${INPUT_CLASS} w-auto`}
-                  value={filters.to}
-                  onChange={(e) => updateFilter('to', e.target.value)}
-                />
-              </div>
-
-              {hasActiveFilters && (
-                <Button
-                  type="button"
-                  variant="outline"
-                  size="sm"
-                  onClick={handleClearFilters}
-                  disabled={isLoading}
-                >
-                  <X />
-                  Clear filters
-                </Button>
-              )}
-          </form>
+          <FetchRunFilterBar
+            searchInput={searchInput}
+            filters={filters}
+            feeds={feeds}
+            isLoading={isLoading}
+            hasActiveFilters={hasActiveFilters}
+            onSearchInputChange={setSearchInput}
+            onSearchSubmit={handleSearchSubmit}
+            onFilterChange={updateFilter}
+            onClearFilters={handleClearFilters}
+          />
         </CardHeader>
-        <DataTableShell
-          isEmpty={history.items.length === 0}
-          emptyMessage="No Fetch Runs found matching the current filters."
-          columns={HISTORY_TABLE_COLUMNS}
-        >
-                  {history.items.map((run) => {
-                    const hasError =
-                      run.status === 'error' || Boolean(run.errorMessage)
-                    const isExpanded = expandedRunIds.has(run.id)
-
-                    return (
-                      <React.Fragment key={run.id}>
-                        <tr className="border-b border-border last:border-b-0 hover:bg-muted/30">
-                          <td className="px-4 py-3 font-medium text-foreground">
-                            {run.feedTitle}
-                          </td>
-                          <td className="px-4 py-3">
-                            <Badge
-                              variant={
-                                run.status === 'error'
-                                  ? 'destructive'
-                                  : 'default'
-                              }
-                            >
-                              {run.status}
-                            </Badge>
-                          </td>
-                          <td className="px-4 py-3">
-                            <Badge variant="outline">{run.trigger}</Badge>
-                          </td>
-                          <td className="px-4 py-3 font-mono text-xs text-muted-foreground whitespace-nowrap">
-                            {formatGmt8Timestamp(run.startedAt, '—')}
-                          </td>
-                          <td className="px-4 py-3 font-mono text-xs text-muted-foreground whitespace-nowrap">
-                            {formatDuration(run.durationMs)}
-                          </td>
-                          <td className="px-4 py-3 text-right font-mono text-xs">
-                            {run.addedCount}
-                          </td>
-                          <td className="px-4 py-3 text-right font-mono text-xs text-muted-foreground">
-                            {run.skippedCount}
-                          </td>
-                          <td className="px-4 py-3 text-right">
-                            {hasError ? (
-                              <Button
-                                type="button"
-                                variant="outline"
-                                size="sm"
-                                aria-expanded={isExpanded}
-                                onClick={() => toggleExpandedRun(run.id)}
-                              >
-                                {isExpanded ? 'Hide error' : 'View error'}
-                              </Button>
-                            ) : (
-                              <span className="text-xs text-muted-foreground">
-                                —
-                              </span>
-                            )}
-                          </td>
-                        </tr>
-                        {hasError && isExpanded && (
-                          <tr className="border-b border-border bg-destructive/5 last:border-b-0">
-                            <td colSpan={8} className="px-4 py-3">
-                              <div className="border border-destructive/30 bg-background p-3">
-                                <div className="mb-1 text-xs font-medium uppercase tracking-wider text-destructive">
-                                  Error details
-                                </div>
-                                <pre className="whitespace-pre-wrap break-words font-mono text-xs text-foreground">
-                                  {run.errorMessage ?? 'Unknown error occurred.'}
-                                </pre>
-                              </div>
-                            </td>
-                          </tr>
-                        )}
-                      </React.Fragment>
-                    )
-                  })}
-        </DataTableShell>
-        {history.totalPages > 0 && (
-          <CardFooter className="flex flex-wrap items-center justify-between gap-4 border-t border-border pt-4">
-            <div className="text-xs text-muted-foreground">
-              Page {history.page} of {history.totalPages} · {history.pageSize}{' '}
-              per page
-            </div>
-            <div className="flex items-center gap-2">
-              <Button
-                type="button"
-                variant="outline"
-                size="sm"
-                disabled={isLoading || history.page <= 1}
-                onClick={() => void loadPage(filters, history.page - 1)}
-              >
-                Previous
-              </Button>
-              <Button
-                type="button"
-                variant="outline"
-                size="sm"
-                disabled={isLoading || history.page >= history.totalPages}
-                onClick={() => void loadPage(filters, history.page + 1)}
-              >
-                Next
-              </Button>
-            </div>
-          </CardFooter>
-        )}
+        <FetchRunTable
+          history={history}
+          expandedRunIds={expandedRunIds}
+          isLoading={isLoading}
+          onToggleExpandedRun={toggleExpandedRun}
+          onPageChange={(page) => void loadPage(filters, page)}
+        />
       </Card>
     </div>
   )
