@@ -12,9 +12,9 @@ import {
 import { fetchAndParseFeed, type FetchLike } from '@/lib/feed-fetcher'
 import { FeedNotFoundError, type FetchFeedFn } from './feeds-core'
 
-export type FetchRunTrigger = 'manual' | 'cron'
+type FetchRunTrigger = 'manual' | 'cron'
 
-export interface CollectFeedInput {
+interface CollectFeedInput {
   feedId: number
   trigger?: FetchRunTrigger
 }
@@ -43,7 +43,7 @@ export interface CollectionRepository {
   createFetchRun: (input: NewFetchRun) => Promise<FetchRun>
 }
 
-export interface CollectionDeps {
+interface CollectionDeps {
   repo: CollectionRepository
   fetchFeed?: FetchFeedFn
   fetch?: FetchLike

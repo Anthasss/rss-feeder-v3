@@ -3,11 +3,8 @@ import { authMiddleware } from './auth'
 import {
   collectFeed,
   createDrizzleCollectionRepository,
-  type CollectFeedResult,
 } from './collect-core'
 import { FeedValidationError } from './feeds-core'
-
-export type { CollectFeedResult }
 
 function assertPositiveFeedId(feedId: unknown): number {
   if (typeof feedId !== 'number' || !Number.isInteger(feedId) || feedId <= 0) {

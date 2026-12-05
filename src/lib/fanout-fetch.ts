@@ -2,7 +2,7 @@ import type { CollectFeedResult } from '@/server/collect-core'
 
 export const DEFAULT_FANOUT_CONCURRENCY = 4
 
-export type FeedFetchStatus = 'pending' | 'fetching' | 'succeeded' | 'failed'
+type FeedFetchStatus = 'pending' | 'fetching' | 'succeeded' | 'failed'
 
 export interface FanoutFeedTarget {
   id: number
@@ -20,7 +20,7 @@ export interface FeedFetchProgress {
   lastFetchedAt: Date | null
 }
 
-export interface FanoutFetchOptions {
+interface FanoutFetchOptions {
   concurrency?: number
   onProgress?: (
     progressById: Record<number, FeedFetchProgress>,

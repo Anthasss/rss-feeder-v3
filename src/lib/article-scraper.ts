@@ -3,12 +3,12 @@ import { extractPlainText } from './sanitize'
 import { assertSafeFeedUrl } from './ssrf'
 
 export const MAX_ARTICLE_INPUT_CHARS = 6000
-export const MIN_SCRAPED_TEXT_CHARS = 200
+const MIN_SCRAPED_TEXT_CHARS = 200
 const MIN_PARAGRAPH_CHARS = 40
 const DEFAULT_SCRAPE_TIMEOUT_MS = 10000
 const SCRAPE_USER_AGENT = 'Mozilla/5.0 (compatible; RSSFeedCollector/1.0)'
 
-export interface ScrapeArticleOptions {
+interface ScrapeArticleOptions {
   fetch?: FetchLike
   timeoutMs?: number
   signal?: AbortSignal

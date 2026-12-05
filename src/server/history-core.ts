@@ -5,7 +5,7 @@ import { parseGmt8DateBoundary } from '@/lib/date-time'
 export const FETCH_RUNS_PAGE_SIZE = 25
 
 export type FetchRunStatus = 'success' | 'error'
-export type FetchRunTrigger = 'manual' | 'cron'
+type FetchRunTrigger = 'manual' | 'cron'
 
 export interface ListFetchRunsInput {
   query?: string | null
@@ -55,13 +55,11 @@ export interface HistoryRepository {
   }>
 }
 
-export interface HistoryDeps {
+interface HistoryDeps {
   repo: HistoryRepository
 }
 
 export class HistoryValidationError extends Error {
-  readonly status = 400
-
   constructor(message: string) {
     super(message)
     this.name = 'HistoryValidationError'

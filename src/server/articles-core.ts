@@ -88,13 +88,11 @@ export interface ArticlesRepository {
   findArticleById: (id: number) => Promise<ArticleDetail | null>
 }
 
-export interface ArticlesDeps {
+interface ArticlesDeps {
   repo: ArticlesRepository
 }
 
 export class ArticleValidationError extends Error {
-  readonly status = 400
-
   constructor(message: string) {
     super(message)
     this.name = 'ArticleValidationError'
@@ -102,19 +100,17 @@ export class ArticleValidationError extends Error {
 }
 
 export class ArticleNotFoundError extends Error {
-  readonly status = 404
-
   constructor(id: number) {
     super(`Article ${id} was not found.`)
     this.name = 'ArticleNotFoundError'
   }
 }
 
-export function escapeLikePattern(value: string): string {
+function escapeLikePattern(value: string): string {
   return value.replace(/[\\%_]/g, (ch) => `\\${ch}`)
 }
 
-export function getArticleDateColumn(sortBy: ArticleSortField): SQL<Date> {
+function getArticleDateColumn(sortBy: ArticleSortField): SQL<Date> {
   return sortBy === 'collectedAt'
     ? sql<Date>`${articles.collectedAt}`
     : sql<Date>`COALESCE(${articles.publishedAt}, ${articles.collectedAt})`

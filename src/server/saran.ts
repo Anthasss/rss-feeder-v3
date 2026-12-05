@@ -9,19 +9,12 @@ import {
   listSaranPersonas,
   type GenerateArticleSaranResult,
   type ListSaranInput,
-  type ListSaranResult,
   type SaranItemDto,
-  type SaranListItem,
-  type SaranSortDirection,
 } from './saran-core'
 
 export type {
   GenerateArticleSaranResult,
-  ListSaranInput,
-  ListSaranResult,
   SaranItemDto,
-  SaranListItem,
-  SaranSortDirection,
 }
 
 export const listSaranFn = createServerFn({ method: 'GET' })
@@ -59,7 +52,7 @@ export const listPendingSaranArticleIdsFn = createServerFn({ method: 'GET' })
     return createDrizzleSaranRepository().listPendingArticleIds()
   })
 
-export interface GenerateArticleSaranInput {
+interface GenerateArticleSaranInput {
   articleId: number
   retry?: boolean
 }
