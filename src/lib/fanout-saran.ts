@@ -72,6 +72,95 @@ export const IDLE_SARAN_BATCH_PROGRESS: SaranBatchProgress = {
   rateLimitMessage: null,
 }
 
+const RATE_LIMIT_PAUSED_MESSAGE =
+  'Rate limit reached (429 RESOURCE_EXHAUSTED). Batch generation paused; already-saved Saran are preserved and remaining Articles remain pending.'
+
+function emitProgress(
+  progress: SaranBatchProgress,
+  onProgress?: (progress: SaranBatchProgress) => void,
+): void {
+  onProgress?.({ ...progress })
+}
+
+function createRunningProgress(articleIds: number[]): SaranBatchProgress {
+  return {
+    status: 'running',
+    total: articleIds.length,
+    processed: 0,
+    completedCount: 0,
+    noProblemCount: 0,
+    errorCount: 0,
+    remainingCount: articleIds.length,
+    currentArticleId: articleIds[0],
+    rateLimitMessage: null,
+  }
+}
+
+function stopIfAborted(
+  progress: SaranBatchProgress,
+  options: FanoutSaranOptions,
+): SaranBatchProgress | null {
+  if (!options.signal?.aborted) {
+    return null
+  }
+  progress.status = 'stopped'
+  progress.currentArticleId = null
+  emitProgress(progress, options.onProgress)
+  return { ...progress }
+}
+
+async function processFanoutArticle(
+  articleId: number,
+  progress: SaranBatchProgress,
+  generateArticleSaran: GenerateSaranInvoker,
+  options: FanoutSaranOptions,
+): Promise<'continue' | 'paused_rate_limit'> {
+  try {
+    const result = await generateArticleSaran(articleId)
+    if (result.status === 'no_problem') {
+      progress.noProblemCount += 1
+    } else {
+      progress.completedCount += 1
+    }
+    progress.processed += 1
+    progress.remainingCount = progress.total - progress.processed
+    options.onArticleDone?.(articleId, result)
+    emitProgress(progress, options.onProgress)
+    return 'continue'
+  } catch (error) {
+    if (isRateLimitError(error)) {
+      progress.status = 'paused_rate_limit'
+      progress.currentArticleId = null
+      progress.rateLimitMessage = RATE_LIMIT_PAUSED_MESSAGE
+      emitProgress(progress, options.onProgress)
+      return 'paused_rate_limit'
+    }
+
+    if (!isServiceUnavailableError(error)) {
+      progress.errorCount += 1
+      progress.processed += 1
+      progress.remainingCount = progress.total - progress.processed
+    }
+    emitProgress(progress, options.onProgress)
+    return 'continue'
+  }
+}
+
+async function waitForPacingAndCheckAbort(
+  idx: number,
+  total: number,
+  pacingMs: number,
+  sleep: (ms: number, signal?: AbortSignal) => Promise<void>,
+  progress: SaranBatchProgress,
+  options: FanoutSaranOptions,
+): Promise<SaranBatchProgress | null> {
+  if (idx >= total - 1 || pacingMs <= 0) {
+    return null
+  }
+  await sleep(pacingMs, options.signal)
+  return stopIfAborted(progress, options)
+}
+
 /**
  * Sequentially processes pending Article IDs one at a time with rate-limit pacing,
  * stopping immediately if Gemini returns 429 / RESOURCE_EXHAUSTED.
@@ -87,92 +176,56 @@ export async function fanoutGenerateSaran(
       ...IDLE_SARAN_BATCH_PROGRESS,
       status: 'completed',
     }
-    options.onProgress?.({ ...empty })
+    emitProgress(empty, options.onProgress)
     return empty
   }
 
   const pacingMs = Math.max(0, options.pacingMs ?? DEFAULT_SARAN_PACING_MS)
   const sleep = options.sleep ?? defaultSleep
+  const progress = createRunningProgress(articleIds)
 
-  const progress: SaranBatchProgress = {
-    status: 'running',
-    total,
-    processed: 0,
-    completedCount: 0,
-    noProblemCount: 0,
-    errorCount: 0,
-    remainingCount: total,
-    currentArticleId: articleIds[0],
-    rateLimitMessage: null,
-  }
-
-  options.onProgress?.({ ...progress })
-
-  const stopIfAborted = (): SaranBatchProgress | null => {
-    if (!options.signal?.aborted) {
-      return null
-    }
-    progress.status = 'stopped'
-    progress.currentArticleId = null
-    options.onProgress?.({ ...progress })
-    return { ...progress }
-  }
+  emitProgress(progress, options.onProgress)
 
   for (let idx = 0; idx < total; idx += 1) {
-    const stoppedBeforeArticle = stopIfAborted()
+    const stoppedBeforeArticle = stopIfAborted(progress, options)
     if (stoppedBeforeArticle) {
       return stoppedBeforeArticle
     }
 
     const articleId = articleIds[idx]
     progress.currentArticleId = articleId
-    options.onProgress?.({ ...progress })
+    emitProgress(progress, options.onProgress)
 
-    try {
-      const result = await generateArticleSaran(articleId)
-      if (result.status === 'no_problem') {
-        progress.noProblemCount += 1
-      } else {
-        progress.completedCount += 1
-      }
-      progress.processed += 1
-      progress.remainingCount = total - progress.processed
-      options.onArticleDone?.(articleId, result)
-      options.onProgress?.({ ...progress })
-    } catch (error) {
-      if (isRateLimitError(error)) {
-        progress.status = 'paused_rate_limit'
-        progress.currentArticleId = null
-        progress.rateLimitMessage =
-          'Rate limit reached (429 RESOURCE_EXHAUSTED). Batch generation paused; already-saved Saran are preserved and remaining Articles remain pending.'
-        options.onProgress?.({ ...progress })
-        return { ...progress }
-      }
-
-      if (!isServiceUnavailableError(error)) {
-        progress.errorCount += 1
-        progress.processed += 1
-        progress.remainingCount = total - progress.processed
-      }
-      options.onProgress?.({ ...progress })
+    const outcome = await processFanoutArticle(
+      articleId,
+      progress,
+      generateArticleSaran,
+      options,
+    )
+    if (outcome === 'paused_rate_limit') {
+      return { ...progress }
     }
 
-    const stoppedAfterArticle = stopIfAborted()
+    const stoppedAfterArticle = stopIfAborted(progress, options)
     if (stoppedAfterArticle) {
       return stoppedAfterArticle
     }
 
-    if (idx < total - 1 && pacingMs > 0) {
-      await sleep(pacingMs, options.signal)
-      const stoppedAfterSleep = stopIfAborted()
-      if (stoppedAfterSleep) {
-        return stoppedAfterSleep
-      }
+    const stoppedAfterSleep = await waitForPacingAndCheckAbort(
+      idx,
+      total,
+      pacingMs,
+      sleep,
+      progress,
+      options,
+    )
+    if (stoppedAfterSleep) {
+      return stoppedAfterSleep
     }
   }
 
   progress.status = 'completed'
   progress.currentArticleId = null
-  options.onProgress?.({ ...progress })
+  emitProgress(progress, options.onProgress)
   return { ...progress }
 }

@@ -898,4 +898,60 @@ describe('cron-core', () => {
     expect(articles.find((a) => a.id === 2)?.saranStatus).toBe('completed')
     expect(articles.find((a) => a.id === 1)?.saranStatus).toBe('completed')
   })
+
+  it('skips Saran generation when saranBatchLimit is 0 and returns stoppedReason completed', async () => {
+    const pendingArticle = makeArticle({
+      id: 1,
+      externalId: 'limit-zero-1',
+      saranStatus: 'pending',
+    })
+    const { repo, articles } = createInMemoryCronRepo([], [pendingArticle])
+    const generateSaran = vi.fn<GenerateSaranFn>()
+
+    const summary = await runCronFetch({
+      repo,
+      generateSaran,
+      saranBatchLimit: 0,
+    })
+
+    expect(summary.saran).toEqual({
+      attemptedCount: 0,
+      completedCount: 0,
+      noProblemCount: 0,
+      errorCount: 0,
+      generatedSaranCount: 0,
+      stoppedReason: 'completed',
+    })
+    expect(generateSaran).not.toHaveBeenCalled()
+    expect(articles[0]?.saranStatus).toBe('pending')
+  })
+
+  it('returns stoppedReason missing_api_key when GEMINI_API_KEY and generateSaran are absent', async () => {
+    const prevApiKey = process.env.GEMINI_API_KEY
+    delete process.env.GEMINI_API_KEY
+    try {
+      const pendingArticle = makeArticle({
+        id: 1,
+        externalId: 'missing-key-1',
+        saranStatus: 'pending',
+      })
+      const { repo, articles } = createInMemoryCronRepo([], [pendingArticle])
+
+      const summary = await runCronFetch({ repo })
+
+      expect(summary.saran).toEqual({
+        attemptedCount: 0,
+        completedCount: 0,
+        noProblemCount: 0,
+        errorCount: 0,
+        generatedSaranCount: 0,
+        stoppedReason: 'missing_api_key',
+      })
+      expect(articles[0]?.saranStatus).toBe('pending')
+    } finally {
+      if (prevApiKey !== undefined) {
+        process.env.GEMINI_API_KEY = prevApiKey
+      }
+    }
+  })
 })
