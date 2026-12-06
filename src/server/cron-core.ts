@@ -182,6 +182,9 @@ async function runCronSaranBatch(
   cronStartedAtMs: number,
 ): Promise<CronSaranSummary> {
   if (!deps.generateSaran && !process.env.GEMINI_API_KEY) {
+    console.warn(
+      '[cron] Skipping Saran generation: GEMINI_API_KEY is not set',
+    )
     return createEmptyCronSaranSummary('missing_api_key')
   }
 

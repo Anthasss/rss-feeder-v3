@@ -929,6 +929,7 @@ describe('cron-core', () => {
   it('returns stoppedReason missing_api_key when GEMINI_API_KEY and generateSaran are absent', async () => {
     const prevApiKey = process.env.GEMINI_API_KEY
     delete process.env.GEMINI_API_KEY
+    const warnSpy = vi.spyOn(console, 'warn').mockImplementation(() => {})
     try {
       const pendingArticle = makeArticle({
         id: 1,
@@ -948,7 +949,11 @@ describe('cron-core', () => {
         stoppedReason: 'missing_api_key',
       })
       expect(articles[0]?.saranStatus).toBe('pending')
+      expect(warnSpy).toHaveBeenCalledWith(
+        '[cron] Skipping Saran generation: GEMINI_API_KEY is not set',
+      )
     } finally {
+      warnSpy.mockRestore()
       if (prevApiKey !== undefined) {
         process.env.GEMINI_API_KEY = prevApiKey
       }
