@@ -28,10 +28,8 @@ type JsonValue =
   | JsonValue[]
   | { [key: string]: JsonValue }
 
-type Hyperparameters = Record<string, JsonValue>
-
 export interface TopicRunDetail extends TopicRunSummary {
-  hyperparameters: Hyperparameters
+  hyperparameters: JsonValue
   topics: Topic[]
 }
 
@@ -75,11 +73,8 @@ export class TopicRunsValidationError extends Error {
   }
 }
 
-function toHyperparameters(value: unknown): Hyperparameters {
-  if (typeof value === 'object' && value !== null && !Array.isArray(value)) {
-    return value as Hyperparameters
-  }
-  return {}
+function toHyperparameters(value: unknown): JsonValue {
+  return (value ?? null) as JsonValue
 }
 
 export function createDrizzleTopicRunsRepository(

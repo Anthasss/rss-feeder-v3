@@ -28,7 +28,7 @@ vi.mock('@/server/topic-runs', () => ({
   getTopicRunFn: (opts?: { data?: unknown }) => mockGetTopicRunFn(opts?.data),
 }))
 
-import { TopicsPage } from './topics'
+import { TopicsPage, parseTopicRunSearch } from './topics'
 
 function makeRun(overrides: Partial<TopicRunSummary> = {}): TopicRunSummary {
   return {
@@ -487,5 +487,53 @@ describe('TopicsPage', () => {
 
     expect(screen.getByText(/no topic runs yet/i)).toBeInTheDocument()
     expect(mockGetTopicRunFn).not.toHaveBeenCalled()
+  })
+
+  it('validates the ?run= search param and keeps invalid values for the not-found state', () => {
+    expect(parseTopicRunSearch({ run: '5' })).toEqual({ run: 5 })
+    expect(parseTopicRunSearch({ run: 5 })).toEqual({ run: 5 })
+    expect(parseTopicRunSearch({ run: 'abc' })).toEqual({ invalidRun: 'abc' })
+    expect(parseTopicRunSearch({ run: '-1' })).toEqual({ invalidRun: '-1' })
+    expect(parseTopicRunSearch({})).toEqual({})
+  })
+
+  it('shows a not-found state for an invalid ?run= value instead of auto-selecting', () => {
+    const runs = [makeRun({ id: 2 }), makeRun({ id: 1 })]
+
+    render(<TopicsPage initialRuns={makeListResult(runs)} invalidRun="abc" />)
+
+    expect(screen.getByText(/not a valid Topic Run id/i)).toBeInTheDocument()
+    expect(mockGetTopicRunFn).not.toHaveBeenCalled()
+  })
+
+  it('does not re-fetch a ?run= that the loader already resolved as missing', () => {
+    render(
+      <TopicsPage
+        initialRuns={makeListResult([makeRun({ id: 2 })])}
+        runId={99}
+        requestedRunId={99}
+        initialRun={null}
+      />,
+    )
+
+    expect(screen.getByText(/topic run not found/i)).toBeInTheDocument()
+    expect(mockGetTopicRunFn).not.toHaveBeenCalled()
+  })
+
+  it('falls back to raw JSON when hyperparameters are not a plain object', () => {
+    render(
+      <TopicsPage
+        initialRuns={makeListResult([makeRun({ id: 7 })])}
+        runId={7}
+        initialRun={makeDetail({ id: 7, hyperparameters: ['legacy', 1] })}
+      />,
+    )
+
+    const metadata = screen.getByRole('region', {
+      name: /topic run metadata/i,
+    })
+    expect(
+      within(metadata).getByText(/\[\s*"legacy",\s*1\s*\]/),
+    ).toBeInTheDocument()
   })
 })

@@ -45,20 +45,18 @@ export function TopicRunSidebar({
                   aria-pressed={isSelected}
                   onClick={() => onSelectRun(run.id)}
                   className={cn(
-                    'flex w-full flex-col gap-1 border-l-2 px-5 py-3 text-left text-sm transition-colors',
+                    'flex w-full flex-wrap items-baseline gap-x-3 gap-y-1 border-l-2 px-5 py-3 text-left text-xs transition-colors',
                     isSelected
                       ? 'border-primary bg-secondary text-foreground'
                       : 'border-transparent text-muted-foreground hover:bg-secondary/40 hover:text-foreground',
                   )}
                 >
-                  <span className="font-mono text-xs">
+                  <span className="font-mono">
                     {formatGmt8Timestamp(run.createdAt)}
                   </span>
-                  <span className="flex flex-wrap items-center gap-x-3 gap-y-1 text-xs">
-                    <span>{run.saranCount} Saran</span>
-                    <span>
-                      {run.numTopics} {run.numTopics === 1 ? 'topic' : 'topics'}
-                    </span>
+                  <span>{run.saranCount} Saran</span>
+                  <span>
+                    {run.numTopics} {run.numTopics === 1 ? 'topic' : 'topics'}
                   </span>
                 </button>
               </li>

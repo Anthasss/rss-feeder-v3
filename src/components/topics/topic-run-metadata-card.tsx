@@ -67,7 +67,11 @@ function MetadataItem({ label, value }: { label: string; value: string }) {
 }
 
 export function TopicRunMetadataCard({ run }: { run: TopicRunDetail }) {
-  const hyperparameterEntries = Object.entries(run.hyperparameters)
+  const hyperparameters = run.hyperparameters
+  const isHyperparametersObject = isPlainObject(hyperparameters)
+  const hyperparameterEntries = isHyperparametersObject
+    ? Object.entries(hyperparameters)
+    : []
 
   return (
     <Card role="region" aria-label="Topic Run metadata">
@@ -98,7 +102,11 @@ export function TopicRunMetadataCard({ run }: { run: TopicRunDetail }) {
             Hyperparameters
           </h2>
 
-          {hyperparameterEntries.length === 0 ? (
+          {!isHyperparametersObject ? (
+            <pre className="overflow-x-auto bg-secondary/40 p-3 font-mono text-xs">
+              {JSON.stringify(hyperparameters, null, 2)}
+            </pre>
+          ) : hyperparameterEntries.length === 0 ? (
             <p className="text-sm text-muted-foreground">
               No hyperparameters recorded.
             </p>

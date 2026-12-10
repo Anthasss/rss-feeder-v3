@@ -21,6 +21,7 @@ import {
 
 interface TopicRunSearch {
   run?: number
+  invalidRun?: string
 }
 
 function parseRunSearchParam(value: unknown): number | undefined {
@@ -33,11 +34,20 @@ function parseRunSearchParam(value: unknown): number | undefined {
   return undefined
 }
 
+export function parseTopicRunSearch(
+  search: Record<string, unknown>,
+): TopicRunSearch {
+  const raw = search.run
+  if (raw === undefined || raw === null) {
+    return {}
+  }
+  const run = parseRunSearchParam(raw)
+  return run === undefined ? { invalidRun: String(raw) } : { run }
+}
+
 export const Route = createFileRoute('/topics')({
-  validateSearch: (search: Record<string, unknown>): TopicRunSearch => {
-    const run = parseRunSearchParam(search.run)
-    return run === undefined ? {} : { run }
-  },
+  validateSearch: (search: Record<string, unknown>): TopicRunSearch =>
+    parseTopicRunSearch(search),
   loaderDeps: ({ search }) => ({ run: search.run }),
   loader: async ({ deps }) => {
     const initialRuns = await listTopicRunsFn({ data: { page: 1 } })
@@ -45,21 +55,23 @@ export const Route = createFileRoute('/topics')({
       deps.run !== undefined
         ? await getTopicRunFn({ data: { runId: deps.run } })
         : null
-    return { initialRuns, initialRun }
+    return { initialRuns, initialRun, requestedRunId: deps.run }
   },
   component: TopicsRouteComponent,
 })
 
 function TopicsRouteComponent() {
-  const { initialRuns, initialRun } = Route.useLoaderData()
-  const { run } = Route.useSearch()
+  const { initialRuns, initialRun, requestedRunId } = Route.useLoaderData()
+  const { run, invalidRun } = Route.useSearch()
   const navigate = Route.useNavigate()
 
   return (
     <TopicsPage
       initialRuns={initialRuns}
       initialRun={initialRun}
+      requestedRunId={requestedRunId}
       runId={run}
+      invalidRun={invalidRun}
       onSelectRun={(runId) => {
         void navigate({ search: { run: runId } })
       }}
@@ -78,14 +90,18 @@ const EMPTY_TOPIC_RUNS: ListTopicRunsResult = {
 interface TopicsPageProps {
   initialRuns?: ListTopicRunsResult
   initialRun?: TopicRunDetail | null
+  requestedRunId?: number
   runId?: number
+  invalidRun?: string
   onSelectRun?: (runId: number) => void
 }
 
 export function TopicsPage({
   initialRuns = EMPTY_TOPIC_RUNS,
   initialRun = null,
+  requestedRunId,
   runId,
+  invalidRun,
   onSelectRun,
 }: TopicsPageProps) {
   const [runs, setRuns] = React.useState(initialRuns)
@@ -97,9 +113,14 @@ export function TopicsPage({
   )
   const [isLoadingRun, setIsLoadingRun] = React.useState(false)
   const [isLoadingMore, setIsLoadingMore] = React.useState(false)
-  const [notFoundRunId, setNotFoundRunId] = React.useState<number | null>(null)
+  const [notFoundRunId, setNotFoundRunId] = React.useState<number | null>(
+    requestedRunId !== undefined && initialRun === null ? requestedRunId : null,
+  )
   const [loadError, setLoadError] = React.useState<string | null>(null)
   const requestSeqRef = React.useRef(0)
+  const resolvedRunIdRef = React.useRef<number | undefined>(
+    requestedRunId ?? initialRun?.id,
+  )
   const onSelectRunRef = React.useRef(onSelectRun)
   onSelectRunRef.current = onSelectRun
 
@@ -112,6 +133,7 @@ export function TopicsPage({
   React.useEffect(() => {
     if (
       runId === undefined &&
+      invalidRun === undefined &&
       selectedRunId === undefined &&
       runs.items.length > 0
     ) {
@@ -119,7 +141,7 @@ export function TopicsPage({
       setSelectedRunId(newestId)
       onSelectRunRef.current?.(newestId)
     }
-  }, [runId, selectedRunId, runs])
+  }, [runId, invalidRun, selectedRunId, runs])
 
   const fetchRun = React.useCallback((runIdToFetch: number) => {
     const requestId = ++requestSeqRef.current
@@ -130,6 +152,7 @@ export function TopicsPage({
     return getTopicRunFn({ data: { runId: runIdToFetch } })
       .then((run) => {
         if (requestId === requestSeqRef.current) {
+          resolvedRunIdRef.current = runIdToFetch
           setSelectedRun(run)
           setNotFoundRunId(run ? null : runIdToFetch)
         }
@@ -147,11 +170,11 @@ export function TopicsPage({
   }, [])
 
   React.useEffect(() => {
-    if (selectedRunId === undefined || selectedRun?.id === selectedRunId) {
+    if (selectedRunId === undefined || selectedRunId === resolvedRunIdRef.current) {
       return
     }
     void fetchRun(selectedRunId)
-  }, [selectedRunId, selectedRun?.id, fetchRun])
+  }, [selectedRunId, fetchRun])
 
   function handleSelectRun(id: number) {
     setSelectedRunId(id)
@@ -185,6 +208,71 @@ export function TopicsPage({
     } finally {
       setIsLoadingMore(false)
     }
+  }
+
+  function renderMainContent() {
+    if (runs.items.length === 0) {
+      return (
+        <Card>
+          <CardHeader>
+            <CardTitle>No Topic Runs yet</CardTitle>
+            <CardDescription>
+              Run the topic-modeling notebook to save a Topic Run. It will
+              appear here once saved.
+            </CardDescription>
+          </CardHeader>
+        </Card>
+      )
+    }
+
+    if (invalidRun !== undefined) {
+      return (
+        <Card>
+          <CardHeader>
+            <CardTitle>Topic Run not found</CardTitle>
+            <CardDescription>
+              The value <span className="font-mono">{invalidRun}</span> is not a
+              valid Topic Run id. Choose a run from the sidebar.
+            </CardDescription>
+          </CardHeader>
+        </Card>
+      )
+    }
+
+    if (notFoundRunId !== null && notFoundRunId === selectedRunId) {
+      return (
+        <Card>
+          <CardHeader>
+            <CardTitle>Topic Run not found</CardTitle>
+            <CardDescription>
+              Topic Run #{notFoundRunId} does not exist. It may have been
+              deleted. Choose another run from the sidebar.
+            </CardDescription>
+          </CardHeader>
+        </Card>
+      )
+    }
+
+    if (selectedRun) {
+      return (
+        <>
+          <TopicRunMetadataCard run={selectedRun} />
+          <TopicMethodSections topics={selectedRun.topics} />
+        </>
+      )
+    }
+
+    return (
+      <Card>
+        <CardHeader>
+          <CardDescription>
+            {isLoadingRun
+              ? 'Loading Topic Run...'
+              : 'Select a Topic Run to view its metadata.'}
+          </CardDescription>
+        </CardHeader>
+      </Card>
+    )
   }
 
   return (
@@ -231,44 +319,7 @@ export function TopicsPage({
           onLoadMore={() => void handleLoadMore()}
         />
 
-        <div className="min-w-0 space-y-4">
-          {runs.items.length === 0 ? (
-            <Card>
-              <CardHeader>
-                <CardTitle>No Topic Runs yet</CardTitle>
-                <CardDescription>
-                  Run the topic-modeling notebook to save a Topic Run. It will
-                  appear here once saved.
-                </CardDescription>
-              </CardHeader>
-            </Card>
-          ) : notFoundRunId !== null && notFoundRunId === selectedRunId ? (
-            <Card>
-              <CardHeader>
-                <CardTitle>Topic Run not found</CardTitle>
-                <CardDescription>
-                  Topic Run #{notFoundRunId} does not exist. It may have been
-                  deleted. Choose another run from the sidebar.
-                </CardDescription>
-              </CardHeader>
-            </Card>
-          ) : selectedRun ? (
-            <>
-              <TopicRunMetadataCard run={selectedRun} />
-              <TopicMethodSections topics={selectedRun.topics} />
-            </>
-          ) : (
-            <Card>
-              <CardHeader>
-                <CardDescription>
-                  {isLoadingRun
-                    ? 'Loading Topic Run...'
-                    : 'Select a Topic Run to view its metadata.'}
-                </CardDescription>
-              </CardHeader>
-            </Card>
-          )}
-        </div>
+        <div className="min-w-0 space-y-4">{renderMainContent()}</div>
       </div>
     </div>
   )
