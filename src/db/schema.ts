@@ -1,8 +1,10 @@
 import { relations } from 'drizzle-orm'
 import {
   boolean,
+  doublePrecision,
   index,
   integer,
+  jsonb,
   pgEnum,
   pgTable,
   serial,
@@ -26,6 +28,12 @@ export const saranStatusEnum = pgEnum('saran_status', [
   'completed',
   'no_problem',
   'error',
+])
+
+export const topicMethodEnum = pgEnum('topic_method', [
+  'lda',
+  'lda_ga',
+  'full_llm',
 ])
 
 export const feeds = pgTable('feeds', {
@@ -119,6 +127,48 @@ export const saran = pgTable(
   (table) => [index('saran_article_id_idx').on(table.articleId)],
 )
 
+export const topicRuns = pgTable(
+  'topic_runs',
+  {
+    id: serial('id').primaryKey(),
+    createdAt: timestamp('created_at', { withTimezone: true })
+      .notNull()
+      .defaultNow(),
+    saranCount: integer('saran_count').notNull(),
+    numTopics: integer('num_topics').notNull(),
+    nTopWords: integer('n_top_words').notNull(),
+    llmModel: text('llm_model').notNull(),
+    hyperparameters: jsonb('hyperparameters').notNull(),
+  },
+  (table) => [index('topic_runs_created_at_idx').on(table.createdAt)],
+)
+
+export const topics = pgTable(
+  'topics',
+  {
+    id: serial('id').primaryKey(),
+    runId: integer('run_id')
+      .notNull()
+      .references(() => topicRuns.id, { onDelete: 'cascade' }),
+    method: topicMethodEnum('method').notNull(),
+    topicIndex: integer('topic_index').notNull(),
+    label: text('label').notNull(),
+    interpretation: text('interpretation').notNull(),
+    keywords: text('keywords').array().notNull(),
+    coherenceScore: doublePrecision('coherence_score'),
+    docCount: integer('doc_count'),
+  },
+  (table) => [
+    unique('topics_run_id_method_topic_index_unique').on(
+      table.runId,
+      table.method,
+      table.topicIndex,
+    ),
+    index('topics_run_id_idx').on(table.runId),
+    index('topics_method_idx').on(table.method),
+  ],
+)
+
 export const feedsRelations = relations(feeds, ({ many }) => ({
   articles: many(articles),
   fetchRuns: many(fetchRuns),
@@ -146,6 +196,17 @@ export const saranRelations = relations(saran, ({ one }) => ({
   }),
 }))
 
+export const topicRunsRelations = relations(topicRuns, ({ many }) => ({
+  topics: many(topics),
+}))
+
+export const topicsRelations = relations(topics, ({ one }) => ({
+  topicRun: one(topicRuns, {
+    fields: [topics.runId],
+    references: [topicRuns.id],
+  }),
+}))
+
 export type Feed = typeof feeds.$inferSelect
 export type NewFeed = typeof feeds.$inferInsert
 
@@ -158,3 +219,10 @@ export type NewFetchRun = typeof fetchRuns.$inferInsert
 export type Saran = typeof saran.$inferSelect
 export type NewSaran = typeof saran.$inferInsert
 export type SaranStatus = (typeof saranStatusEnum.enumValues)[number]
+
+export type TopicRun = typeof topicRuns.$inferSelect
+export type NewTopicRun = typeof topicRuns.$inferInsert
+export type TopicMethod = (typeof topicMethodEnum.enumValues)[number]
+
+export type Topic = typeof topics.$inferSelect
+export type NewTopic = typeof topics.$inferInsert

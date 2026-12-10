@@ -19,3 +19,11 @@ _Avoid_: Sync, job, crawl, scrape
 **Saran**:
 A citizen-style suggestion paired with the underlying public problem and a verbatim quote, derived from an **Article** for the suggestion-box dataset.
 _Avoid_: Suggestion, recommendation, comment, feedback
+
+**Topic Run**:
+A recorded execution of the topic-modeling notebook over a snapshot of **Saran**, capturing its parameters and the interpreted **Topics** produced by every method in that execution.
+_Avoid_: Experiment, job, execution
+
+**Topic**:
+A numbered cluster of keywords produced by one modeling method within a **Topic Run**, paired with its LLM-generated label, one-sentence interpretation, and optional coherence and document-count metrics.
+_Avoid_: Cluster, theme, category

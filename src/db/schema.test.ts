@@ -8,6 +8,9 @@ import {
   fetchRuns,
   saran,
   saranStatusEnum,
+  topicMethodEnum,
+  topicRuns,
+  topics,
 } from './schema'
 
 describe('Database schema', () => {
@@ -129,5 +132,83 @@ describe('Database schema', () => {
 
     const indexNames = config.indexes.map((idx) => idx.config.name)
     expect(indexNames).toContain('saran_article_id_idx')
+  })
+
+  it('defines topic_runs table with run metadata and created_at index', () => {
+    const config = getTableConfig(topicRuns)
+    expect(config.name).toBe('topic_runs')
+
+    const columnNames = config.columns.map((c) => c.name)
+    expect(columnNames).toEqual([
+      'id',
+      'created_at',
+      'saran_count',
+      'num_topics',
+      'n_top_words',
+      'llm_model',
+      'hyperparameters',
+    ])
+
+    const createdAt = config.columns.find((c) => c.name === 'created_at')
+    expect(createdAt?.notNull).toBe(true)
+    expect(createdAt?.hasDefault).toBe(true)
+
+    const notNullColumns = config.columns
+      .filter((c) => c.notNull)
+      .map((c) => c.name)
+    expect(notNullColumns).toEqual(columnNames)
+
+    const indexNames = config.indexes.map((idx) => idx.config.name)
+    expect(indexNames).toContain('topic_runs_created_at_idx')
+  })
+
+  it('defines topics table with method enum, cascade FK, unique topic key, and indexes', () => {
+    const config = getTableConfig(topics)
+    expect(config.name).toBe('topics')
+
+    const columnNames = config.columns.map((c) => c.name)
+    expect(columnNames).toEqual([
+      'id',
+      'run_id',
+      'method',
+      'topic_index',
+      'label',
+      'interpretation',
+      'keywords',
+      'coherence_score',
+      'doc_count',
+    ])
+
+    expect(topicMethodEnum.enumValues).toEqual(['lda', 'lda_ga', 'full_llm'])
+
+    const methodColumn = config.columns.find((c) => c.name === 'method')
+    expect(methodColumn?.notNull).toBe(true)
+
+    const keywordsColumn = config.columns.find((c) => c.name === 'keywords')
+    expect(keywordsColumn?.notNull).toBe(true)
+    expect(keywordsColumn?.columnType).toBe('PgArray')
+
+    const coherenceColumn = config.columns.find(
+      (c) => c.name === 'coherence_score',
+    )
+    expect(coherenceColumn?.notNull).toBe(false)
+
+    const docCountColumn = config.columns.find((c) => c.name === 'doc_count')
+    expect(docCountColumn?.notNull).toBe(false)
+
+    expect(config.foreignKeys).toHaveLength(1)
+    expect(config.foreignKeys[0]?.onDelete).toBe('cascade')
+    expect(
+      config.foreignKeys[0]?.reference().foreignColumns.map((c) => c.name),
+    ).toEqual(['id'])
+
+    const uniqueKeys = config.uniqueConstraints.map((u) =>
+      u.columns.map((c) => c.name),
+    )
+    expect(uniqueKeys).toContainEqual(['run_id', 'method', 'topic_index'])
+
+    const indexNames = config.indexes.map((idx) => idx.config.name)
+    expect(indexNames).toContain('topics_run_id_idx')
+    expect(indexNames).toContain('topics_method_idx')
   })
 })
