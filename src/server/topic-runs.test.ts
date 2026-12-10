@@ -1,0 +1,213 @@
+import { describe, expect, it } from 'vitest'
+import type { Topic, TopicRun } from '@/db/schema'
+import {
+  TOPIC_RUNS_PAGE_SIZE,
+  TopicRunsValidationError,
+  getTopicRun,
+  listTopicRuns,
+  type TopicRunDetail,
+  type TopicRunSummary,
+  type TopicRunsRepository,
+} from './topic-runs-core'
+
+function makeTopicRun(overrides: Partial<TopicRun> = {}): TopicRun {
+  return {
+    id: 1,
+    createdAt: new Date('2026-01-10T12:00:00.000Z'),
+    saranCount: 120,
+    numTopics: 10,
+    nTopWords: 5,
+    llmModel: 'gemini-3.5-flash-lite',
+    hyperparameters: { jumlah_topik: 10, alpha: 0.1 },
+    ...overrides,
+  }
+}
+
+function makeTopic(overrides: Partial<Topic> = {}): Topic {
+  return {
+    id: 1,
+    runId: 1,
+    method: 'lda',
+    topicIndex: 1,
+    label: 'Topic 1',
+    interpretation: 'Interpretation 1',
+    keywords: ['warga', 'jalan'],
+    coherenceScore: 0.42,
+    docCount: 12,
+    ...overrides,
+  }
+}
+
+function toSummary(run: TopicRun): TopicRunSummary {
+  return {
+    id: run.id,
+    createdAt: run.createdAt,
+    saranCount: run.saranCount,
+    numTopics: run.numTopics,
+    nTopWords: run.nTopWords,
+    llmModel: run.llmModel,
+  }
+}
+
+function createInMemoryTopicRunsRepo(
+  runs: TopicRun[] = [],
+  topicRows: Topic[] = [],
+): TopicRunsRepository {
+  return {
+    async listTopicRuns({ limit, offset }) {
+      const sorted = [...runs].sort((a, b) => {
+        const timeDiff = b.createdAt.getTime() - a.createdAt.getTime()
+        return timeDiff !== 0 ? timeDiff : b.id - a.id
+      })
+      return {
+        items: sorted.slice(offset, offset + limit).map(toSummary),
+        totalCount: sorted.length,
+      }
+    },
+    async getTopicRun(runId) {
+      const run = runs.find((candidate) => candidate.id === runId)
+      if (!run) {
+        return null
+      }
+      const detail: TopicRunDetail = {
+        ...toSummary(run),
+        hyperparameters: run.hyperparameters as TopicRunDetail['hyperparameters'],
+        topics: topicRows.filter((topic) => topic.runId === runId),
+      }
+      return detail
+    },
+  }
+}
+
+describe('listTopicRuns', () => {
+  it('returns Topic Runs ordered newest-first with an id tie-break', async () => {
+    const sharedTime = new Date('2026-01-10T00:00:00.000Z')
+    const runs = [
+      makeTopicRun({ id: 1, createdAt: sharedTime, saranCount: 10 }),
+      makeTopicRun({
+        id: 2,
+        createdAt: new Date('2026-01-11T08:30:00.000Z'),
+        saranCount: 20,
+      }),
+      makeTopicRun({ id: 3, createdAt: sharedTime, saranCount: 30 }),
+    ]
+
+    const result = await listTopicRuns({}, { repo: createInMemoryTopicRunsRepo(runs) })
+
+    expect(result.items.map((run) => run.id)).toEqual([2, 3, 1])
+    expect(result.items[0]).toMatchObject({
+      id: 2,
+      saranCount: 20,
+      numTopics: 10,
+      nTopWords: 5,
+      llmModel: 'gemini-3.5-flash-lite',
+      createdAt: new Date('2026-01-11T08:30:00.000Z'),
+    })
+    expect(result.items[0]).not.toHaveProperty('hyperparameters')
+    expect(result.items[0]).not.toHaveProperty('topics')
+  })
+
+  it('returns an empty list with zero total pages when no Topic Run exists', async () => {
+    const result = await listTopicRuns({}, { repo: createInMemoryTopicRunsRepo() })
+
+    expect(result).toEqual({
+      items: [],
+      totalCount: 0,
+      page: 1,
+      pageSize: TOPIC_RUNS_PAGE_SIZE,
+      totalPages: 0,
+    })
+  })
+
+  it('paginates at 25 Topic Runs per page with total count and page metadata', async () => {
+    const runs = Array.from({ length: 30 }, (_, index) =>
+      makeTopicRun({
+        id: index + 1,
+        createdAt: new Date(Date.UTC(2026, 0, 1, 0, index, 0)),
+      }),
+    )
+    const repo = createInMemoryTopicRunsRepo(runs)
+
+    const page1 = await listTopicRuns({ page: 1 }, { repo })
+    expect(page1.totalCount).toBe(30)
+    expect(page1.page).toBe(1)
+    expect(page1.pageSize).toBe(25)
+    expect(page1.totalPages).toBe(2)
+    expect(page1.items).toHaveLength(25)
+    expect(page1.items[0]?.id).toBe(30)
+    expect(page1.items[24]?.id).toBe(6)
+
+    const page2 = await listTopicRuns({ page: 2 }, { repo })
+    expect(page2.totalCount).toBe(30)
+    expect(page2.page).toBe(2)
+    expect(page2.pageSize).toBe(25)
+    expect(page2.totalPages).toBe(2)
+    expect(page2.items).toHaveLength(5)
+    expect(page2.items[0]?.id).toBe(5)
+    expect(page2.items[4]?.id).toBe(1)
+  })
+
+  it('rejects page values that are not positive integers', async () => {
+    const repo = createInMemoryTopicRunsRepo()
+
+    await expect(listTopicRuns({ page: 0 }, { repo })).rejects.toThrow(
+      TopicRunsValidationError,
+    )
+    await expect(listTopicRuns({ page: -3 }, { repo })).rejects.toThrow(
+      TopicRunsValidationError,
+    )
+    await expect(listTopicRuns({ page: 1.5 }, { repo })).rejects.toThrow(
+      TopicRunsValidationError,
+    )
+  })
+})
+
+describe('getTopicRun', () => {
+  it('returns the run with its hyperparameters and topics', async () => {
+    const run = makeTopicRun({
+      id: 7,
+      hyperparameters: { jumlah_topik: 10, alpha: 0.1 },
+    })
+    const topicsForRun = [
+      makeTopic({ id: 1, runId: 7, method: 'lda', topicIndex: 1 }),
+      makeTopic({ id: 2, runId: 7, method: 'full_llm', topicIndex: 1 }),
+      makeTopic({ id: 3, runId: 9, method: 'lda', topicIndex: 1 }),
+    ]
+    const repo = createInMemoryTopicRunsRepo([run], topicsForRun)
+
+    const detail = await getTopicRun({ runId: 7 }, { repo })
+
+    expect(detail).toMatchObject({
+      id: 7,
+      saranCount: 120,
+      numTopics: 10,
+      nTopWords: 5,
+      llmModel: 'gemini-3.5-flash-lite',
+      hyperparameters: { jumlah_topik: 10, alpha: 0.1 },
+    })
+    expect(detail?.topics.map((topic) => topic.id)).toEqual([1, 2])
+  })
+
+  it('returns null when the Topic Run does not exist', async () => {
+    const repo = createInMemoryTopicRunsRepo([makeTopicRun({ id: 1 })])
+
+    await expect(getTopicRun({ runId: 99 }, { repo })).resolves.toBeNull()
+  })
+
+  it('rejects run ids that are not positive integers', async () => {
+    const repo = createInMemoryTopicRunsRepo()
+
+    await expect(getTopicRun({ runId: 0 }, { repo })).rejects.toThrow(
+      TopicRunsValidationError,
+    )
+    await expect(getTopicRun({ runId: -1 }, { repo })).rejects.toThrow(
+      TopicRunsValidationError,
+    )
+    await expect(getTopicRun({ runId: 2.5 }, { repo })).rejects.toThrow(
+      TopicRunsValidationError,
+    )
+    await expect(getTopicRun({}, { repo })).rejects.toThrow(
+      TopicRunsValidationError,
+    )
+  })
+})

@@ -147,7 +147,7 @@ describe('ThemeProvider & AppShell', () => {
     expect(window.localStorage.getItem('rss-collector-theme')).toBe('dark')
   })
 
-  it('renders persistent navigation links to /, /feeds, /articles, /saran, and /history in order', () => {
+  it('renders persistent navigation links to /, /feeds, /articles, /saran, /topics, and /history in order', () => {
     render(
       <ThemeProvider>
         <AppShell>
@@ -163,6 +163,7 @@ describe('ThemeProvider & AppShell', () => {
       'Feeds',
       'Articles',
       'Saran',
+      'Topics',
       'History',
     ])
 
@@ -181,6 +182,10 @@ describe('ThemeProvider & AppShell', () => {
     expect(screen.getByRole('link', { name: /saran/i })).toHaveAttribute(
       'href',
       '/saran',
+    )
+    expect(screen.getByRole('link', { name: /topics/i })).toHaveAttribute(
+      'href',
+      '/topics',
     )
     expect(screen.getByRole('link', { name: /history/i })).toHaveAttribute(
       'href',

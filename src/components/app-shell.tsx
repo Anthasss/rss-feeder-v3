@@ -16,6 +16,7 @@ import {
   Rss,
   Sparkles,
   Sun,
+  Tags,
   X,
 } from 'lucide-react'
 import { Button } from '@/components/ui/button'
@@ -30,6 +31,7 @@ const NAV_ITEMS = [
   { to: '/feeds', label: 'Feeds', icon: Rss },
   { to: '/articles', label: 'Articles', icon: Newspaper },
   { to: '/saran', label: 'Saran', icon: Sparkles },
+  { to: '/topics', label: 'Topics', icon: Tags },
   { to: '/history', label: 'History', icon: History },
 ] as const
 
