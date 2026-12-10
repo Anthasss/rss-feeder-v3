@@ -4,7 +4,7 @@
 
 **Blocked by:** 01: Topic Run list with selected run metadata
 
-**Status:** ready-for-agent
+**Status:** done
 
 - [ ] Topics are grouped in the fixed method order `lda`, `lda_ga`, `full_llm`, each group sorted by topic index ascending, independent of database row order.
 - [ ] Each section has a heading with its human label (LDA, LDA + GA, Full LLM) and renders a table with topic index, label, interpretation, keywords as badges, coherence score, and document count.

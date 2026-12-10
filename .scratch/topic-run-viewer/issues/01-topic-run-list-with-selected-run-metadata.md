@@ -4,7 +4,7 @@
 
 **Blocked by:** None (can start immediately)
 
-**Status:** ready-for-agent
+**Status:** done
 
 - [ ] A "Topics" nav entry sits between Saran and History and opens the `/topics` route, which is covered by the existing login gate.
 - [ ] The sidebar lists **Topic Runs** newest first (`createdAt` descending, `id` descending), 25 per page, each entry showing the creation time, **Saran** count, and topic count.

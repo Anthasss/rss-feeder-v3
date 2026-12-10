@@ -4,7 +4,7 @@
 
 **Blocked by:** 01: Topic Run list with selected run metadata
 
-**Status:** ready-for-agent
+**Status:** done
 
 - [ ] "Load more" appends the next page of runs to the sidebar and disappears (or disables) when the last page is loaded.
 - [ ] A refresh control re-fetches the selected run and its topics, with the control disabled while the request is pending.
