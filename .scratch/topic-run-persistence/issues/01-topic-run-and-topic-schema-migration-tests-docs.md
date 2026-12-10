@@ -4,14 +4,14 @@
 
 **Blocked by:** None (can start immediately)
 
-**Status:** ready-for-agent
+**Status:** done
 
-- [ ] A `topic_method` enum with values `lda`, `lda_ga`, and `full_llm` exists in the Drizzle schema.
-- [ ] `topic_runs` stores `created_at` (not null, default now), `saran_count`, `num_topics`, `n_top_words`, `llm_model`, and `hyperparameters` (JSONB), with an index on `created_at`.
-- [ ] `topics` stores `run_id` (cascade-delete FK to `topic_runs`), `method`, `topic_index`, `label`, `interpretation`, `keywords` (`text[]`), nullable `coherence_score`, and nullable `doc_count`.
-- [ ] `topics` enforces a unique constraint on `(run_id, method, topic_index)` and has indexes on `run_id` and `method`.
-- [ ] Drizzle relations and inferred TypeScript types are exported for both tables.
-- [ ] A migration is generated with `drizzle-kit` and applied to the database; no existing table is altered.
-- [ ] The schema test suite covers both tables' column lists, nullability, enum values, foreign-key delete behavior, unique constraint, and indexes, and the full Vitest suite passes.
-- [ ] `GLOSSARY.md` defines **Topic Run** as one execution of the topic-modeling notebook and **Topic** as a method-tagged cluster within it.
-- [ ] An ADR records the per-execution run decision and the alternatives considered (per-method runs vs per-execution runs).
+- [x] A `topic_method` enum with values `lda`, `lda_ga`, and `full_llm` exists in the Drizzle schema.
+- [x] `topic_runs` stores `created_at` (not null, default now), `saran_count`, `num_topics`, `n_top_words`, `llm_model`, and `hyperparameters` (JSONB), with an index on `created_at`.
+- [x] `topics` stores `run_id` (cascade-delete FK to `topic_runs`), `method`, `topic_index`, `label`, `interpretation`, `keywords` (`text[]`), nullable `coherence_score`, and nullable `doc_count`.
+- [x] `topics` enforces a unique constraint on `(run_id, method, topic_index)` and has indexes on `run_id` and `method`.
+- [x] Drizzle relations and inferred TypeScript types are exported for both tables.
+- [x] A migration is generated with `drizzle-kit` and applied to the database; no existing table is altered.
+- [x] The schema test suite covers both tables' column lists, nullability, enum values, foreign-key delete behavior, unique constraint, and indexes, and the full Vitest suite passes.
+- [x] `GLOSSARY.md` defines **Topic Run** as one execution of the topic-modeling notebook and **Topic** as a method-tagged cluster within it.
+- [x] An ADR records the per-execution run decision and the alternatives considered (per-method runs vs per-execution runs).
