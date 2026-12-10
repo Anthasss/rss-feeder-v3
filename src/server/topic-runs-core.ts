@@ -1,8 +1,15 @@
 import { asc, desc, eq, sql } from 'drizzle-orm'
 import { getDb, topicRuns, topics } from '@/db'
-import type { Topic } from '@/db/schema'
+import type { Topic, TopicMethod } from '@/db/schema'
 
 export const TOPIC_RUNS_PAGE_SIZE = 25
+
+/** Display order of the topic-modeling methods. */
+export const TOPIC_METHOD_ORDER = [
+  'lda',
+  'lda_ga',
+  'full_llm',
+] as const satisfies readonly TopicMethod[]
 
 export interface TopicRunSummary {
   id: number
@@ -172,13 +179,34 @@ export async function listTopicRuns(
   }
 }
 
+function topicMethodRank(method: TopicMethod): number {
+  const rank = TOPIC_METHOD_ORDER.indexOf(method)
+  return rank === -1 ? TOPIC_METHOD_ORDER.length : rank
+}
+
 /**
- * Returns a Topic Run with its Topics, or `null` when the id does not exist.
+ * Orders Topics by method (`lda`, `lda_ga`, `full_llm`) and then by topic index
+ * ascending, independent of the order rows come back from the repository.
+ */
+function sortTopicsByMethod(topicsToSort: Topic[]): Topic[] {
+  return [...topicsToSort].sort((a, b) => {
+    const methodDiff = topicMethodRank(a.method) - topicMethodRank(b.method)
+    return methodDiff !== 0 ? methodDiff : a.topicIndex - b.topicIndex
+  })
+}
+
+/**
+ * Returns a Topic Run with its Topics ordered by method and topic index, or
+ * `null` when the id does not exist.
  */
 export async function getTopicRun(
   input: GetTopicRunInput,
   deps: TopicRunsDeps,
 ): Promise<TopicRunDetail | null> {
   const runId = parseRunId(input.runId)
-  return deps.repo.getTopicRun(runId)
+  const detail = await deps.repo.getTopicRun(runId)
+  if (!detail) {
+    return null
+  }
+  return { ...detail, topics: sortTopicsByMethod(detail.topics) }
 }

@@ -188,6 +188,32 @@ describe('getTopicRun', () => {
     expect(detail?.topics.map((topic) => topic.id)).toEqual([1, 2])
   })
 
+  it('orders topics by method (lda, lda_ga, full_llm) then index, regardless of repository row order', async () => {
+    const run = makeTopicRun({ id: 7 })
+    const topicsForRun = [
+      makeTopic({ id: 1, runId: 7, method: 'full_llm', topicIndex: 2 }),
+      makeTopic({ id: 2, runId: 7, method: 'lda_ga', topicIndex: 3 }),
+      makeTopic({ id: 3, runId: 7, method: 'lda', topicIndex: 2 }),
+      makeTopic({ id: 4, runId: 7, method: 'full_llm', topicIndex: 1 }),
+      makeTopic({ id: 5, runId: 7, method: 'lda', topicIndex: 1 }),
+      makeTopic({ id: 6, runId: 7, method: 'lda_ga', topicIndex: 1 }),
+    ]
+    const repo = createInMemoryTopicRunsRepo([run], topicsForRun)
+
+    const detail = await getTopicRun({ runId: 7 }, { repo })
+
+    expect(
+      detail?.topics.map((topic) => [topic.method, topic.topicIndex]),
+    ).toEqual([
+      ['lda', 1],
+      ['lda', 2],
+      ['lda_ga', 1],
+      ['lda_ga', 3],
+      ['full_llm', 1],
+      ['full_llm', 2],
+    ])
+  })
+
   it('returns null when the Topic Run does not exist', async () => {
     const repo = createInMemoryTopicRunsRepo([makeTopicRun({ id: 1 })])
 

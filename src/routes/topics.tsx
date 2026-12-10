@@ -1,5 +1,6 @@
 import * as React from 'react'
 import { createFileRoute } from '@tanstack/react-router'
+import { TopicMethodSections } from '@/components/topics/topic-method-sections'
 import { TopicRunMetadataCard } from '@/components/topics/topic-run-metadata-card'
 import { TopicRunSidebar } from '@/components/topics/topic-run-sidebar'
 import {
@@ -191,7 +192,10 @@ export function TopicsPage({
               </CardHeader>
             </Card>
           ) : selectedRun ? (
-            <TopicRunMetadataCard run={selectedRun} />
+            <>
+              <TopicRunMetadataCard run={selectedRun} />
+              <TopicMethodSections topics={selectedRun.topics} />
+            </>
           ) : (
             <Card>
               <CardHeader>

@@ -8,6 +8,7 @@ import {
   within,
 } from '@testing-library/react'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import type { Topic } from '@/db/schema'
 import type {
   ListTopicRunsResult,
   TopicRunDetail,
@@ -57,6 +58,21 @@ function makeDetail(overrides: Partial<TopicRunDetail> = {}): TopicRunDetail {
       patience: 5,
     },
     topics: [],
+    ...overrides,
+  }
+}
+
+function makeTopic(overrides: Partial<Topic> = {}): Topic {
+  return {
+    id: 1,
+    runId: 5,
+    method: 'lda',
+    topicIndex: 1,
+    label: 'Topic 1',
+    interpretation: 'Interpretation 1',
+    keywords: ['warga', 'jalan'],
+    coherenceScore: 0.42,
+    docCount: 12,
     ...overrides,
   }
 }
@@ -280,6 +296,95 @@ describe('TopicsPage', () => {
     expect(within(metadata).getByText(/\[\s*1,\s*2\s*\]/)).toBeInTheDocument()
     expect(within(metadata).getByText('population')).toBeInTheDocument()
     expect(within(metadata).getByText('20')).toBeInTheDocument()
+  })
+
+  it('groups Topics into LDA, LDA + GA, and Full LLM sections with row details and em-dash metrics', () => {
+    const run = makeDetail({
+      id: 5,
+      topics: [
+        makeTopic({
+          id: 1,
+          method: 'full_llm',
+          label: 'Full LLM topic',
+          interpretation: 'LLM summary',
+          keywords: ['llm'],
+          coherenceScore: null,
+          docCount: null,
+        }),
+        makeTopic({
+          id: 2,
+          method: 'lda',
+          topicIndex: 1,
+          label: 'LDA topic 1',
+          interpretation: 'First summary',
+          keywords: ['kota'],
+          coherenceScore: 0.4,
+          docCount: 3,
+        }),
+        makeTopic({
+          id: 3,
+          method: 'lda_ga',
+          label: 'GA topic 1',
+          interpretation: 'GA summary',
+          keywords: ['pasar'],
+          coherenceScore: 0.5123,
+          docCount: 8,
+        }),
+        makeTopic({
+          id: 4,
+          method: 'lda',
+          topicIndex: 2,
+          label: 'LDA topic 2',
+          interpretation: 'Line one\nLine two',
+          keywords: ['warga', 'jalan'],
+          coherenceScore: 0.4567,
+          docCount: 12,
+        }),
+      ],
+    })
+
+    render(
+      <TopicsPage
+        initialRuns={makeListResult([makeRun({ id: 5 })])}
+        runId={5}
+        initialRun={run}
+      />,
+    )
+
+    const methodHeadings = screen.getAllByRole('heading', {
+      level: 2,
+      name: /^(LDA|LDA \+ GA|Full LLM)$/,
+    })
+    expect(methodHeadings.map((heading) => heading.textContent)).toEqual([
+      'LDA',
+      'LDA + GA',
+      'Full LLM',
+    ])
+
+    const ldaSection = screen.getByRole('region', { name: 'LDA topics' })
+    const ldaRows = within(ldaSection).getAllByRole('row').slice(1)
+    expect(
+      ldaRows.map((row) => within(row).getAllByRole('cell')[1].textContent),
+    ).toEqual(['LDA topic 1', 'LDA topic 2'])
+
+    const ldaTopic2 = within(ldaSection).getByRole('row', {
+      name: /LDA topic 2/,
+    })
+    expect(within(ldaTopic2).getByText(/Line one Line two/)).toBeInTheDocument()
+    expect(within(ldaTopic2).getByText('warga')).toBeInTheDocument()
+    expect(within(ldaTopic2).getByText('jalan')).toBeInTheDocument()
+    expect(within(ldaTopic2).getByText('0.457')).toBeInTheDocument()
+    expect(within(ldaTopic2).getByText('12')).toBeInTheDocument()
+
+    const gaSection = screen.getByRole('region', { name: 'LDA + GA topics' })
+    expect(within(gaSection).getByText('GA topic 1')).toBeInTheDocument()
+    expect(within(gaSection).getByText('0.512')).toBeInTheDocument()
+
+    const fullSection = screen.getByRole('region', { name: 'Full LLM topics' })
+    const fullRow = within(fullSection).getByRole('row', {
+      name: /Full LLM topic/,
+    })
+    expect(within(fullRow).getAllByText('—')).toHaveLength(2)
   })
 
   it('shows an empty state and does not fetch when no Topic Run has been saved', () => {
