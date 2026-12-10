@@ -387,6 +387,101 @@ describe('TopicsPage', () => {
     expect(within(fullRow).getAllByText('—')).toHaveLength(2)
   })
 
+  it('appends the next page when Load more is clicked, keeping the list intact while pending, then hides the control on the last page', async () => {
+    const page1Runs = [makeRun({ id: 3 }), makeRun({ id: 2 })]
+    const page2Runs = [makeRun({ id: 1 })]
+    let resolvePage2: ((value: ListTopicRunsResult) => void) | undefined
+    mockListTopicRunsFn.mockReturnValue(
+      new Promise<ListTopicRunsResult>((resolve) => {
+        resolvePage2 = resolve
+      }),
+    )
+
+    render(
+      <TopicsPage
+        initialRuns={makeListResult(page1Runs, { totalCount: 3, totalPages: 2 })}
+        runId={3}
+        initialRun={makeDetail({ id: 3 })}
+      />,
+    )
+
+    fireEvent.click(screen.getByRole('button', { name: /load more/i }))
+
+    expect(mockListTopicRunsFn).toHaveBeenCalledWith({ page: 2 })
+    expect(screen.getByRole('button', { name: /load more/i })).toBeDisabled()
+
+    const list = screen.getByRole('list', { name: /topic runs/i })
+    expect(within(list).getAllByRole('listitem')).toHaveLength(2)
+
+    resolvePage2?.(
+      makeListResult(page2Runs, { page: 2, totalCount: 3, totalPages: 2 }),
+    )
+
+    await waitFor(() => {
+      expect(within(list).getAllByRole('listitem')).toHaveLength(3)
+    })
+    expect(
+      screen.queryByRole('button', { name: /load more/i }),
+    ).not.toBeInTheDocument()
+  })
+
+  it('re-fetches the selected run on refresh, disabling the control while pending', async () => {
+    let resolveRefresh: ((value: TopicRunDetail) => void) | undefined
+    mockGetTopicRunFn.mockReturnValue(
+      new Promise<TopicRunDetail>((resolve) => {
+        resolveRefresh = resolve
+      }),
+    )
+
+    render(
+      <TopicsPage
+        initialRuns={makeListResult([makeRun({ id: 5, saranCount: 120 })])}
+        runId={5}
+        initialRun={makeDetail({ id: 5, saranCount: 120 })}
+      />,
+    )
+
+    fireEvent.click(screen.getByRole('button', { name: /refresh/i }))
+
+    expect(mockGetTopicRunFn).toHaveBeenCalledWith({ runId: 5 })
+    expect(screen.getByRole('button', { name: /refresh/i })).toBeDisabled()
+
+    resolveRefresh?.(makeDetail({ id: 5, saranCount: 200 }))
+
+    await waitFor(() => {
+      expect(screen.getByRole('button', { name: /refresh/i })).toBeEnabled()
+    })
+    const metadata = screen.getByRole('region', {
+      name: /topic run metadata/i,
+    })
+    expect(within(metadata).getByText('200')).toBeInTheDocument()
+  })
+
+  it('shows a not-found state for a missing ?run= while the sidebar stays usable', async () => {
+    mockGetTopicRunFn.mockResolvedValueOnce(null)
+    mockGetTopicRunFn.mockResolvedValueOnce(makeDetail({ id: 2, saranCount: 55 }))
+    const runs = [makeRun({ id: 2, saranCount: 55 }), makeRun({ id: 1 })]
+
+    render(
+      <TopicsPage initialRuns={makeListResult(runs)} runId={99} initialRun={null} />,
+    )
+
+    expect(await screen.findByText(/topic run not found/i)).toBeInTheDocument()
+
+    const list = screen.getByRole('list', { name: /topic runs/i })
+    expect(within(list).getAllByRole('listitem')).toHaveLength(2)
+
+    fireEvent.click(screen.getByRole('button', { name: /55 Saran/ }))
+
+    await waitFor(() => {
+      expect(mockGetTopicRunFn).toHaveBeenCalledWith({ runId: 2 })
+    })
+    const metadata = await screen.findByRole('region', {
+      name: /topic run metadata/i,
+    })
+    expect(within(metadata).getByText('55')).toBeInTheDocument()
+  })
+
   it('shows an empty state and does not fetch when no Topic Run has been saved', () => {
     render(<TopicsPage initialRuns={makeListResult([])} />)
 

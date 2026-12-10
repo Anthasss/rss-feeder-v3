@@ -3,6 +3,7 @@ import { createFileRoute } from '@tanstack/react-router'
 import { TopicMethodSections } from '@/components/topics/topic-method-sections'
 import { TopicRunMetadataCard } from '@/components/topics/topic-run-metadata-card'
 import { TopicRunSidebar } from '@/components/topics/topic-run-sidebar'
+import { Button } from '@/components/ui/button'
 import {
   Card,
   CardDescription,
@@ -87,7 +88,7 @@ export function TopicsPage({
   runId,
   onSelectRun,
 }: TopicsPageProps) {
-  const [runs] = React.useState(initialRuns)
+  const [runs, setRuns] = React.useState(initialRuns)
   const [selectedRunId, setSelectedRunId] = React.useState<number | undefined>(
     runId ?? initialRun?.id,
   )
@@ -95,6 +96,8 @@ export function TopicsPage({
     initialRun,
   )
   const [isLoadingRun, setIsLoadingRun] = React.useState(false)
+  const [isLoadingMore, setIsLoadingMore] = React.useState(false)
+  const [notFoundRunId, setNotFoundRunId] = React.useState<number | null>(null)
   const [loadError, setLoadError] = React.useState<string | null>(null)
   const requestSeqRef = React.useRef(0)
   const onSelectRunRef = React.useRef(onSelectRun)
@@ -118,19 +121,17 @@ export function TopicsPage({
     }
   }, [runId, selectedRunId, runs])
 
-  React.useEffect(() => {
-    if (selectedRunId === undefined || selectedRun?.id === selectedRunId) {
-      return
-    }
-
+  const fetchRun = React.useCallback((runIdToFetch: number) => {
     const requestId = ++requestSeqRef.current
     setIsLoadingRun(true)
     setLoadError(null)
+    setNotFoundRunId(null)
 
-    getTopicRunFn({ data: { runId: selectedRunId } })
+    return getTopicRunFn({ data: { runId: runIdToFetch } })
       .then((run) => {
         if (requestId === requestSeqRef.current) {
           setSelectedRun(run)
+          setNotFoundRunId(run ? null : runIdToFetch)
         }
       })
       .catch((error: unknown) => {
@@ -143,11 +144,47 @@ export function TopicsPage({
           setIsLoadingRun(false)
         }
       })
-  }, [selectedRunId, selectedRun?.id])
+  }, [])
+
+  React.useEffect(() => {
+    if (selectedRunId === undefined || selectedRun?.id === selectedRunId) {
+      return
+    }
+    void fetchRun(selectedRunId)
+  }, [selectedRunId, selectedRun?.id, fetchRun])
 
   function handleSelectRun(id: number) {
     setSelectedRunId(id)
     onSelectRun?.(id)
+  }
+
+  function handleRefresh() {
+    if (selectedRunId === undefined || isLoadingRun) {
+      return
+    }
+    void fetchRun(selectedRunId)
+  }
+
+  async function handleLoadMore() {
+    if (isLoadingMore || runs.page >= runs.totalPages) {
+      return
+    }
+
+    setIsLoadingMore(true)
+    setLoadError(null)
+
+    try {
+      const nextPage = await listTopicRunsFn({ data: { page: runs.page + 1 } })
+      setRuns((current) => {
+        const seenIds = new Set(current.items.map((run) => run.id))
+        const appended = nextPage.items.filter((run) => !seenIds.has(run.id))
+        return { ...nextPage, items: [...current.items, ...appended] }
+      })
+    } catch (error) {
+      setLoadError(getErrorMessage(error, 'Failed to load more Topic Runs.'))
+    } finally {
+      setIsLoadingMore(false)
+    }
   }
 
   return (
@@ -159,9 +196,20 @@ export function TopicsPage({
             Browse saved Topic Runs and inspect the settings behind each one.
           </p>
         </div>
-        {isLoadingRun && (
-          <span className="font-mono text-xs text-primary">Loading...</span>
-        )}
+        <div className="flex items-center gap-3">
+          {isLoadingRun && (
+            <span className="font-mono text-xs text-primary">Loading...</span>
+          )}
+          <Button
+            type="button"
+            variant="outline"
+            size="sm"
+            onClick={handleRefresh}
+            disabled={selectedRunId === undefined || isLoadingRun}
+          >
+            Refresh
+          </Button>
+        </div>
       </div>
 
       {loadError && (
@@ -178,6 +226,9 @@ export function TopicsPage({
           runs={runs.items}
           selectedRunId={selectedRunId}
           onSelectRun={handleSelectRun}
+          hasMore={runs.page < runs.totalPages}
+          isLoadingMore={isLoadingMore}
+          onLoadMore={() => void handleLoadMore()}
         />
 
         <div className="min-w-0 space-y-4">
@@ -188,6 +239,16 @@ export function TopicsPage({
                 <CardDescription>
                   Run the topic-modeling notebook to save a Topic Run. It will
                   appear here once saved.
+                </CardDescription>
+              </CardHeader>
+            </Card>
+          ) : notFoundRunId !== null && notFoundRunId === selectedRunId ? (
+            <Card>
+              <CardHeader>
+                <CardTitle>Topic Run not found</CardTitle>
+                <CardDescription>
+                  Topic Run #{notFoundRunId} does not exist. It may have been
+                  deleted. Choose another run from the sidebar.
                 </CardDescription>
               </CardHeader>
             </Card>

@@ -1,3 +1,4 @@
+import { Button } from '@/components/ui/button'
 import { Card, CardDescription, CardHeader, CardTitle } from '@/components/ui/card'
 import { formatGmt8Timestamp } from '@/lib/date-time'
 import { cn } from '@/lib/utils'
@@ -7,12 +8,18 @@ interface TopicRunSidebarProps {
   runs: TopicRunSummary[]
   selectedRunId?: number
   onSelectRun: (runId: number) => void
+  hasMore?: boolean
+  isLoadingMore?: boolean
+  onLoadMore?: () => void
 }
 
 export function TopicRunSidebar({
   runs,
   selectedRunId,
   onSelectRun,
+  hasMore = false,
+  isLoadingMore = false,
+  onLoadMore,
 }: TopicRunSidebarProps) {
   return (
     <Card className="self-start">
@@ -58,6 +65,21 @@ export function TopicRunSidebar({
             )
           })}
         </ul>
+      )}
+
+      {runs.length > 0 && hasMore && (
+        <div className="border-t border-border p-3">
+          <Button
+            type="button"
+            variant="outline"
+            size="sm"
+            className="w-full"
+            disabled={isLoadingMore}
+            onClick={onLoadMore}
+          >
+            Load more
+          </Button>
+        </div>
       )}
     </Card>
   )

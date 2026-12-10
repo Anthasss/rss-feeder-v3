@@ -147,6 +147,34 @@ describe('listTopicRuns', () => {
     expect(page2.items[4]?.id).toBe(1)
   })
 
+  it('handles page boundaries across several full pages and beyond the last page', async () => {
+    const runs = Array.from({ length: 51 }, (_, index) =>
+      makeTopicRun({
+        id: index + 1,
+        createdAt: new Date(Date.UTC(2026, 0, 1, 0, 0, index)),
+      }),
+    )
+    const repo = createInMemoryTopicRunsRepo(runs)
+
+    const middle = await listTopicRuns({ page: 2 }, { repo })
+    expect(middle.totalCount).toBe(51)
+    expect(middle.totalPages).toBe(3)
+    expect(middle.items).toHaveLength(TOPIC_RUNS_PAGE_SIZE)
+    expect(middle.items[0]?.id).toBe(26)
+    expect(middle.items[24]?.id).toBe(2)
+
+    const last = await listTopicRuns({ page: 3 }, { repo })
+    expect(last.totalCount).toBe(51)
+    expect(last.totalPages).toBe(3)
+    expect(last.items.map((run) => run.id)).toEqual([1])
+
+    const beyond = await listTopicRuns({ page: 4 }, { repo })
+    expect(beyond.items).toEqual([])
+    expect(beyond.totalCount).toBe(51)
+    expect(beyond.page).toBe(4)
+    expect(beyond.totalPages).toBe(3)
+  })
+
   it('rejects page values that are not positive integers', async () => {
     const repo = createInMemoryTopicRunsRepo()
 
