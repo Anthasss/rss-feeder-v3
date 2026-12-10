@@ -1,9 +1,8 @@
 import { and, desc, eq, gte, ilike, lte, or, sql, type SQL } from 'drizzle-orm'
 import { feeds, fetchRuns, getDb } from '@/db'
 import { parseGmt8DateBoundary } from '@/lib/date-time'
+import { FETCH_RUNS_PAGE_SIZE } from '@/lib/page-sizes'
 import { parsePageAndFeedId, selectFetchRunsWithFeed } from './query-helpers'
-
-export const FETCH_RUNS_PAGE_SIZE = 25
 
 export type FetchRunStatus = 'success' | 'error'
 type FetchRunTrigger = 'manual' | 'cron'

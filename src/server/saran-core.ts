@@ -24,6 +24,7 @@ import {
 import { scrapeArticleText } from '@/lib/article-scraper'
 import { parseGmt8DateBoundary } from '@/lib/date-time'
 import type { FetchLike } from '@/lib/feed-fetcher'
+import { SARAN_PAGE_SIZE } from '@/lib/page-sizes'
 import {
   isRateLimitError,
   isServiceUnavailableError,
@@ -37,7 +38,6 @@ const MIN_SARAN_PER_ARTICLE = 1
 const MAX_SARAN_PER_ARTICLE = 10
 const MAX_QUOTE_WORDS = 25
 const SIMILARITY_THRESHOLD = 0.9
-export const SARAN_PAGE_SIZE = 25
 
 const PLAN_SEED = 42
 const TEMPERATURE = 0.7

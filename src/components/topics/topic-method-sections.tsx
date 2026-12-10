@@ -1,7 +1,7 @@
 import { Badge } from '@/components/ui/badge'
 import { Card, CardContent, CardHeader } from '@/components/ui/card'
 import type { Topic, TopicMethod } from '@/db/schema'
-import { TOPIC_METHOD_ORDER } from '@/server/topic-runs-core'
+import { TOPIC_METHOD_ORDER } from '@/lib/topic-methods'
 
 const METHOD_LABELS: Record<TopicMethod, string> = {
   lda: 'LDA',

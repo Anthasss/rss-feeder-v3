@@ -9,12 +9,10 @@ import { FetchRunTable } from '@/components/history/fetch-run-table'
 import { Card, CardHeader } from '@/components/ui/card'
 import type { Feed } from '@/db/schema'
 import { getErrorMessage } from '@/lib/error'
+import { FETCH_RUNS_PAGE_SIZE } from '@/lib/page-sizes'
 import { listFeedsFn } from '@/server/feeds'
 import { listFetchRunsFn } from '@/server/history'
-import {
-  FETCH_RUNS_PAGE_SIZE,
-  type ListFetchRunsResult,
-} from '@/server/history-core'
+import type { ListFetchRunsResult } from '@/server/history-core'
 
 export const Route = createFileRoute('/history')({
   loader: async () => {

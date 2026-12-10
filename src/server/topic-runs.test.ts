@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import type { Topic, TopicRun } from '@/db/schema'
+import { TOPIC_RUNS_PAGE_SIZE } from '@/lib/page-sizes'
 import {
-  TOPIC_RUNS_PAGE_SIZE,
   TopicRunsValidationError,
   getTopicRun,
   listTopicRuns,

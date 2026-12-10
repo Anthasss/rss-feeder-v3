@@ -11,12 +11,12 @@ import {
   CardTitle,
 } from '@/components/ui/card'
 import { getErrorMessage } from '@/lib/error'
+import { TOPIC_RUNS_PAGE_SIZE } from '@/lib/page-sizes'
 import { parsePositiveInt } from '@/lib/parse-positive-int'
 import { getTopicRunFn, listTopicRunsFn } from '@/server/topic-runs'
-import {
-  TOPIC_RUNS_PAGE_SIZE,
-  type ListTopicRunsResult,
-  type TopicRunDetail,
+import type {
+  ListTopicRunsResult,
+  TopicRunDetail,
 } from '@/server/topic-runs-core'
 
 interface TopicRunSearch {

@@ -1,15 +1,8 @@
 import { asc, desc, eq, sql } from 'drizzle-orm'
 import { getDb, topicRuns, topics } from '@/db'
 import type { Topic, TopicMethod } from '@/db/schema'
-
-export const TOPIC_RUNS_PAGE_SIZE = 25
-
-/** Display order of the topic-modeling methods. */
-export const TOPIC_METHOD_ORDER = [
-  'lda',
-  'lda_ga',
-  'full_llm',
-] as const satisfies readonly TopicMethod[]
+import { TOPIC_RUNS_PAGE_SIZE } from '@/lib/page-sizes'
+import { TOPIC_METHOD_ORDER } from '@/lib/topic-methods'
 
 export interface TopicRunSummary {
   id: number

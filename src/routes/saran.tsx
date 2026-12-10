@@ -11,13 +11,10 @@ import { SaranTable } from '@/components/saran/saran-table'
 import { Card } from '@/components/ui/card'
 import type { Feed } from '@/db/schema'
 import { getErrorMessage } from '@/lib/error'
+import { SARAN_PAGE_SIZE } from '@/lib/page-sizes'
 import { listFeedsFn } from '@/server/feeds'
 import { listSaranFn, listSaranPersonasFn } from '@/server/saran'
-import {
-  SARAN_PAGE_SIZE,
-  type ListSaranInput,
-  type ListSaranResult,
-} from '@/server/saran-core'
+import type { ListSaranInput, ListSaranResult } from '@/server/saran-core'
 
 export const Route = createFileRoute('/saran')({
   loader: async () => {

@@ -1,7 +1,7 @@
 import { describe, expect, it, vi } from 'vitest'
 import type { Article, Saran, SaranStatus } from '@/db/schema'
+import { SARAN_PAGE_SIZE } from '@/lib/page-sizes'
 import {
-  SARAN_PAGE_SIZE,
   SARAN_PERSONAS,
   SaranAlreadyProcessedError,
   SaranNotFoundError,

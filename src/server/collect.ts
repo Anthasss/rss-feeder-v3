@@ -1,10 +1,10 @@
 import { createServerFn } from '@tanstack/react-start'
+import { FeedValidationError } from '@/lib/feed-errors'
 import { authMiddleware } from './auth'
 import {
   collectFeed,
   createDrizzleCollectionRepository,
 } from './collect-core'
-import { FeedValidationError } from './feeds-core'
 
 function assertPositiveFeedId(feedId: unknown): number {
   if (typeof feedId !== 'number' || !Number.isInteger(feedId) || feedId <= 0) {

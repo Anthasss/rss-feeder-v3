@@ -1,5 +1,6 @@
 import { asc, eq } from 'drizzle-orm'
 import { feeds, getDb, type Feed } from '@/db'
+import { FeedValidationError } from '@/lib/feed-errors'
 import { fetchAndParseFeed } from '@/lib/feed-fetcher'
 import type { ParsedFeed } from '@/lib/feed-parser'
 import { assertSafeFeedUrl } from '@/lib/ssrf'
@@ -54,13 +55,6 @@ export interface FeedRepository {
 interface FeedDeps {
   repo: FeedRepository
   fetchFeed?: FetchFeedFn
-}
-
-export class FeedValidationError extends Error {
-  constructor(message: string) {
-    super(message)
-    this.name = 'FeedValidationError'
-  }
 }
 
 export class DuplicateFeedUrlError extends Error {

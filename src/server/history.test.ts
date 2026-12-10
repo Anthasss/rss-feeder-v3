@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import type { Feed, FetchRun } from '@/db/schema'
+import { FETCH_RUNS_PAGE_SIZE } from '@/lib/page-sizes'
 import {
-  FETCH_RUNS_PAGE_SIZE,
   HistoryValidationError,
   listFetchRuns,
   type FetchRunHistoryItem,

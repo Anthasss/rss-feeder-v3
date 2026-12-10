@@ -1,12 +1,12 @@
 import { describe, expect, it, vi } from 'vitest'
 import type { Feed } from '@/db/schema'
+import { FeedValidationError } from '@/lib/feed-errors'
 import { FeedFetchError } from '@/lib/feed-fetcher'
 import { FeedParseError, type ParsedFeed } from '@/lib/feed-parser'
 import { FeedUrlError } from '@/lib/ssrf'
 import {
   DuplicateFeedUrlError,
   FeedNotFoundError,
-  FeedValidationError,
   createFeed,
   deleteFeed,
   listFeeds,
