@@ -1,12 +1,13 @@
 import * as React from 'react'
 import { createPortal } from 'react-dom'
 import { createFileRoute } from '@tanstack/react-router'
-import { RefreshCw } from 'lucide-react'
+import { RefreshCw, Sparkles } from 'lucide-react'
 import { useToastStackContainer } from '@/components/app-shell'
 import { BulkFetchProgressToast } from '@/components/bulk-fetch-progress-toast'
 import { DashboardSummaryCards } from '@/components/dashboard/dashboard-summary-cards'
 import { QuickFetchFeedsCard } from '@/components/dashboard/quick-fetch-feeds-card'
 import { RecentFetchRunsCard } from '@/components/dashboard/recent-fetch-runs-card'
+import { useSaranBatchOptional } from '@/components/saran-batch-provider'
 import { Button } from '@/components/ui/button'
 import { useFanoutFetch } from '@/hooks/use-fanout-fetch'
 import { getErrorMessage } from '@/lib/error'
@@ -49,6 +50,10 @@ export function DashboardPage({ initialData }: DashboardPageProps) {
     clearBulkProgress,
   } = useFanoutFetch()
 
+  const saranBatch = useSaranBatchOptional()
+  const isBatchGeneratingSaran = saranBatch?.isRunning ?? false
+  const startBatchGeneration = saranBatch?.startBatchGeneration
+
   const refreshDashboard = React.useCallback(async () => {
     try {
       setRefreshError(null)
@@ -66,6 +71,12 @@ export function DashboardPage({ initialData }: DashboardPageProps) {
     if (summary) {
       await refreshDashboard()
     }
+  }
+
+  async function handleGenerateSaran() {
+    if (!startBatchGeneration) return
+    await startBatchGeneration()
+    await refreshDashboard()
   }
 
   async function handleFetchSingle(feed: DashboardFeedItem) {
@@ -97,20 +108,36 @@ export function DashboardPage({ initialData }: DashboardPageProps) {
             Runs.
           </p>
         </div>
-        <Button
-          type="button"
-          variant="default"
-          size="default"
-          disabled={isBulkFetching || data.metrics.feeds.active === 0}
-          onClick={() => void handleFetchAllActive()}
-        >
-          <RefreshCw
-            className={`h-4 w-4 ${isBulkFetching ? 'animate-spin' : ''}`}
-          />
-          {isBulkFetching
-            ? 'Fetching Active Feeds...'
-            : 'Fetch All Active Feeds'}
-        </Button>
+        <div className="flex flex-wrap items-center gap-2">
+          <Button
+            type="button"
+            variant="default"
+            size="default"
+            disabled={isBatchGeneratingSaran}
+            onClick={() => void handleGenerateSaran()}
+          >
+            <Sparkles
+              className={`h-4 w-4 ${isBatchGeneratingSaran ? 'animate-pulse' : ''}`}
+            />
+            {isBatchGeneratingSaran
+              ? 'Generating Saran...'
+              : 'Generate Saran'}
+          </Button>
+          <Button
+            type="button"
+            variant="default"
+            size="default"
+            disabled={isBulkFetching || data.metrics.feeds.active === 0}
+            onClick={() => void handleFetchAllActive()}
+          >
+            <RefreshCw
+              className={`h-4 w-4 ${isBulkFetching ? 'animate-spin' : ''}`}
+            />
+            {isBulkFetching
+              ? 'Fetching Active Feeds...'
+              : 'Fetch All Active Feeds'}
+          </Button>
+        </div>
       </div>
 
       {refreshError && (
