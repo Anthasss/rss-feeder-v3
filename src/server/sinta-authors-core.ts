@@ -1,5 +1,5 @@
 import { and, asc, desc, eq, ilike, sql, type SQL } from 'drizzle-orm'
-import { getDb, sintaAuthors, sintaImports, sintaPublications, sintaPublicationImports, type SintaAuthor, type SintaImport, type SintaImportStatus, type SintaPublication, type NewSintaPublication, type SintaPublicationImport } from '@/db'
+import { getDb, sintaAuthors, sintaImports, sintaPublications, sintaPublicationImports, type SintaAuthor, type SintaImport, type SintaImportStatus, type SintaPublication, type SintaPublicationImport } from '@/db'
 
 export type { SintaImport, SintaPublication, SintaPublicationImport }
 
@@ -497,4 +497,223 @@ export async function getLastImport(
   deps: Pick<SintaAuthorsDeps, 'repo'>,
 ): Promise<SintaImport | null> {
   return deps.repo.getLastImport()
+}
+
+export interface SintaPublicationsDeps {
+  repo: SintaPublicationsRepository
+}
+
+/**
+ * Parses a CSV file and returns an array of publication records.
+ * Expected CSV columns: sinta_id,author,department,source,title,year,venue,cited,quartile,url,meta,page
+ * Filters out publications whose sinta_id does not match an existing author in sinta_authors.
+ */
+export async function parseSintaPublicationsCsv(
+  file: File,
+  authorIdMap: Map<number, number>,
+): Promise<NewSintaPublicationInput[]> {
+  const text = await file.text()
+
+  const lines = text.trim().split('\n')
+  if (lines.length === 0) {
+    throw new SintaAuthorsValidationError('CSV file is empty')
+  }
+
+  const headers = lines[0].split(',').map((h) => h.trim().toLowerCase())
+  const sintaIdIdx = headers.indexOf('sinta_id')
+  const authorIdx = headers.indexOf('author')
+  const departmentIdx = headers.indexOf('department')
+  const sourceIdx = headers.indexOf('source')
+  const titleIdx = headers.indexOf('title')
+  const yearIdx = headers.indexOf('year')
+  const venueIdx = headers.indexOf('venue')
+  const citedIdx = headers.indexOf('cited')
+  const quartileIdx = headers.indexOf('quartile')
+  const urlIdx = headers.indexOf('url')
+  const metaIdx = headers.indexOf('meta')
+  const pageIdx = headers.indexOf('page')
+
+  if (sintaIdIdx === -1 || authorIdx === -1 || titleIdx === -1) {
+    throw new SintaAuthorsValidationError('CSV must have sinta_id, author, and title columns')
+  }
+
+  const publications: NewSintaPublicationInput[] = []
+  for (let i = 1; i < lines.length; i++) {
+    const line = lines[i].trim()
+    if (!line) continue
+
+    const fields = parseCsvLine(line)
+    if (fields.length < 3) continue
+
+    const sintaId = parseInt(fields[sintaIdIdx]?.trim() ?? '', 10)
+    const authorName = fields[authorIdx]?.trim()
+    const department = fields[departmentIdx]?.trim()
+    const source = fields[sourceIdx]?.trim()
+    const title = fields[titleIdx]?.trim()
+    const year = fields[yearIdx] ? parseInt(fields[yearIdx]?.trim() ?? '', 10) : undefined
+    const venue = fields[venueIdx]?.trim()
+    const cited = fields[citedIdx]?.trim()
+    const quartile = fields[quartileIdx]?.trim()
+    const url = fields[urlIdx]?.trim()
+    const meta = fields[metaIdx]?.trim()
+    const page = fields[pageIdx] ? parseInt(fields[pageIdx]?.trim() ?? '', 10) : undefined
+
+    if (isNaN(sintaId) || !authorName || !title) {
+      continue
+    }
+
+    // Only include publications that match an existing author
+    const authorId = authorIdMap.get(sintaId)
+    if (!authorId) {
+      continue // Skip publications without matching author
+    }
+
+    publications.push({
+      authorId,
+      sintaId,
+      authorName,
+      department: department ?? null,
+      source: source ?? null,
+      title,
+      year: year ?? null,
+      venue: venue ?? null,
+      cited: cited ?? null,
+      quartile: quartile ?? null,
+      url: url ?? null,
+      meta: meta ?? null,
+      page: page ?? null,
+    })
+  }
+
+  return publications
+}
+
+/**
+ * Returns paginated SINTA publications for a specific author.
+ */
+export async function listSintaPublications(
+  input: ListSintaPublicationsInput,
+  deps: SintaPublicationsDeps,
+): Promise<ListSintaPublicationsResult> {
+  const { authorId, page, pageSize } = parsePageAndSizePub(input)
+
+  const { items, totalCount } = await deps.repo.listPublicationsByAuthorId({
+    authorId,
+    limit: pageSize,
+    offset: (page - 1) * pageSize,
+  })
+
+  return {
+    items,
+    totalCount,
+    page,
+    pageSize,
+    totalPages: Math.ceil(totalCount / pageSize),
+  }
+}
+
+function parsePageAndSizePub(input: ListSintaPublicationsInput): { authorId: number; page: number; pageSize: number } {
+  const authorId = input.authorId
+  if (typeof authorId !== 'number' || !Number.isInteger(authorId) || authorId <= 0) {
+    throw new SintaAuthorsValidationError('authorId must be a positive integer.')
+  }
+
+  const page = input.page ?? 1
+  if (typeof page !== 'number' || !Number.isInteger(page) || page <= 0) {
+    throw new SintaAuthorsValidationError('Page must be a positive integer.')
+  }
+
+  const pageSize = input.pageSize ?? 25
+  if (typeof pageSize !== 'number' || !Number.isInteger(pageSize) || pageSize <= 0) {
+    throw new SintaAuthorsValidationError('Page size must be a positive integer.')
+  }
+
+  return { authorId, page, pageSize }
+}
+
+export interface ListSintaPublicationsInput {
+  authorId: number
+  page?: number | null
+  pageSize?: number | null
+}
+
+export interface ListSintaPublicationsResult {
+  items: SintaPublication[]
+  totalCount: number
+  page: number
+  pageSize: number
+  totalPages: number
+}
+
+export interface ImportSintaPublicationsInput {
+  file: File
+}
+
+export interface ImportSintaPublicationsResult {
+  importedCount: number
+  importId: number
+  skippedCount: number
+}
+
+/**
+ * Imports SINTA publications from a CSV file.
+ * Only imports publications that match existing authors by sinta_id.
+ * Truncates existing publications and inserts in batches of 1,000.
+ * Records the import in the audit log.
+ */
+export async function importSintaPublications(
+  input: ImportSintaPublicationsInput,
+  deps: SintaPublicationsDeps & { authorsRepo: SintaAuthorsRepository },
+): Promise<ImportSintaPublicationsResult> {
+  // Build map of sinta_id -> author_id from existing authors
+  const authors = await deps.authorsRepo.listAuthors({
+    query: undefined,
+    department: undefined,
+    sortBy: 'name',
+    sortOrder: 'asc',
+    limit: 10000,
+    offset: 0,
+  })
+
+  const authorIdMap = new Map<number, number>()
+  for (const author of authors.items) {
+    authorIdMap.set(author.sintaId, author.id)
+  }
+
+  const publications = await parseSintaPublicationsCsv(input.file, authorIdMap)
+
+  await deps.repo.truncatePublications()
+
+  let importedCount = 0
+  const batchSize = 1000
+  for (let i = 0; i < publications.length; i += batchSize) {
+    const batch = publications.slice(i, i + batchSize)
+    if (batch.length > 0) {
+      await deps.repo.bulkInsertPublications(batch)
+      importedCount += batch.length
+    }
+  }
+
+  const skippedCount = publications.length - importedCount
+
+  const importRecord = await deps.repo.createPublicationImport({
+    rowCount: importedCount,
+    status: 'success',
+    errorMessage: null,
+  })
+
+  return { importedCount, importId: importRecord.id, skippedCount }
+}
+
+/**
+ * Returns the most recent publication import record.
+ */
+export async function getLastPublicationImport(): Promise<SintaPublicationImport | null> {
+  const db = getDb()
+  const [result] = await db
+    .select()
+    .from(sintaPublicationImports)
+    .orderBy(desc(sintaPublicationImports.importedAt))
+    .limit(1)
+  return result ?? null
 }

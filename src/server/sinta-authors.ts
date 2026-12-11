@@ -2,11 +2,16 @@ import { createServerFn } from '@tanstack/react-start'
 import { authMiddleware } from './auth'
 import {
   createDrizzleSintaAuthorsRepository,
+  createDrizzleSintaPublicationsRepository,
   getLastImport,
   importSintaAuthors,
   listSintaAuthors,
+  importSintaPublications,
+  listSintaPublications,
+  getLastPublicationImport,
   SintaAuthorsValidationError,
   type ListSintaAuthorsInput,
+  type ListSintaPublicationsInput,
 } from './sinta-authors-core'
 
 function assertPositiveInt(
@@ -101,4 +106,67 @@ export const getLastImportFn = createServerFn({ method: 'GET' })
   .middleware([authMiddleware])
   .handler(async () => {
     return getLastImport({ repo: createDrizzleSintaAuthorsRepository() })
+  })
+
+function assertPositiveIntRequired(
+  value: unknown,
+  field: string,
+): number {
+  if (value === undefined || value === null) {
+    throw new SintaAuthorsValidationError(`${field} is required.`)
+  }
+  if (typeof value !== 'number' || !Number.isInteger(value) || value <= 0) {
+    throw new SintaAuthorsValidationError(`${field} must be a positive integer.`)
+  }
+  return value
+}
+
+export const listSintaPublicationsFn = createServerFn({ method: 'GET' })
+  .middleware([authMiddleware])
+  .validator((data?: ListSintaPublicationsInput) => {
+    if (data === undefined || data === null) {
+      throw new SintaAuthorsValidationError('authorId is required.')
+    }
+    if (typeof data !== 'object') {
+      throw new SintaAuthorsValidationError('Invalid query payload.')
+    }
+    return {
+      authorId: assertPositiveIntRequired(data.authorId, 'authorId'),
+      page: assertPositiveInt(data.page, 'page'),
+      pageSize: assertPositiveInt(data.pageSize, 'pageSize'),
+    }
+  })
+  .handler(async ({ data }) => {
+    return listSintaPublications(data, { repo: createDrizzleSintaPublicationsRepository() })
+  })
+
+export const importSintaPublicationsFn = createServerFn({ method: 'POST' })
+  .middleware([authMiddleware])
+  .validator((data: FormData) => {
+    if (!data || !(data instanceof FormData)) {
+      throw new SintaAuthorsValidationError('FormData is required.')
+    }
+    const file = data.get('file')
+    if (!(file instanceof File)) {
+      throw new SintaAuthorsValidationError('A CSV file is required.')
+    }
+    if (file.size === 0) {
+      throw new SintaAuthorsValidationError('CSV file cannot be empty.')
+    }
+    if (!file.name.toLowerCase().endsWith('.csv')) {
+      throw new SintaAuthorsValidationError('File must be a CSV (.csv).')
+    }
+    return { file }
+  })
+  .handler(async ({ data }) => {
+    return importSintaPublications(data, {
+      repo: createDrizzleSintaPublicationsRepository(),
+      authorsRepo: createDrizzleSintaAuthorsRepository(),
+    })
+  })
+
+export const getLastPublicationImportFn = createServerFn({ method: 'GET' })
+  .middleware([authMiddleware])
+  .handler(async () => {
+    return getLastPublicationImport()
   })

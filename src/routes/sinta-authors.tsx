@@ -4,13 +4,21 @@ import { Card, CardHeader, CardContent, CardFooter } from '@/components/ui/card'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
 import { Select } from '@/components/ui/select'
-import { ChevronLeft, ChevronRight } from 'lucide-react'
+import { ChevronLeft, ChevronRight, Download } from 'lucide-react'
 import { FETCH_RUNS_PAGE_SIZE } from '@/lib/page-sizes'
-import { listSintaAuthorsFn, getLastImportFn } from '@/server/sinta-authors'
+import {
+  listSintaAuthorsFn,
+  getLastImportFn,
+  listSintaPublicationsFn,
+  getLastPublicationImportFn,
+} from '@/server/sinta-authors'
 import { ImportDialog } from '@/components/sinta-authors/import-dialog'
+import { ImportPublicationsDialog } from '@/components/sinta-authors/import-publications-dialog'
+import { PublicationsSheet } from '@/components/sinta-authors/publications-sheet'
 import { getErrorMessage } from '@/lib/error'
 import type { ListSintaAuthorsResult } from '@/server/sinta-authors-core'
 import type { SintaImport } from '@/db'
+import type { SintaPublication } from '@/db'
 
 interface SintaAuthorsFilterState {
   query: string
@@ -32,28 +40,31 @@ function defaultSintaAuthorsFilters(): SintaAuthorsFilterState {
 
 export const Route = createFileRoute('/sinta-authors')({
   loader: async () => {
-    const [initialAuthors, lastImport] = await Promise.all([
+    const [initialAuthors, lastImport, lastPublicationImport] = await Promise.all([
       listSintaAuthorsFn({ data: { page: 1 } }),
       getLastImportFn(),
+      getLastPublicationImportFn(),
     ])
-    return { initialAuthors, lastImport }
+    return { initialAuthors, lastImport, lastPublicationImport }
   },
   component: SintaAuthorsRouteComponent,
 })
 
 function SintaAuthorsRouteComponent() {
-  const { initialAuthors, lastImport } = Route.useLoaderData()
-  return <SintaAuthorsPage initialAuthors={initialAuthors} lastImport={lastImport} />
+  const { initialAuthors, lastImport, lastPublicationImport } = Route.useLoaderData()
+  return <SintaAuthorsPage initialAuthors={initialAuthors} lastImport={lastImport} lastPublicationImport={lastPublicationImport} />
 }
 
 export interface SintaAuthorsPageProps {
   initialAuthors?: ListSintaAuthorsResult
   lastImport?: SintaImport | null
+  lastPublicationImport?: import('@/db').SintaPublicationImport | null
 }
 
 export function SintaAuthorsPage({
   initialAuthors,
   lastImport = null,
+  lastPublicationImport = null,
 }: SintaAuthorsPageProps) {
   const [authors, setAuthors] = React.useState<ListSintaAuthorsResult>(
     initialAuthors ?? { items: [], totalCount: 0, page: 1, pageSize: FETCH_RUNS_PAGE_SIZE, totalPages: 0 },
@@ -65,6 +76,16 @@ export function SintaAuthorsPage({
   const [isLoading, setIsLoading] = React.useState(false)
   const [loadError, setLoadError] = React.useState<string | null>(null)
   const [isImportDialogOpen, setIsImportDialogOpen] = React.useState(false)
+  const [isImportPublicationsDialogOpen, setIsImportPublicationsDialogOpen] = React.useState(false)
+  const [selectedAuthor, setSelectedAuthor] = React.useState<{
+    id: number
+    name: string
+    department: string
+    sintaId: number
+  } | null>(null)
+  const [selectedAuthorPublications, setSelectedAuthorPublications] = React.useState<SintaPublication[]>([])
+  const [isPublicationsSheetOpen, setIsPublicationsSheetOpen] = React.useState(false)
+  const [isPublicationsLoading, setIsPublicationsLoading] = React.useState(false)
   const requestSeqRef = React.useRef(0)
 
   const hasActiveFilters =
@@ -110,6 +131,29 @@ export function SintaAuthorsPage({
     }
   }
 
+  async function handleAuthorRowClick(author: {
+    id: number
+    name: string
+    department: string
+    sintaId: number
+  }) {
+    setSelectedAuthor(author)
+    setIsPublicationsSheetOpen(true)
+    setIsPublicationsLoading(true)
+
+    try {
+      const data = await listSintaPublicationsFn({
+        data: { authorId: author.id, page: 1, pageSize: 100 },
+      })
+      setSelectedAuthorPublications(data.items)
+    } catch (error) {
+      setSelectedAuthorPublications([])
+      console.error('Failed to load publications:', error)
+    } finally {
+      setIsPublicationsLoading(false)
+    }
+  }
+
   function updateFilter<K extends keyof SintaAuthorsFilterState>(
     key: K,
     value: SintaAuthorsFilterState[K],
@@ -134,6 +178,21 @@ export function SintaAuthorsPage({
     // Refresh authors after import
     void loadAuthors(filters, 1)
     setIsImportDialogOpen(false)
+  }
+
+  async function handlePublicationsImported(_result: { importedCount: number; importId: number; skippedCount: number }) {
+    // Refresh publications if an author is selected
+    if (selectedAuthor) {
+      try {
+        const data = await listSintaPublicationsFn({
+          data: { authorId: selectedAuthor.id, page: 1, pageSize: 100 },
+        })
+        setSelectedAuthorPublications(data.items)
+      } catch (error) {
+        console.error('Failed to reload publications:', error)
+      }
+    }
+    setIsImportPublicationsDialogOpen(false)
   }
 
   return (
@@ -168,6 +227,23 @@ export function SintaAuthorsPage({
               {lastImport.rowCount} rows at{' '}
               {lastImport.importedAt
                 ? new Date(lastImport.importedAt).toLocaleString()
+                : 'unknown time'}
+            </span>
+          </div>
+        </div>
+      )}
+
+      {lastPublicationImport && (
+        <div
+          role="alert"
+          className="border border-primary/10 px-4 py-3 text-sm text-primary"
+        >
+          <div className="flex items-center gap-2">
+            <span className="font-medium">Last publications import:</span>
+            <span>
+              {lastPublicationImport.rowCount} rows at{' '}
+              {lastPublicationImport.importedAt
+                ? new Date(lastPublicationImport.importedAt).toLocaleString()
                 : 'unknown time'}
             </span>
           </div>
@@ -263,30 +339,40 @@ export function SintaAuthorsPage({
               </Button>
             )}
 
-            <Button
-              type="button"
-              variant="outline"
-              size="sm"
-              onClick={() => setIsImportDialogOpen(true)}
-              className="ml-auto"
-            >
-              <svg
-                xmlns="http://www.w3.org/2000/svg"
-                className="mr-2 h-4 w-4"
-                viewBox="0 0 24 24"
-                fill="none"
-                stroke="currentColor"
-                strokeWidth="2"
-                strokeLinecap="round"
-                strokeLinejoin="round"
+            <div className="flex items-center gap-2 ml-auto">
+              <Button
+                type="button"
+                variant="outline"
+                size="sm"
+                onClick={() => setIsImportPublicationsDialogOpen(true)}
               >
-                <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4" />
-                <polyline points="17 3 21 3 21 9" />
-                <line x1="10" y1="13" x2="21" y2="13" />
-                <line x1="10" y1="17" x2="21" y2="17" />
-              </svg>
-              Import CSV
-            </Button>
+                <Download className="mr-2 h-4 w-4" />
+                Import Publications
+              </Button>
+              <Button
+                type="button"
+                variant="outline"
+                size="sm"
+                onClick={() => setIsImportDialogOpen(true)}
+              >
+                <svg
+                  xmlns="http://www.w3.org/2000/svg"
+                  className="mr-2 h-4 w-4"
+                  viewBox="0 0 24 24"
+                  fill="none"
+                  stroke="currentColor"
+                  strokeWidth="2"
+                  strokeLinecap="round"
+                  strokeLinejoin="round"
+                >
+                  <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4" />
+                  <polyline points="17 3 21 3 21 9" />
+                  <line x1="10" y1="13" x2="21" y2="13" />
+                  <line x1="10" y1="17" x2="21" y2="17" />
+                </svg>
+                Import Authors
+              </Button>
+            </div>
           </div>
         </CardHeader>
         <CardContent className="p-0">
@@ -317,7 +403,13 @@ export function SintaAuthorsPage({
                     {authors.items.map((author) => (
                       <tr
                         key={author.sintaId}
-                        className="border-b border-border last:border-b-0 hover:bg-muted/30"
+                        className="border-b border-border last:border-b-0 hover:bg-muted/30 cursor-pointer"
+                        onClick={() => handleAuthorRowClick({
+                          id: author.id,
+                          name: author.name,
+                          department: author.department,
+                          sintaId: author.sintaId,
+                        })}
                       >
                         <td className="px-4 py-3 font-medium text-foreground">
                           {author.name}
@@ -351,6 +443,20 @@ export function SintaAuthorsPage({
         open={isImportDialogOpen}
         onClose={() => setIsImportDialogOpen(false)}
         onImported={handleImported}
+      />
+
+      <ImportPublicationsDialog
+        open={isImportPublicationsDialogOpen}
+        onClose={() => setIsImportPublicationsDialogOpen(false)}
+        onImported={handlePublicationsImported}
+      />
+
+      <PublicationsSheet
+        author={selectedAuthor}
+        publications={selectedAuthorPublications}
+        isOpen={isPublicationsSheetOpen}
+        onClose={() => setIsPublicationsSheetOpen(false)}
+        isLoading={isPublicationsLoading}
       />
     </div>
   )
