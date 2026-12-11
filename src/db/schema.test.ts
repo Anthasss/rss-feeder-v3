@@ -8,6 +8,9 @@ import {
   fetchRuns,
   saran,
   saranStatusEnum,
+  sintaAuthors,
+  sintaImportStatusEnum,
+  sintaImports,
   topicMethodEnum,
   topicRuns,
   topics,
@@ -210,5 +213,67 @@ describe('Database schema', () => {
     const indexNames = config.indexes.map((idx) => idx.config.name)
     expect(indexNames).toContain('topics_run_id_idx')
     expect(indexNames).toContain('topics_method_idx')
+  })
+
+  it('defines sinta_authors table with sinta_id unique constraint and department index', () => {
+    const config = getTableConfig(sintaAuthors)
+    expect(config.name).toBe('sinta_authors')
+
+    const columnNames = config.columns.map((c) => c.name)
+    expect(columnNames).toEqual([
+      'id',
+      'name',
+      'department',
+      'sinta_id',
+      'created_at',
+      'updated_at',
+    ])
+
+    const notNullColumns = config.columns
+      .filter((c) => c.notNull)
+      .map((c) => c.name)
+    expect(notNullColumns).toEqual([
+      'id',
+      'name',
+      'department',
+      'sinta_id',
+      'created_at',
+      'updated_at',
+    ])
+
+    const sintaIdColumn = config.columns.find((c) => c.name === 'sinta_id')
+    expect(sintaIdColumn?.isUnique).toBe(true)
+
+    const indexNames = config.indexes.map((idx) => idx.config.name)
+    expect(indexNames).toContain('sinta_authors_department_idx')
+  })
+
+  it('defines sinta_imports table with status enum, row_count, and error tracking', () => {
+    const config = getTableConfig(sintaImports)
+    expect(config.name).toBe('sinta_imports')
+
+    const columnNames = config.columns.map((c) => c.name)
+    expect(columnNames).toEqual([
+      'id',
+      'imported_at',
+      'row_count',
+      'status',
+      'error_message',
+    ])
+
+    expect(sintaImportStatusEnum.enumValues).toEqual(['success', 'error'])
+
+    const statusColumn = config.columns.find((c) => c.name === 'status')
+    expect(statusColumn?.notNull).toBe(true)
+
+    const rowCountColumn = config.columns.find((c) => c.name === 'row_count')
+    expect(rowCountColumn?.notNull).toBe(true)
+
+    const errorMessageColumn = config.columns.find((c) => c.name === 'error_message')
+    expect(errorMessageColumn?.notNull).toBe(false)
+
+    const importedAtColumn = config.columns.find((c) => c.name === 'imported_at')
+    expect(importedAtColumn?.notNull).toBe(true)
+    expect(importedAtColumn?.hasDefault).toBe(true)
   })
 })

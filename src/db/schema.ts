@@ -36,6 +36,11 @@ export const topicMethodEnum = pgEnum('topic_method', [
   'full_llm',
 ])
 
+export const sintaImportStatusEnum = pgEnum('sinta_import_status', [
+  'success',
+  'error',
+])
+
 export const feeds = pgTable('feeds', {
   id: serial('id').primaryKey(),
   url: text('url').notNull().unique(),
@@ -169,6 +174,38 @@ export const topics = pgTable(
   ],
 )
 
+export const sintaAuthors = pgTable(
+  'sinta_authors',
+  {
+    id: serial('id').primaryKey(),
+    name: text('name').notNull(),
+    department: text('department').notNull(),
+    sintaId: integer('sinta_id').notNull().unique(),
+    createdAt: timestamp('created_at', { withTimezone: true })
+      .notNull()
+      .defaultNow(),
+    updatedAt: timestamp('updated_at', { withTimezone: true })
+      .notNull()
+      .defaultNow()
+      .$onUpdate(() => new Date()),
+  },
+  (table) => [index('sinta_authors_department_idx').on(table.department)],
+)
+
+export const sintaImports = pgTable(
+  'sinta_imports',
+  {
+    id: serial('id').primaryKey(),
+    importedAt: timestamp('imported_at', { withTimezone: true })
+      .notNull()
+      .defaultNow(),
+    rowCount: integer('row_count').notNull(),
+    status: sintaImportStatusEnum('status').notNull(),
+    errorMessage: text('error_message'),
+  },
+  (table) => [index('sinta_imports_imported_at_idx').on(table.importedAt)],
+)
+
 export const feedsRelations = relations(feeds, ({ many }) => ({
   articles: many(articles),
   fetchRuns: many(fetchRuns),
@@ -207,6 +244,10 @@ export const topicsRelations = relations(topics, ({ one }) => ({
   }),
 }))
 
+export const sintaAuthorsRelations = relations(sintaAuthors, ({ many }) => ({}))
+
+export const sintaImportsRelations = relations(sintaImports, ({ many }) => ({}))
+
 export type Feed = typeof feeds.$inferSelect
 export type NewFeed = typeof feeds.$inferInsert
 
@@ -226,3 +267,9 @@ export type TopicMethod = (typeof topicMethodEnum.enumValues)[number]
 
 export type Topic = typeof topics.$inferSelect
 export type NewTopic = typeof topics.$inferInsert
+
+export type SintaAuthor = typeof sintaAuthors.$inferSelect
+export type NewSintaAuthor = typeof sintaAuthors.$inferInsert
+export type SintaImport = typeof sintaImports.$inferSelect
+export type NewSintaImport = typeof sintaImports.$inferInsert
+export type SintaImportStatus = (typeof sintaImportStatusEnum.enumValues)[number]
