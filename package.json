@@ -27,11 +27,13 @@
     "@tanstack/react-start": "1.170.0",
     "class-variance-authority": "^0.7.1",
     "clsx": "^2.1.1",
+    "cn": "^0.5.2",
     "drizzle-orm": "^0.45.4",
     "fast-xml-parser": "^5.12.1",
     "lucide-react": "^1.83.0",
     "nitro": "3.0.260610-beta",
     "papaparse": "^5.5.2",
+    "radix-ui": "^1.8.4",
     "react": "^19.2.0",
     "react-dom": "^19.2.0",
     "sanitize-html": "^2.18.2",
@@ -43,6 +45,7 @@
     "@testing-library/jest-dom": "^8.0.0",
     "@testing-library/react": "^16.3.3",
     "@types/node": "^22.10.2",
+    "@types/papaparse": "^5.3.8",
     "@types/react": "^19.2.0",
     "@types/react-dom": "^19.2.0",
     "@types/sanitize-html": "^2.16.2",
@@ -53,8 +56,7 @@
     "papaparse": "^5.5.2",
     "typescript": "^6.0.2",
     "vite": "^8.0.0",
-    "vitest": "^5.1.2",
-    "@types/papaparse": "^5.3.8"
+    "vitest": "^5.1.2"
   },
   "pnpm": {
     "onlyBuiltDependencies": [
