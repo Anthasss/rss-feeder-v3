@@ -15,6 +15,7 @@ import { Route as FeedsRouteImport } from './routes/feeds'
 import { Route as HistoryRouteImport } from './routes/history'
 import { Route as LoginRouteImport } from './routes/login'
 import { Route as SaranRouteImport } from './routes/saran'
+import { Route as SintaAuthorsRouteImport } from './routes/sinta-authors'
 import { Route as TopicsRouteImport } from './routes/topics'
 import { Route as ApiCronFetchRouteImport } from './routes/api/cron/fetch'
 import { Route as ApiSaranExportRouteImport } from './routes/api/saran/export'
@@ -49,6 +50,11 @@ const SaranRoute = SaranRouteImport.update({
   path: '/saran',
   getParentRoute: () => rootRouteImport,
 } as any)
+const SintaAuthorsRoute = SintaAuthorsRouteImport.update({
+  id: '/sinta-authors',
+  path: '/sinta-authors',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const TopicsRoute = TopicsRouteImport.update({
   id: '/topics',
   path: '/topics',
@@ -72,6 +78,7 @@ export interface FileRoutesByFullPath {
   '/history': typeof HistoryRoute
   '/login': typeof LoginRoute
   '/saran': typeof SaranRoute
+  '/sinta-authors': typeof SintaAuthorsRoute
   '/topics': typeof TopicsRoute
   '/api/cron/fetch': typeof ApiCronFetchRoute
   '/api/saran/export': typeof ApiSaranExportRoute
@@ -83,6 +90,7 @@ export interface FileRoutesByTo {
   '/history': typeof HistoryRoute
   '/login': typeof LoginRoute
   '/saran': typeof SaranRoute
+  '/sinta-authors': typeof SintaAuthorsRoute
   '/topics': typeof TopicsRoute
   '/api/cron/fetch': typeof ApiCronFetchRoute
   '/api/saran/export': typeof ApiSaranExportRoute
@@ -95,6 +103,7 @@ export interface FileRoutesById {
   '/history': typeof HistoryRoute
   '/login': typeof LoginRoute
   '/saran': typeof SaranRoute
+  '/sinta-authors': typeof SintaAuthorsRoute
   '/topics': typeof TopicsRoute
   '/api/cron/fetch': typeof ApiCronFetchRoute
   '/api/saran/export': typeof ApiSaranExportRoute
@@ -108,6 +117,7 @@ export interface FileRouteTypes {
     | '/history'
     | '/login'
     | '/saran'
+    | '/sinta-authors'
     | '/topics'
     | '/api/cron/fetch'
     | '/api/saran/export'
@@ -119,6 +129,7 @@ export interface FileRouteTypes {
     | '/history'
     | '/login'
     | '/saran'
+    | '/sinta-authors'
     | '/topics'
     | '/api/cron/fetch'
     | '/api/saran/export'
@@ -130,6 +141,7 @@ export interface FileRouteTypes {
     | '/history'
     | '/login'
     | '/saran'
+    | '/sinta-authors'
     | '/topics'
     | '/api/cron/fetch'
     | '/api/saran/export'
@@ -142,6 +154,7 @@ export interface RootRouteChildren {
   HistoryRoute: typeof HistoryRoute
   LoginRoute: typeof LoginRoute
   SaranRoute: typeof SaranRoute
+  SintaAuthorsRoute: typeof SintaAuthorsRoute
   TopicsRoute: typeof TopicsRoute
   ApiCronFetchRoute: typeof ApiCronFetchRoute
   ApiSaranExportRoute: typeof ApiSaranExportRoute
@@ -191,6 +204,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof SaranRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/sinta-authors': {
+      id: '/sinta-authors'
+      path: '/sinta-authors'
+      fullPath: '/sinta-authors'
+      preLoaderRoute: typeof SintaAuthorsRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/topics': {
       id: '/topics'
       path: '/topics'
@@ -222,6 +242,7 @@ const rootRouteChildren: RootRouteChildren = {
   HistoryRoute: HistoryRoute,
   LoginRoute: LoginRoute,
   SaranRoute: SaranRoute,
+  SintaAuthorsRoute: SintaAuthorsRoute,
   TopicsRoute: TopicsRoute,
   ApiCronFetchRoute: ApiCronFetchRoute,
   ApiSaranExportRoute: ApiSaranExportRoute,

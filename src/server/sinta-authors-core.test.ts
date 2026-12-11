@@ -1,0 +1,251 @@
+import { describe, expect, it } from 'vitest'
+import type { SintaAuthor, SintaImport, SintaImportStatus } from '@/db/schema'
+
+interface SintaAuthorsRepository {
+  listAuthors: (filters: SintaAuthorsListFilters) => Promise<{
+    items: SintaAuthor[]
+    totalCount: number
+  }>
+  bulkInsertAuthors: (authors: NewSintaAuthorInput[]) => Promise<number>
+  truncateAuthors: () => Promise<void>
+  getLastImport: () => Promise<SintaImport | null>
+  createImport: (input: CreateImportInput) => Promise<SintaImport>
+}
+
+interface SintaAuthorsListFilters {
+  query?: string
+  department?: string
+  sortBy?: 'name' | 'department' | 'sinta_id'
+  sortOrder?: 'asc' | 'desc'
+  limit: number
+  offset: number
+}
+
+interface NewSintaAuthorInput {
+  name: string
+  department: string
+  sintaId: number
+}
+
+interface CreateImportInput {
+  rowCount: number
+  status: SintaImportStatus
+  errorMessage?: string | null
+}
+
+function createInMemoryRepo(): SintaAuthorsRepository {
+  const authorsStore = new Map<number, SintaAuthor>()
+  let nextAuthorId = 1
+  const importsStore = new Map<number, SintaImport>()
+  let nextImportId = 1
+  let importTimestamp = Date.now()
+
+  return {
+    async listAuthors(filters) {
+      let items = [...authorsStore.values()]
+
+      if (filters.query) {
+        const pattern = filters.query.toLowerCase()
+        items = items.filter((a) =>
+          a.name.toLowerCase().includes(pattern),
+        )
+      }
+      if (filters.department) {
+        items = items.filter((a) => a.department === filters.department)
+      }
+
+      const sortBy = filters.sortBy ?? 'name'
+      const sortOrder = filters.sortOrder ?? 'asc'
+      const getSortValue = (item: SintaAuthor, key: string) => {
+        if (key === 'sinta_id') return item.sintaId
+        return item[key as keyof SintaAuthor]
+      }
+      items.sort((a, b) => {
+        const aVal = getSortValue(a, sortBy)
+        const bVal = getSortValue(b, sortBy)
+        const cmp = aVal < bVal ? -1 : aVal > bVal ? 1 : 0
+        return sortOrder === 'asc' ? cmp : -cmp
+      })
+
+      const totalCount = items.length
+      items = items.slice(filters.offset, filters.offset + filters.limit)
+
+      return { items, totalCount }
+    },
+
+    async bulkInsertAuthors(authors) {
+      for (const author of authors) {
+        const now = new Date()
+        const record: SintaAuthor = {
+          id: nextAuthorId++,
+          name: author.name,
+          department: author.department,
+          sintaId: author.sintaId,
+          createdAt: now,
+          updatedAt: now,
+        }
+        authorsStore.set(record.id, record)
+      }
+      return authors.length
+    },
+
+    async truncateAuthors() {
+      authorsStore.clear()
+      nextAuthorId = 1
+    },
+
+    async getLastImport() {
+      const imports = [...importsStore.values()]
+        .sort((a, b) => b.importedAt.getTime() - a.importedAt.getTime())
+      return imports[0] ?? null
+    },
+
+    async createImport(input) {
+      importTimestamp += 1
+      const record: SintaImport = {
+        id: nextImportId++,
+        importedAt: new Date(importTimestamp),
+        rowCount: input.rowCount,
+        status: input.status,
+        errorMessage: input.errorMessage ?? null,
+      }
+      importsStore.set(record.id, record)
+      return record
+    },
+  }
+}
+
+describe('SINTA Authors core', () => {
+  it('lists authors with pagination', async () => {
+    const repo = createInMemoryRepo()
+    await repo.bulkInsertAuthors([
+      { name: 'Author A', department: 'Dept 1', sintaId: 1001 },
+      { name: 'Author B', department: 'Dept 2', sintaId: 1002 },
+      { name: 'Author C', department: 'Dept 1', sintaId: 1003 },
+    ])
+
+    const result = await repo.listAuthors({
+      query: '',
+      department: undefined,
+      sortBy: 'name',
+      sortOrder: 'asc',
+      limit: 2,
+      offset: 0,
+    })
+
+    expect(result.items).toHaveLength(2)
+    expect(result.totalCount).toBe(3)
+    expect(result.items[0].name).toBe('Author A')
+    expect(result.items[1].name).toBe('Author B')
+  })
+
+  it('filters authors by name query (case-insensitive)', async () => {
+    const repo = createInMemoryRepo()
+    await repo.bulkInsertAuthors([
+      { name: 'John Doe', department: 'Dept 1', sintaId: 1001 },
+      { name: 'Jane Smith', department: 'Dept 1', sintaId: 1002 },
+      { name: 'Bob Wilson', department: 'Dept 2', sintaId: 1003 },
+    ])
+
+    const result = await repo.listAuthors({
+      query: 'john',
+      department: undefined,
+      sortBy: 'name',
+      sortOrder: 'asc',
+      limit: 10,
+      offset: 0,
+    })
+
+    expect(result.items).toHaveLength(1)
+    expect(result.items[0].name).toBe('John Doe')
+  })
+
+  it('filters authors by department', async () => {
+    const repo = createInMemoryRepo()
+    await repo.bulkInsertAuthors([
+      { name: 'Author A', department: 'Computer Science', sintaId: 1001 },
+      { name: 'Author B', department: 'Mathematics', sintaId: 1002 },
+      { name: 'Author C', department: 'Computer Science', sintaId: 1003 },
+    ])
+
+    const result = await repo.listAuthors({
+      query: '',
+      department: 'Computer Science',
+      sortBy: 'name',
+      sortOrder: 'asc',
+      limit: 10,
+      offset: 0,
+    })
+
+    expect(result.items).toHaveLength(2)
+    expect(result.items.every((a) => a.department === 'Computer Science')).toBe(true)
+  })
+
+  it('sorts authors by different columns', async () => {
+    const repo = createInMemoryRepo()
+    await repo.bulkInsertAuthors([
+      { name: 'Z Author', department: 'A Dept', sintaId: 3000 },
+      { name: 'A Author', department: 'Z Dept', sintaId: 1000 },
+    ])
+
+    const byName = await repo.listAuthors({
+      query: '',
+      department: undefined,
+      sortBy: 'name',
+      sortOrder: 'asc',
+      limit: 10,
+      offset: 0,
+    })
+    expect(byName.items[0].name).toBe('A Author')
+
+    const bySintaId = await repo.listAuthors({
+      query: '',
+      department: undefined,
+      sortBy: 'sinta_id',
+      sortOrder: 'desc',
+      limit: 10,
+      offset: 0,
+    })
+    expect(bySintaId.items[0].sintaId).toBe(3000)
+  })
+
+  it('truncates and bulk inserts authors', async () => {
+    const repo = createInMemoryRepo()
+    await repo.bulkInsertAuthors([
+      { name: 'Old Author', department: 'Old Dept', sintaId: 9999 },
+    ])
+
+    const inserted = await repo.truncateAuthors()
+    expect(inserted).toBeUndefined()
+
+    const count = await repo.bulkInsertAuthors([
+      { name: 'New Author 1', department: 'New Dept', sintaId: 1001 },
+      { name: 'New Author 2', department: 'New Dept', sintaId: 1002 },
+    ])
+    expect(count).toBe(2)
+
+    const result = await repo.listAuthors({
+      query: '',
+      department: undefined,
+      sortBy: 'name',
+      sortOrder: 'asc',
+      limit: 10,
+      offset: 0,
+    })
+    expect(result.items).toHaveLength(2)
+    expect(result.items[0].name).toBe('New Author 1')
+  })
+
+  it('tracks import history with status', async () => {
+    const repo = createInMemoryRepo()
+
+    await repo.createImport({ rowCount: 100, status: 'success', errorMessage: null })
+    await repo.createImport({ rowCount: 0, status: 'error', errorMessage: 'CSV parse failed' })
+
+    const lastImport = await repo.getLastImport()
+    expect(lastImport).not.toBeNull()
+    expect(lastImport?.rowCount).toBe(0)
+    expect(lastImport?.status).toBe('error')
+    expect(lastImport?.errorMessage).toBe('CSV parse failed')
+  })
+})

@@ -244,9 +244,9 @@ export const topicsRelations = relations(topics, ({ one }) => ({
   }),
 }))
 
-export const sintaAuthorsRelations = relations(sintaAuthors, ({ many }) => ({}))
+export const sintaAuthorsRelations = relations(sintaAuthors, () => ({}))
 
-export const sintaImportsRelations = relations(sintaImports, ({ many }) => ({}))
+export const sintaImportsRelations = relations(sintaImports, () => ({}))
 
 export type Feed = typeof feeds.$inferSelect
 export type NewFeed = typeof feeds.$inferInsert

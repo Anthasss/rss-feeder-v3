@@ -36,6 +36,13 @@
       "when": 1796864077909,
       "tag": "0004_hot_shockwave",
       "breakpoints": true
+    },
+    {
+      "idx": 5,
+      "version": "7",
+      "when": 1796962704509,
+      "tag": "0005_minor_wild_child",
+      "breakpoints": true
     }
   ]
 }

@@ -17,6 +17,7 @@ import {
   Sparkles,
   Sun,
   Tags,
+  Users,
   X,
 } from 'lucide-react'
 import { Button } from '@/components/ui/button'
@@ -33,6 +34,7 @@ const NAV_ITEMS = [
   { to: '/saran', label: 'Saran', icon: Sparkles },
   { to: '/topics', label: 'Topics', icon: Tags },
   { to: '/history', label: 'History', icon: History },
+  { to: '/sinta-authors', label: 'SINTA Authors', icon: Users },
 ] as const
 
 function NavLinks({
