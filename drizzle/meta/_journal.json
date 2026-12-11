@@ -43,6 +43,13 @@
       "when": 1796962704509,
       "tag": "0005_minor_wild_child",
       "breakpoints": true
+    },
+    {
+      "idx": 6,
+      "version": "7",
+      "when": 1796992521095,
+      "tag": "0006_icy_demogoblin",
+      "breakpoints": true
     }
   ]
 }

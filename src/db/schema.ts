@@ -192,6 +192,52 @@ export const sintaAuthors = pgTable(
   (table) => [index('sinta_authors_department_idx').on(table.department)],
 )
 
+export const sintaPublications = pgTable(
+  'sinta_publications',
+  {
+    id: serial('id').primaryKey(),
+    authorId: integer('author_id')
+      .notNull()
+      .references(() => sintaAuthors.id, { onDelete: 'cascade' }),
+    sintaId: integer('sinta_id').notNull(),
+    authorName: text('author_name').notNull(),
+    department: text('department'),
+    source: text('source'),
+    title: text('title').notNull(),
+    year: integer('year'),
+    venue: text('venue'),
+    cited: text('cited'),
+    quartile: text('quartile'),
+    url: text('url'),
+    meta: text('meta'),
+    page: integer('page'),
+    createdAt: timestamp('created_at', { withTimezone: true })
+      .notNull()
+      .defaultNow(),
+    updatedAt: timestamp('updated_at', { withTimezone: true })
+      .notNull()
+      .defaultNow()
+      .$onUpdate(() => new Date()),
+  },
+  (table) => [index('sinta_publications_author_id_idx').on(table.authorId)],
+)
+
+export const sintaPublicationImports = pgTable(
+  'sinta_publication_imports',
+  {
+    id: serial('id').primaryKey(),
+    importedAt: timestamp('imported_at', { withTimezone: true })
+      .notNull()
+      .defaultNow(),
+    rowCount: integer('row_count').notNull(),
+    status: sintaImportStatusEnum('status').notNull(),
+    errorMessage: text('error_message'),
+  },
+  (table) => [
+    index('sinta_publication_imports_imported_at_idx').on(table.importedAt),
+  ],
+)
+
 export const sintaImports = pgTable(
   'sinta_imports',
   {
@@ -244,9 +290,23 @@ export const topicsRelations = relations(topics, ({ one }) => ({
   }),
 }))
 
-export const sintaAuthorsRelations = relations(sintaAuthors, () => ({}))
+export const sintaAuthorsRelations = relations(sintaAuthors, ({ many }) => ({
+  publications: many(sintaPublications),
+}))
+
+export const sintaPublicationsRelations = relations(sintaPublications, ({ one }) => ({
+  author: one(sintaAuthors, {
+    fields: [sintaPublications.authorId],
+    references: [sintaAuthors.id],
+  }),
+}))
 
 export const sintaImportsRelations = relations(sintaImports, () => ({}))
+
+export const sintaPublicationImportsRelations = relations(
+  sintaPublicationImports,
+  () => ({}),
+)
 
 export type Feed = typeof feeds.$inferSelect
 export type NewFeed = typeof feeds.$inferInsert
@@ -273,3 +333,9 @@ export type NewSintaAuthor = typeof sintaAuthors.$inferInsert
 export type SintaImport = typeof sintaImports.$inferSelect
 export type NewSintaImport = typeof sintaImports.$inferInsert
 export type SintaImportStatus = (typeof sintaImportStatusEnum.enumValues)[number]
+
+export type SintaPublication = typeof sintaPublications.$inferSelect
+export type NewSintaPublication = typeof sintaPublications.$inferInsert
+export type SintaPublicationImport = typeof sintaPublicationImports.$inferSelect
+export type NewSintaPublicationImport =
+  typeof sintaPublicationImports.$inferInsert

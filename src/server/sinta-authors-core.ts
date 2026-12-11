@@ -1,7 +1,7 @@
 import { and, asc, desc, eq, ilike, sql, type SQL } from 'drizzle-orm'
-import { getDb, sintaAuthors, sintaImports, type SintaAuthor, type SintaImport, type SintaImportStatus } from '@/db'
+import { getDb, sintaAuthors, sintaImports, sintaPublications, sintaPublicationImports, type SintaAuthor, type SintaImport, type SintaImportStatus, type SintaPublication, type NewSintaPublication, type SintaPublicationImport } from '@/db'
 
-export type { SintaImport }
+export type { SintaImport, SintaPublication, SintaPublicationImport }
 
 export class SintaAuthorsValidationError extends Error {
   constructor(message: string) {
@@ -19,6 +19,113 @@ export interface SintaAuthorsRepository {
   truncateAuthors: () => Promise<void>
   getLastImport: () => Promise<SintaImport | null>
   createImport: (input: CreateImportInput) => Promise<SintaImport>
+}
+
+export interface SintaPublicationsRepository {
+  listPublicationsByAuthorId: (filters: {
+    authorId: number
+    limit: number
+    offset: number
+  }) => Promise<{
+    items: SintaPublication[]
+    totalCount: number
+  }>
+  bulkInsertPublications: (
+    publications: NewSintaPublicationInput[],
+  ) => Promise<number>
+  truncatePublications: () => Promise<void>
+  createPublicationImport: (
+    input: CreatePublicationImportInput,
+  ) => Promise<SintaPublicationImport>
+}
+
+export function createInMemoryPublicationsRepo(): SintaPublicationsRepository {
+  const publicationsStore = new Map<number, SintaPublication>()
+  let nextPubId = 1
+  const importsStore = new Map<number, SintaPublicationImport>()
+  let nextImportId = 1
+  let importTimestamp = Date.now()
+
+  return {
+    async listPublicationsByAuthorId(filters) {
+      let items = [...publicationsStore.values()].filter(
+        (p) => p.authorId === filters.authorId,
+      )
+
+      items.sort((a, b) => (b.year ?? 0) - (a.year ?? 0))
+
+      const totalCount = items.length
+      items = items.slice(filters.offset, filters.offset + filters.limit)
+
+      return { items, totalCount }
+    },
+
+    async bulkInsertPublications(publications) {
+      for (const pub of publications) {
+        const now = new Date()
+        const record: SintaPublication = {
+          id: nextPubId++,
+          authorId: pub.authorId,
+          sintaId: pub.sintaId,
+          authorName: pub.authorName,
+          department: pub.department ?? null,
+          source: pub.source ?? null,
+          title: pub.title,
+          year: pub.year ?? null,
+          venue: pub.venue ?? null,
+          cited: pub.cited ?? null,
+          quartile: pub.quartile ?? null,
+          url: pub.url ?? null,
+          meta: pub.meta ?? null,
+          page: pub.page ?? null,
+          createdAt: now,
+          updatedAt: now,
+        }
+        publicationsStore.set(record.id, record)
+      }
+      return publications.length
+    },
+
+    async truncatePublications() {
+      publicationsStore.clear()
+      nextPubId = 1
+    },
+
+    async createPublicationImport(input) {
+      importTimestamp += 1
+      const record: SintaPublicationImport = {
+        id: nextImportId++,
+        importedAt: new Date(importTimestamp),
+        rowCount: input.rowCount,
+        status: input.status,
+        errorMessage: input.errorMessage ?? null,
+      }
+      importsStore.set(record.id, record)
+      return record
+    },
+  }
+}
+
+export interface NewSintaPublicationInput {
+  authorId: number
+  sintaId: number
+  authorName: string
+  department?: string | null
+  source?: string | null
+  title: string
+  year?: number | null
+  venue?: string | null
+  cited?: string | null
+  quartile?: string | null
+  url?: string | null
+  meta?: string | null
+  page?: number | null
+}
+
+export interface CreatePublicationImportInput {
+  rowCount: number
+  status: SintaImportStatus
+  errorMessage?: string | null
 }
 
 export interface SintaAuthorsListFilters {
@@ -122,6 +229,75 @@ export function createDrizzleSintaAuthorsRepository(
     async createImport(input) {
       const [created] = await db
         .insert(sintaImports)
+        .values({
+          rowCount: input.rowCount,
+          status: input.status,
+          errorMessage: input.errorMessage ?? null,
+        })
+        .returning()
+      return created
+    },
+  }
+}
+
+export function createDrizzleSintaPublicationsRepository(
+  db = getDb(),
+): SintaPublicationsRepository {
+  return {
+    async listPublicationsByAuthorId(filters) {
+      const [items, countRows] = await Promise.all([
+        db
+          .select()
+          .from(sintaPublications)
+          .where(eq(sintaPublications.authorId, filters.authorId))
+          .orderBy(desc(sintaPublications.year))
+          .limit(filters.limit)
+          .offset(filters.offset),
+        db
+          .select({ count: sql<number>`count(*)::int` })
+          .from(sintaPublications)
+          .where(eq(sintaPublications.authorId, filters.authorId)),
+      ])
+
+      return {
+        items,
+        totalCount: Number(countRows[0]?.count ?? 0),
+      }
+    },
+
+    async bulkInsertPublications(publications) {
+      if (publications.length === 0) return 0
+
+      const now = new Date()
+      const values = publications.map((p) => ({
+        authorId: p.authorId,
+        sintaId: p.sintaId,
+        authorName: p.authorName,
+        department: p.department ?? null,
+        source: p.source ?? null,
+        title: p.title,
+        year: p.year ?? null,
+        venue: p.venue ?? null,
+        cited: p.cited ?? null,
+        quartile: p.quartile ?? null,
+        url: p.url ?? null,
+        meta: p.meta ?? null,
+        page: p.page ?? null,
+        createdAt: now,
+        updatedAt: now,
+      }))
+
+      await db.insert(sintaPublications).values(values)
+      return publications.length
+    },
+
+    async truncatePublications() {
+      await db.delete(sintaPublications)
+    },
+
+    async createPublicationImport(input) {
+      const [created] = await db
+        .insert(sintaPublicationImports)
         .values({
           rowCount: input.rowCount,
           status: input.status,
