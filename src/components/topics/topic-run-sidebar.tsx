@@ -45,7 +45,7 @@ export function TopicRunSidebar({
   }
 
   return (
-    <Card className="lg:sticky lg:top-[var(--header-height,5.5rem)] lg:h-[calc(100vh-var(--header-height,5.5rem))] flex flex-col" role="region" aria-label="Topic Runs sidebar">
+    <Card className="lg:sticky lg:top-14 lg:h-[calc(100vh-3.5rem)] flex flex-col" role="region" aria-label="Topic Runs sidebar">
       <div className="flex-shrink-0 border-b border-border p-4 bg-card">
         <div className="flex items-center justify-between">
           <div>
