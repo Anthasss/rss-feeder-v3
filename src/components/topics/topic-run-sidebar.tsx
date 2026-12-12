@@ -1,8 +1,8 @@
 import * as React from 'react'
 import { Button } from '@/components/ui/button'
-import { Card } from '@/components/ui/card'
+import { Card, CardDescription, CardHeader } from '@/components/ui/card'
 import { TopicRunMetadataCard } from '@/components/topics/topic-run-metadata-card'
-import { ChevronDown } from 'lucide-react'
+import { ChevronDown, History } from 'lucide-react'
 import { formatGmt8Timestamp } from '@/lib/date-time'
 import { cn } from '@/lib/utils'
 import type { TopicRunDetail, TopicRunSummary } from '@/server/topic-runs-core'
@@ -28,8 +28,9 @@ export function TopicRunSidebar({
 }: TopicRunSidebarProps) {
   const [isShowingHistory, setIsShowingHistory] = React.useState(false)
 
-  const handleTitleClick = () => {
-    setIsShowingHistory(true)
+  const handleToggleHistory = (e: React.MouseEvent) => {
+    e.stopPropagation()
+    setIsShowingHistory((prev) => !prev)
   }
 
   const handleRunSelect = (runId: number) => {
@@ -38,34 +39,36 @@ export function TopicRunSidebar({
   }
 
   return (
-    <div className="space-y-6">
-      <Card
-        className="self-start sticky top-4 h-full min-h-[calc(100vh-2rem)]"
-        role="region"
-        aria-label="Topic Runs sidebar"
-      >
-        <div className="border-b border-border px-5 py-3">
-          <h2
-            id="topic-run-sidebar-title"
-            className="flex items-center justify-between gap-2 cursor-pointer hover:bg-secondary/40 rounded-md text-sm font-semibold"
-            onClick={handleTitleClick}
-          >
-            <span className="text-xs font-medium">
+    <div className="lg:sticky lg:top-20 lg:h-[calc(100vh-5rem)] lg:overflow-y-auto space-y-6">
+      <Card className="self-start h-full flex flex-col" role="region" aria-label="Topic Runs sidebar">
+        <CardHeader className="flex-shrink-0 flex flex-row items-center justify-between space-y-0 pb-4">
+          <div>
+            <h2 id="topic-run-sidebar-title" className="text-sm font-semibold">
               {selectedRun ? `Topic Run #${selectedRun.id}` : 'Current Run'}
-            </span>
-            <ChevronDown
+            </h2>
+            <CardDescription className="text-xs">
+              {runs.length === 0
+                ? 'No runs'
+                : `${runs.length} ${runs.length === 1 ? 'run' : 'runs'}`}
+            </CardDescription>
+          </div>
+          <Button
+            type="button"
+            variant="ghost"
+            size="icon"
+            className="h-8 w-8 text-muted-foreground hover:text-foreground"
+            onClick={handleToggleHistory}
+            aria-label={isShowingHistory ? 'View metadata' : 'View run history'}
+            title={isShowingHistory ? 'View metadata' : 'View run history'}
+          >
+            <History
               className={cn(
                 'h-4 w-4 transition-transform',
-                isShowingHistory ? 'rotate-180' : '',
+                isShowingHistory ? 'text-primary' : '',
               )}
             />
-          </h2>
-          <p className="text-xs text-muted-foreground">
-            {runs.length === 0
-              ? 'No runs'
-              : `${runs.length} ${runs.length === 1 ? 'run' : 'runs'}`}
-          </p>
-        </div>
+          </Button>
+        </CardHeader>
 
         <div className="flex-1 overflow-y-auto">
           {isShowingHistory ? (
@@ -120,30 +123,13 @@ export function TopicRunSidebar({
               </>
             )
           ) : selectedRun ? (
-            <div className="p-5">
-              <TopicRunMetadataCard run={selectedRun} />
-            </div>
+            <TopicRunMetadataCard run={selectedRun} />
           ) : (
             <p className="px-5 py-3 text-sm text-muted-foreground">
               Select a Topic Run to view its metadata.
             </p>
           )}
         </div>
-
-        {runs.length > 0 && hasMore && !isShowingHistory && (
-          <div className="border-t border-border p-3">
-            <Button
-              type="button"
-              variant="outline"
-              size="sm"
-              className="w-full"
-              disabled={isLoadingMore}
-              onClick={onLoadMore}
-            >
-              Load more
-            </Button>
-          </div>
-        )}
       </Card>
     </div>
   )

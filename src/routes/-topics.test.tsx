@@ -126,7 +126,7 @@ describe('TopicsPage', () => {
     )
 
     // Click the sidebar title to show the run history list
-    fireEvent.click(screen.getByRole('heading', { name: /topic run #2/i }))
+    fireEvent.click(screen.getByRole('button', { name: /view run history/i }))
 
     const list = screen.getByRole('list', { name: /topic runs/i })
     const items = within(list).getAllByRole('listitem')
@@ -180,7 +180,7 @@ describe('TopicsPage', () => {
     )
 
     // Open sidebar history to see the run list
-    fireEvent.click(screen.getByRole('heading', { name: /topic run #2/i }))
+    fireEvent.click(screen.getByRole('button', { name: /view run history/i }))
 
     expect(screen.getByRole('button', { name: /55 Saran/ })).toHaveAttribute(
       'aria-pressed',
@@ -212,7 +212,7 @@ describe('TopicsPage', () => {
     )
 
     // Open sidebar history
-    fireEvent.click(screen.getByRole('heading', { name: /topic run #2/i }))
+    fireEvent.click(screen.getByRole('button', { name: /view run history/i }))
 
     fireEvent.click(screen.getByRole('button', { name: /42 Saran/ }))
 
@@ -411,7 +411,7 @@ describe('TopicsPage', () => {
     )
 
     // Open sidebar history to see the run list and load more button
-    fireEvent.click(screen.getByRole('heading', { name: /topic run #3/i }))
+    fireEvent.click(screen.getByRole('button', { name: /view run history/i }))
 
     fireEvent.click(screen.getByRole('button', { name: /load more/i }))
 
@@ -477,7 +477,7 @@ describe('TopicsPage', () => {
     expect(await screen.findByText(/topic run not found/i)).toBeInTheDocument()
 
     // Open sidebar history to verify it remains usable
-    fireEvent.click(screen.getByRole('heading', { name: /current run/i }))
+    fireEvent.click(screen.getByRole('button', { name: /view run history/i }))
 
     const list = screen.getByRole('list', { name: /topic runs/i })
     expect(within(list).getAllByRole('listitem')).toHaveLength(2)
