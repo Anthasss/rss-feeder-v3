@@ -4,7 +4,7 @@ import { Card, CardHeader, CardContent, CardFooter } from '@/components/ui/card'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
 import { Select } from '@/components/ui/select'
-import { ChevronLeft, ChevronRight, Download } from 'lucide-react'
+import { ChevronLeft, ChevronRight, Download, FileText, User } from 'lucide-react'
 import { FETCH_RUNS_PAGE_SIZE } from '@/lib/page-sizes'
 import {
   listSintaAuthorsFn,
@@ -305,34 +305,20 @@ export function SintaAuthorsPage({
             <div className="flex items-center gap-2 ml-auto">
               <Button
                 type="button"
-                variant="outline"
+                variant="default"
                 size="sm"
                 onClick={() => setIsImportPublicationsDialogOpen(true)}
               >
-                <Download className="mr-2 h-4 w-4" />
+                <FileText className="mr-2 h-4 w-4" />
                 Import Publications
               </Button>
               <Button
                 type="button"
-                variant="outline"
+                variant="default"
                 size="sm"
                 onClick={() => setIsImportDialogOpen(true)}
               >
-                <svg
-                  xmlns="http://www.w3.org/2000/svg"
-                  className="mr-2 h-4 w-4"
-                  viewBox="0 0 24 24"
-                  fill="none"
-                  stroke="currentColor"
-                  strokeWidth="2"
-                  strokeLinecap="round"
-                  strokeLinejoin="round"
-                >
-                  <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4" />
-                  <polyline points="17 3 21 3 21 9" />
-                  <line x1="10" y1="13" x2="21" y2="13" />
-                  <line x1="10" y1="17" x2="21" y2="17" />
-                </svg>
+                <User className="mr-2 h-4 w-4" />
                 Import Authors
               </Button>
             </div>
