@@ -5,12 +5,13 @@ import { DialogShell } from '@/components/ui/dialog-shell'
 import { Input } from '@/components/ui/input'
 import { getErrorMessage } from '@/lib/error'
 import { importSintaPublicationsFn } from '@/server/sinta-authors'
-import type { ImportSintaPublicationsResult } from '@/server/sinta-authors-core'
+import type { ImportSintaPublicationsResult, SintaPublicationImport } from '@/server/sinta-authors-core'
 
 interface ImportPublicationsDialogProps {
   open: boolean
   onClose: () => void
   onImported: (result: ImportSintaPublicationsResult) => void
+  lastPublicationImport?: SintaPublicationImport | null
 }
 
 /**
@@ -20,6 +21,7 @@ export function ImportPublicationsDialog({
   open,
   onClose,
   onImported,
+  lastPublicationImport,
 }: ImportPublicationsDialogProps) {
   const [file, setFile] = React.useState<File | null>(null)
   const [error, setError] = React.useState<string | null>(null)
@@ -86,6 +88,23 @@ export function ImportPublicationsDialog({
           Upload a CSV file with publication details. Only publications matching existing authors by SINTA ID will be imported. Existing publications will be replaced.
         </p>
       </div>
+
+      {lastPublicationImport && (
+        <div
+          role="alert"
+          className="border border-primary/10 px-4 py-3 text-sm text-primary"
+        >
+          <div className="flex items-center gap-2">
+            <span className="font-medium">Last publications import:</span>
+            <span>
+              {lastPublicationImport.rowCount} rows at{' '}
+              {lastPublicationImport.importedAt
+                ? new Date(lastPublicationImport.importedAt).toLocaleString()
+                : 'unknown time'}
+            </span>
+          </div>
+        </div>
+      )}
 
       <form noValidate className="space-y-4 p-5" onSubmit={handleSubmit}>
         <div className="space-y-1.5">

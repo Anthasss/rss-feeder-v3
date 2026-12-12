@@ -5,18 +5,19 @@ import { DialogShell } from '@/components/ui/dialog-shell'
 import { Input } from '@/components/ui/input'
 import { getErrorMessage } from '@/lib/error'
 import { importSintaAuthorsFn } from '@/server/sinta-authors'
-import type { ImportSintaAuthorsResult } from '@/server/sinta-authors-core'
+import type { ImportSintaAuthorsResult, SintaImport } from '@/server/sinta-authors-core'
 
 interface ImportDialogProps {
   open: boolean
   onClose: () => void
   onImported: (result: ImportSintaAuthorsResult) => void
+  lastImport?: SintaImport | null
 }
 
 /**
  * Modal dialog for importing SINTA authors from a CSV file.
  */
-export function ImportDialog({ open, onClose, onImported }: ImportDialogProps) {
+export function ImportDialog({ open, onClose, onImported, lastImport }: ImportDialogProps) {
   const [file, setFile] = React.useState<File | null>(null)
   const [error, setError] = React.useState<string | null>(null)
   const [isSubmitting, setIsSubmitting] = React.useState(false)
@@ -50,7 +51,7 @@ export function ImportDialog({ open, onClose, onImported }: ImportDialogProps) {
     try {
       const formData = new FormData()
       formData.append('file', file)
-      
+     
       const result = await importSintaAuthorsFn({ data: formData })
       onImported(result)
       resetForm()
@@ -82,6 +83,23 @@ export function ImportDialog({ open, onClose, onImported }: ImportDialogProps) {
           Upload a CSV file with author details. Existing authors will be replaced.
         </p>
       </div>
+
+      {lastImport && (
+        <div
+          role="alert"
+          className="border border-primary/10 px-4 py-3 text-sm text-primary"
+        >
+          <div className="flex items-center gap-2">
+            <span className="font-medium">Last imported:</span>
+            <span>
+              {lastImport.rowCount} rows at{' '}
+              {lastImport.importedAt
+                ? new Date(lastImport.importedAt).toLocaleString()
+                : 'unknown time'}
+            </span>
+          </div>
+        </div>
+      )}
 
       <form noValidate className="space-y-4 p-5" onSubmit={handleSubmit}>
         <div className="space-y-1.5">

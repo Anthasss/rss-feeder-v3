@@ -7,11 +7,11 @@ import {
   waitFor,
 } from '@testing-library/react'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
-import type { ListSintaAuthorsResult } from '@/server/sinta-authors-core'
-import type { SintaImport } from '@/db'
+import type { ListSintaAuthorsResult, SintaImport } from '@/server/sinta-authors-core'
 
 const mockListSintaAuthorsFn = vi.fn()
 const mockGetLastImportFn = vi.fn()
+const mockGetLastPublicationImportFn = vi.fn()
 
 vi.mock('@tanstack/react-router', () => ({
   createFileRoute: () => (opts: Record<string, unknown>) => opts,
@@ -21,7 +21,9 @@ vi.mock('@/server/sinta-authors', () => ({
   listSintaAuthorsFn: (opts?: { data?: unknown }) =>
     mockListSintaAuthorsFn(opts?.data),
   getLastImportFn: () => mockGetLastImportFn(),
+  getLastPublicationImportFn: () => mockGetLastPublicationImportFn(),
   importSintaAuthorsFn: vi.fn(),
+  importSintaPublicationsFn: vi.fn(),
 }))
 
 import { SintaAuthorsPage } from './sinta-authors'
@@ -72,6 +74,7 @@ describe('SintaAuthorsPage', () => {
   beforeEach(() => {
     mockListSintaAuthorsFn.mockReset()
     mockGetLastImportFn.mockReset()
+    mockGetLastPublicationImportFn.mockReset()
   })
 
   afterEach(() => {
@@ -99,6 +102,7 @@ describe('SintaAuthorsPage', () => {
       <SintaAuthorsPage
         initialAuthors={initialAuthors}
         lastImport={lastImport}
+        lastPublicationImport={null}
       />,
     )
 
@@ -130,6 +134,7 @@ describe('SintaAuthorsPage', () => {
       <SintaAuthorsPage
         initialAuthors={initialAuthors}
         lastImport={lastImport}
+        lastPublicationImport={null}
       />,
     )
 
@@ -138,7 +143,7 @@ describe('SintaAuthorsPage', () => {
     ).toBeInTheDocument()
   })
 
-  it('displays last import metadata', () => {
+  it('does not display last import metadata in the page (moved to dialogs)', () => {
     const initialAuthors = makeAuthorsResult([
       makeSintaAuthor({ name: 'Test Author', sintaId: 1001 }),
     ])
@@ -151,12 +156,13 @@ describe('SintaAuthorsPage', () => {
       <SintaAuthorsPage
         initialAuthors={initialAuthors}
         lastImport={lastImport}
+        lastPublicationImport={null}
       />,
     )
 
-    expect(screen.getByText(/last imported:/i)).toBeInTheDocument()
-    expect(screen.getByText(/25 rows/)).toBeInTheDocument()
-    expect(screen.getByText(/2026/)).toBeInTheDocument()
+    // Last import should NOT be displayed in the page anymore
+    expect(screen.queryByText(/last imported:/i)).not.toBeInTheDocument()
+    expect(screen.queryByText(/25 rows/)).not.toBeInTheDocument()
   })
 
   it('searches authors by name via form submit', async () => {
@@ -175,6 +181,7 @@ describe('SintaAuthorsPage', () => {
       <SintaAuthorsPage
         initialAuthors={initialAuthors}
         lastImport={lastImport}
+        lastPublicationImport={null}
       />,
     )
 
@@ -213,6 +220,7 @@ describe('SintaAuthorsPage', () => {
       <SintaAuthorsPage
         initialAuthors={initialAuthors}
         lastImport={lastImport}
+        lastPublicationImport={null}
       />,
     )
 
@@ -264,6 +272,7 @@ describe('SintaAuthorsPage', () => {
       <SintaAuthorsPage
         initialAuthors={initialAuthors}
         lastImport={lastImport}
+        lastPublicationImport={null}
       />,
     )
 
@@ -318,6 +327,7 @@ describe('SintaAuthorsPage', () => {
       <SintaAuthorsPage
         initialAuthors={initialAuthors}
         lastImport={lastImport}
+        lastPublicationImport={null}
       />,
     )
 
@@ -357,6 +367,7 @@ describe('SintaAuthorsPage', () => {
       <SintaAuthorsPage
         initialAuthors={initialAuthors}
         lastImport={lastImport}
+        lastPublicationImport={null}
       />,
     )
 
@@ -413,6 +424,7 @@ describe('SintaAuthorsPage', () => {
       <SintaAuthorsPage
         initialAuthors={initialAuthors}
         lastImport={lastImport}
+        lastPublicationImport={null}
       />,
     )
 
@@ -470,6 +482,7 @@ describe('SintaAuthorsPage', () => {
       <SintaAuthorsPage
         initialAuthors={initialAuthors}
         lastImport={lastImport}
+        lastPublicationImport={null}
       />,
     )
 
@@ -498,6 +511,7 @@ describe('SintaAuthorsPage', () => {
       <SintaAuthorsPage
         initialAuthors={initialAuthors}
         lastImport={lastImport}
+        lastPublicationImport={null}
       />,
     )
 

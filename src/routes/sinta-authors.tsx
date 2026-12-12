@@ -16,9 +16,7 @@ import { ImportDialog } from '@/components/sinta-authors/import-dialog'
 import { ImportPublicationsDialog } from '@/components/sinta-authors/import-publications-dialog'
 import { PublicationsSheet } from '@/components/sinta-authors/publications-sheet'
 import { getErrorMessage } from '@/lib/error'
-import type { ListSintaAuthorsResult } from '@/server/sinta-authors-core'
-import type { SintaImport } from '@/db'
-import type { SintaPublication } from '@/db'
+import type { ListSintaAuthorsResult, SintaImport, SintaPublication, SintaPublicationImport } from '@/server/sinta-authors-core'
 
 interface SintaAuthorsFilterState {
   query: string
@@ -58,7 +56,7 @@ function SintaAuthorsRouteComponent() {
 export interface SintaAuthorsPageProps {
   initialAuthors?: ListSintaAuthorsResult
   lastImport?: SintaImport | null
-  lastPublicationImport?: import('@/db').SintaPublicationImport | null
+  lastPublicationImport?: SintaPublicationImport | null
 }
 
 export function SintaAuthorsPage({
@@ -214,41 +212,6 @@ export function SintaAuthorsPage({
           )}
         </div>
       </div>
-
-      {/* Last import metadata */}
-      {lastImport && (
-        <div
-          role="alert"
-          className="border border-primary/10 px-4 py-3 text-sm text-primary"
-        >
-          <div className="flex items-center gap-2">
-            <span className="font-medium">Last imported:</span>
-            <span>
-              {lastImport.rowCount} rows at{' '}
-              {lastImport.importedAt
-                ? new Date(lastImport.importedAt).toLocaleString()
-                : 'unknown time'}
-            </span>
-          </div>
-        </div>
-      )}
-
-      {lastPublicationImport && (
-        <div
-          role="alert"
-          className="border border-primary/10 px-4 py-3 text-sm text-primary"
-        >
-          <div className="flex items-center gap-2">
-            <span className="font-medium">Last publications import:</span>
-            <span>
-              {lastPublicationImport.rowCount} rows at{' '}
-              {lastPublicationImport.importedAt
-                ? new Date(lastPublicationImport.importedAt).toLocaleString()
-                : 'unknown time'}
-            </span>
-          </div>
-        </div>
-      )}
 
       {loadError && (
         <div
@@ -443,12 +406,14 @@ export function SintaAuthorsPage({
         open={isImportDialogOpen}
         onClose={() => setIsImportDialogOpen(false)}
         onImported={handleImported}
+        lastImport={lastImport}
       />
 
       <ImportPublicationsDialog
         open={isImportPublicationsDialogOpen}
         onClose={() => setIsImportPublicationsDialogOpen(false)}
         onImported={handlePublicationsImported}
+        lastPublicationImport={lastPublicationImport}
       />
 
       <PublicationsSheet
