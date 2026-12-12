@@ -116,6 +116,7 @@ export function TopicsPage({
     requestedRunId !== undefined && initialRun === null ? requestedRunId : null,
   )
   const [loadError, setLoadError] = React.useState<string | null>(null)
+  const [isShowingHistory, setIsShowingHistory] = React.useState(false)
   const requestSeqRef = React.useRef(0)
   const resolvedRunIdRef = React.useRef<number | undefined>(
     requestedRunId ?? initialRun?.id,
@@ -177,6 +178,7 @@ export function TopicsPage({
 
   function handleSelectRun(id: number) {
     setSelectedRunId(id)
+    setIsShowingHistory(false) // Auto-close history when a run is selected
     onSelectRun?.(id)
   }
 
@@ -273,31 +275,10 @@ export function TopicsPage({
     )
   }
 
+  const sidebarTitle = selectedRun ? `Topic Run #${selectedRun.id}` : 'Current Run'
+
   return (
     <div className="space-y-6">
-      <div className="flex flex-wrap items-baseline justify-between gap-2 border-b border-border pb-4">
-        <div>
-          <h1 className="text-2xl font-semibold tracking-tight">Topic Runs</h1>
-          <p className="text-sm text-muted-foreground">
-            Browse saved Topic Runs and inspect the settings behind each one.
-          </p>
-        </div>
-        <div className="flex items-center gap-3">
-          {isLoadingRun && (
-            <span className="font-mono text-xs text-primary">Loading...</span>
-          )}
-          <Button
-            type="button"
-            variant="outline"
-            size="sm"
-            onClick={handleRefresh}
-            disabled={selectedRunId === undefined || isLoadingRun}
-          >
-            Refresh
-          </Button>
-        </div>
-      </div>
-
       {loadError && (
         <div
           role="alert"
@@ -308,7 +289,31 @@ export function TopicsPage({
       )}
 
       <div className="grid gap-6 lg:grid-cols-[minmax(0,1fr)_minmax(18rem,22rem)]">
-        <div className="min-w-0 space-y-4">
+        <div className="min-w-0 space-y-4 lg:space-y-6">
+          {/* Page header moved into left column */}
+          <div className="flex flex-wrap items-baseline justify-between gap-2 border-b border-border pb-4">
+            <div>
+              <h1 className="text-2xl font-semibold tracking-tight">Topic Runs</h1>
+              <p className="text-sm text-muted-foreground">
+                Browse saved Topic Runs and inspect the settings behind each one.
+              </p>
+            </div>
+            <div className="flex items-center gap-3">
+              {isLoadingRun && (
+                <span className="font-mono text-xs text-primary">Loading...</span>
+              )}
+              <Button
+                type="button"
+                variant="outline"
+                size="sm"
+                onClick={handleRefresh}
+                disabled={selectedRunId === undefined || isLoadingRun}
+              >
+                Refresh
+              </Button>
+            </div>
+          </div>
+
           {renderMainContent()}
         </div>
         <TopicRunSidebar
@@ -319,6 +324,10 @@ export function TopicsPage({
           hasMore={runs.page < runs.totalPages}
           isLoadingMore={isLoadingMore}
           onLoadMore={() => void handleLoadMore()}
+          sidebarTitle={sidebarTitle}
+          showHistoryToggle={true}
+          isShowingHistory={isShowingHistory}
+          onToggleHistory={() => setIsShowingHistory((prev) => !prev)}
         />
       </div>
     </div>

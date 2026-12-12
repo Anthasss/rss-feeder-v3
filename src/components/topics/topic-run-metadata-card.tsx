@@ -66,7 +66,13 @@ function MetadataItem({ label, value }: { label: string; value: string }) {
   )
 }
 
-export function TopicRunMetadataCard({ run }: { run: TopicRunDetail }) {
+interface TopicRunMetadataCardProps {
+  run: TopicRunDetail
+  /** Whether to hide the CardHeader (title) */
+  hideHeader?: boolean
+}
+
+export function TopicRunMetadataCard({ run, hideHeader = false }: TopicRunMetadataCardProps) {
   const hyperparameters = run.hyperparameters
   const isHyperparametersObject = isPlainObject(hyperparameters)
   const hyperparameterEntries = isHyperparametersObject
@@ -75,9 +81,11 @@ export function TopicRunMetadataCard({ run }: { run: TopicRunDetail }) {
 
   return (
     <Card role="region" aria-label="Topic Run metadata">
-      <CardHeader className="border-b border-border">
-        <CardTitle>Topic Run #{run.id}</CardTitle>
-      </CardHeader>
+      {!hideHeader && (
+        <CardHeader className="border-b border-border">
+          <CardTitle>Topic Run #{run.id}</CardTitle>
+        </CardHeader>
+      )}
 
       <CardContent className="space-y-6 pt-5">
         <dl className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
