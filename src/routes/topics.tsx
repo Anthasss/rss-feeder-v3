@@ -1,7 +1,6 @@
 import * as React from 'react'
 import { createFileRoute } from '@tanstack/react-router'
 import { TopicMethodSections } from '@/components/topics/topic-method-sections'
-import { TopicRunMetadataCard } from '@/components/topics/topic-run-metadata-card'
 import { TopicRunSidebar } from '@/components/topics/topic-run-sidebar'
 import { Button } from '@/components/ui/button'
 import {
@@ -255,10 +254,9 @@ export function TopicsPage({
 
     if (selectedRun) {
       return (
-        <>
-          <TopicRunMetadataCard run={selectedRun} />
+        <div className="space-y-4">
           <TopicMethodSections topics={selectedRun.topics} />
-        </>
+        </div>
       )
     }
 
@@ -309,8 +307,12 @@ export function TopicsPage({
         </div>
       )}
 
-      <div className="grid gap-6 lg:grid-cols-[minmax(16rem,20rem)_minmax(0,1fr)]">
+      <div className="grid gap-6 lg:grid-cols-[minmax(0,1fr)_minmax(18rem,22rem)]">
+        <div className="min-w-0 space-y-4">
+          {renderMainContent()}
+        </div>
         <TopicRunSidebar
+          selectedRun={selectedRun}
           runs={runs.items}
           selectedRunId={selectedRunId}
           onSelectRun={handleSelectRun}
@@ -318,8 +320,6 @@ export function TopicsPage({
           isLoadingMore={isLoadingMore}
           onLoadMore={() => void handleLoadMore()}
         />
-
-        <div className="min-w-0 space-y-4">{renderMainContent()}</div>
       </div>
     </div>
   )

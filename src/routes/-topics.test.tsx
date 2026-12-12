@@ -536,4 +536,33 @@ describe('TopicsPage', () => {
       within(metadata).getByText(/\[\s*"legacy",\s*1\s*\]/),
     ).toBeInTheDocument()
   })
+
+  it('repositions sidebar to the right and integrates default metadata into the sidebar', () => {
+    const run = makeDetail({
+      id: 7,
+      createdAt: new Date('2026-03-15T10:30:00.000Z'),
+      saranCount: 120,
+      numTopics: 12,
+      nTopWords: 4,
+      llmModel: 'gemini-3.5-flash-lite',
+    })
+
+    const { container } = render(
+      <TopicsPage
+        initialRuns={makeListResult([makeRun({ id: 7 })])}
+        runId={7}
+        initialRun={run}
+      />,
+    )
+
+    const grid = container.querySelector('.grid.gap-6')
+    expect(grid).toHaveClass('lg:grid-cols-[minmax(0,1fr)_minmax(18rem,22rem)]')
+
+    const sidebar = screen.getByRole('region', { name: /topic runs sidebar/i })
+    const metadata = screen.getByRole('region', { name: /topic run metadata/i })
+    
+    const sidebarColumn = sidebar.closest('.space-y-6')
+    expect(sidebarColumn).toContainElement(sidebar)
+    expect(sidebarColumn).toContainElement(metadata)
+  })
 })
