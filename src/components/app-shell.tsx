@@ -123,6 +123,8 @@ export function AppShell({ children }: { children: React.ReactNode }) {
 
   const isLoginRoute = pathname === '/login'
   const isDashboardRoute = pathname === '/'
+  const isTopicsRoute = pathname.startsWith('/topics')
+  const isFullHeightRoute = isDashboardRoute || isTopicsRoute
 
   React.useEffect(() => {
     setMobileMenuOpen(false)
@@ -143,7 +145,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
     <div
       className={cn(
         'min-h-screen flex flex-col bg-background text-foreground',
-        isDashboardRoute && 'lg:h-screen lg:overflow-hidden',
+        isFullHeightRoute && 'lg:h-screen lg:overflow-hidden',
       )}
     >
       <header className="sticky top-0 z-40 border-b border-border bg-card">
@@ -255,7 +257,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
       <main
         className={cn(
           'flex-1 flex flex-col mx-auto w-full max-w-7xl px-4 py-6 sm:px-6',
-          isDashboardRoute && 'lg:min-h-0',
+          isFullHeightRoute && 'lg:min-h-0',
         )}
       >
         {isNavigating ? (

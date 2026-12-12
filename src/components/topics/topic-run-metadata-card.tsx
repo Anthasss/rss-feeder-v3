@@ -5,6 +5,7 @@ import {
   CardTitle,
 } from '@/components/ui/card'
 import { formatGmt8Timestamp } from '@/lib/date-time'
+import { cn } from '@/lib/utils'
 import type { TopicRunDetail } from '@/server/topic-runs-core'
 
 const HYPERPARAMETER_LABELS: Record<string, string> = {
@@ -80,14 +81,14 @@ export function TopicRunMetadataCard({ run, hideHeader = false }: TopicRunMetada
     : []
 
   return (
-    <Card role="region" aria-label="Topic Run metadata">
+    <Card role="region" aria-label="Topic Run metadata" className={hideHeader ? "border-0 shadow-none rounded-none" : undefined}>
       {!hideHeader && (
         <CardHeader className="border-b border-border">
           <CardTitle>Topic Run #{run.id}</CardTitle>
         </CardHeader>
       )}
 
-      <CardContent className="space-y-6 pt-5">
+      <CardContent className={cn("space-y-6 pt-5", hideHeader && "p-4")}>
         <dl className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
           <MetadataItem
             label="Created"

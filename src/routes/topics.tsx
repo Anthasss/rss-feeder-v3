@@ -278,7 +278,7 @@ export function TopicsPage({
   const sidebarTitle = selectedRun ? `Topic Run #${selectedRun.id}` : 'Current Run'
 
   return (
-    <div className="space-y-6">
+    <div className="flex-1 flex flex-col min-h-0 space-y-6">
       {loadError && (
         <div
           role="alert"
@@ -288,8 +288,8 @@ export function TopicsPage({
         </div>
       )}
 
-      <div className="grid gap-6 lg:grid-cols-[minmax(0,1fr)_minmax(18rem,22rem)]">
-        <div className="min-w-0 space-y-4 lg:space-y-6">
+      <div className="grid gap-6 lg:grid-cols-[minmax(0,1fr)_minmax(18rem,22rem)] lg:flex-1 lg:min-h-0">
+        <div className="min-w-0 space-y-4 lg:space-y-6 lg:overflow-y-auto lg:pr-1">
           {/* Page header moved into left column */}
           <div className="flex flex-wrap items-baseline justify-between gap-2 border-b border-border pb-4">
             <div>
@@ -316,19 +316,21 @@ export function TopicsPage({
 
           {renderMainContent()}
         </div>
-        <TopicRunSidebar
-          selectedRun={selectedRun}
-          runs={runs.items}
-          selectedRunId={selectedRunId}
-          onSelectRun={handleSelectRun}
-          hasMore={runs.page < runs.totalPages}
-          isLoadingMore={isLoadingMore}
-          onLoadMore={() => void handleLoadMore()}
-          sidebarTitle={sidebarTitle}
-          showHistoryToggle={true}
-          isShowingHistory={isShowingHistory}
-          onToggleHistory={() => setIsShowingHistory((prev) => !prev)}
-        />
+        <div className="lg:overflow-hidden flex flex-col min-h-0">
+          <TopicRunSidebar
+            selectedRun={selectedRun}
+            runs={runs.items}
+            selectedRunId={selectedRunId}
+            onSelectRun={handleSelectRun}
+            hasMore={runs.page < runs.totalPages}
+            isLoadingMore={isLoadingMore}
+            onLoadMore={() => void handleLoadMore()}
+            sidebarTitle={sidebarTitle}
+            showHistoryToggle={true}
+            isShowingHistory={isShowingHistory}
+            onToggleHistory={() => setIsShowingHistory((prev) => !prev)}
+          />
+        </div>
       </div>
     </div>
   )
