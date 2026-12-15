@@ -12,6 +12,8 @@ import {
   sintaImportStatusEnum,
   sintaImports,
   sintaPublications,
+  similarityRuns,
+  titleLanguageEnum,
   topicMethodEnum,
   topicRuns,
   topics,
@@ -315,5 +317,65 @@ describe('Database schema', () => {
 
     const indexNames = config.indexes.map((idx) => idx.config.name)
     expect(indexNames).toContain('sinta_publications_author_id_idx')
+  })
+
+  it('defines similarity_runs table with all columns, title_language enum, RESTRICT FK to topic_runs, and indexes', () => {
+    const config = getTableConfig(similarityRuns)
+    expect(config.name).toBe('similarity_runs')
+
+    const columnNames = config.columns.map((c) => c.name)
+    expect(columnNames).toEqual([
+      'id',
+      'created_at',
+      'notebook',
+      'notebook_version',
+      'topic_run_id',
+      'method',
+      'title_language',
+      'k_top',
+      'topic_priors',
+      'params',
+      'metrics',
+      'config_hash',
+      'notes',
+    ])
+
+    expect(titleLanguageEnum.enumValues).toEqual([
+      'indonesian',
+      'english',
+      'original',
+    ])
+    expect(topicMethodEnum.enumValues).toEqual(['lda', 'lda_ga', 'full_llm'])
+
+    const createdAt = config.columns.find((c) => c.name === 'created_at')
+    expect(createdAt?.notNull).toBe(true)
+    expect(createdAt?.hasDefault).toBe(true)
+
+    const notNullColumns = config.columns
+      .filter((c) => c.notNull)
+      .map((c) => c.name)
+    expect(notNullColumns).toEqual([
+      'id',
+      'created_at',
+      'notebook',
+      'notebook_version',
+      'topic_run_id',
+      'method',
+      'title_language',
+      'k_top',
+      'topic_priors',
+      'params',
+      'metrics',
+    ])
+
+    expect(config.foreignKeys).toHaveLength(1)
+    expect(config.foreignKeys[0]?.onDelete).toBe('restrict')
+    expect(
+      config.foreignKeys[0]?.reference().foreignColumns.map((c) => c.name),
+    ).toEqual(['id'])
+
+    const indexNames = config.indexes.map((idx) => idx.config.name)
+    expect(indexNames).toContain('similarity_runs_created_at_idx')
+    expect(indexNames).toContain('similarity_runs_topic_run_id_idx')
   })
 })

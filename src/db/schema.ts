@@ -36,6 +36,12 @@ export const topicMethodEnum = pgEnum('topic_method', [
   'full_llm',
 ])
 
+export const titleLanguageEnum = pgEnum('title_language', [
+  'indonesian',
+  'english',
+  'original',
+])
+
 export const sintaImportStatusEnum = pgEnum('sinta_import_status', [
   'success',
   'error',
@@ -146,6 +152,33 @@ export const topicRuns = pgTable(
     hyperparameters: jsonb('hyperparameters').notNull(),
   },
   (table) => [index('topic_runs_created_at_idx').on(table.createdAt)],
+)
+
+export const similarityRuns = pgTable(
+  'similarity_runs',
+  {
+    id: serial('id').primaryKey(),
+    createdAt: timestamp('created_at', { withTimezone: true })
+      .notNull()
+      .defaultNow(),
+    notebook: text('notebook').notNull(),
+    notebookVersion: text('notebook_version').notNull(),
+    topicRunId: integer('topic_run_id')
+      .notNull()
+      .references(() => topicRuns.id, { onDelete: 'restrict' }),
+    method: topicMethodEnum('method').notNull(),
+    titleLanguage: titleLanguageEnum('title_language').notNull(),
+    kTop: integer('k_top').notNull(),
+    topicPriors: jsonb('topic_priors').notNull(),
+    params: jsonb('params').notNull(),
+    metrics: jsonb('metrics').notNull(),
+    configHash: text('config_hash'),
+    notes: text('notes'),
+  },
+  (table) => [
+    index('similarity_runs_created_at_idx').on(table.createdAt),
+    index('similarity_runs_topic_run_id_idx').on(table.topicRunId),
+  ],
 )
 
 export const topics = pgTable(
@@ -310,6 +343,13 @@ export const sintaPublicationImportsRelations = relations(
   () => ({}),
 )
 
+export const similarityRunsRelations = relations(similarityRuns, ({ one }) => ({
+  topicRun: one(topicRuns, {
+    fields: [similarityRuns.topicRunId],
+    references: [topicRuns.id],
+  }),
+}))
+
 export type Feed = typeof feeds.$inferSelect
 export type NewFeed = typeof feeds.$inferInsert
 
@@ -341,3 +381,7 @@ export type NewSintaPublication = typeof sintaPublications.$inferInsert
 export type SintaPublicationImport = typeof sintaPublicationImports.$inferSelect
 export type NewSintaPublicationImport =
   typeof sintaPublicationImports.$inferInsert
+
+export type SimilarityRun = typeof similarityRuns.$inferSelect
+export type NewSimilarityRun = typeof similarityRuns.$inferInsert
+export type TitleLanguage = (typeof titleLanguageEnum.enumValues)[number]

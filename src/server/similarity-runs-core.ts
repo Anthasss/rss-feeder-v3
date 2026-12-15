@@ -1,0 +1,234 @@
+import { and, asc, desc, eq, sql } from 'drizzle-orm'
+import { getDb, similarityRuns, topicRuns, topics } from '@/db'
+import type { Topic, TopicMethod, TitleLanguage } from '@/db/schema'
+import { SIMILARITY_RUNS_PAGE_SIZE } from '@/lib/page-sizes'
+
+export interface SimilarityRunSummary {
+  id: number
+  createdAt: Date
+  notebook: string
+  notebookVersion: string
+  topicRunId: number
+  method: TopicMethod
+  titleLanguage: TitleLanguage
+  kTop: number
+  configHash: string | null
+  notes: string | null
+}
+
+type JsonValue =
+  | string
+  | number
+  | boolean
+  | null
+  | JsonValue[]
+  | { [key: string]: JsonValue }
+
+export interface SimilarityRunDetail extends SimilarityRunSummary {
+  topicPriors: { topicId: number; prior: number }[]
+  params: JsonValue
+  metrics: JsonValue
+  topicRunSaranCount: number
+  topicRunNumTopics: number
+  topics: (Topic & { prior: number })[]
+}
+
+export interface ListSimilarityRunsInput {
+  page?: number | null
+}
+
+export interface GetSimilarityRunInput {
+  runId?: number | null
+}
+
+export interface ListSimilarityRunsResult {
+  items: SimilarityRunSummary[]
+  totalCount: number
+  page: number
+  pageSize: number
+  totalPages: number
+}
+
+interface SimilarityRunsListParams {
+  limit: number
+  offset: number
+}
+
+export interface SimilarityRunsRepository {
+  listSimilarityRuns: (params: SimilarityRunsListParams) => Promise<{
+    items: SimilarityRunSummary[]
+    totalCount: number
+  }>
+  getSimilarityRun: (runId: number) => Promise<SimilarityRunDetail | null>
+}
+
+interface SimilarityRunsDeps {
+  repo: SimilarityRunsRepository
+}
+
+export class SimilarityRunsValidationError extends Error {
+  constructor(message: string) {
+    super(message)
+    this.name = 'SimilarityRunsValidationError'
+  }
+}
+
+function toJsonValue(value: unknown): JsonValue {
+  return (value ?? null) as JsonValue
+}
+
+export function createDrizzleSimilarityRunsRepository(
+  db = getDb(),
+): SimilarityRunsRepository {
+  return {
+    async listSimilarityRuns({ limit, offset }) {
+      const [items, countRows] = await Promise.all([
+        db
+          .select({
+            id: similarityRuns.id,
+            createdAt: similarityRuns.createdAt,
+            notebook: similarityRuns.notebook,
+            notebookVersion: similarityRuns.notebookVersion,
+            topicRunId: similarityRuns.topicRunId,
+            method: similarityRuns.method,
+            titleLanguage: similarityRuns.titleLanguage,
+            kTop: similarityRuns.kTop,
+            configHash: similarityRuns.configHash,
+            notes: similarityRuns.notes,
+          })
+          .from(similarityRuns)
+          .orderBy(desc(similarityRuns.createdAt), desc(similarityRuns.id))
+          .limit(limit)
+          .offset(offset),
+        db.select({ count: sql<number>`count(*)::int` }).from(similarityRuns),
+      ])
+
+      return {
+        items,
+        totalCount: Number(countRows[0]?.count ?? 0),
+      }
+    },
+
+    async getSimilarityRun(runId) {
+      const [run] = await db
+        .select()
+        .from(similarityRuns)
+        .where(eq(similarityRuns.id, runId))
+        .limit(1)
+      if (!run) {
+        return null
+      }
+
+      // Get topic run counts (saran count and num topics)
+      const [topicRun] = await db
+        .select({
+          saranCount: topicRuns.saranCount,
+          numTopics: topicRuns.numTopics,
+        })
+        .from(topicRuns)
+        .where(eq(topicRuns.id, run.topicRunId))
+        .limit(1)
+
+      // Get topics for this run's topic_run_id and method
+      const topicRows = await db
+        .select()
+        .from(topics)
+        .where(and(eq(topics.runId, run.topicRunId), eq(topics.method, run.method)))
+        .orderBy(asc(topics.topicIndex))
+
+      // Build topic priors map from run.topicPriors
+      const priorsMap = new Map<number, number>()
+      if (Array.isArray(run.topicPriors)) {
+        for (const entry of run.topicPriors) {
+          if (
+            typeof entry === 'object' &&
+            entry !== null &&
+            'topicId' in entry &&
+            'prior' in entry &&
+            typeof entry.topicId === 'number' &&
+            typeof entry.prior === 'number'
+          ) {
+            priorsMap.set(entry.topicId, entry.prior)
+          }
+        }
+      }
+
+      // Attach prior to each topic
+      const topicsWithPrior = topicRows.map((topic) => ({
+        ...topic,
+        prior: priorsMap.get(topic.id) ?? 0,
+      }))
+
+      return {
+        id: run.id,
+        createdAt: run.createdAt,
+        notebook: run.notebook,
+        notebookVersion: run.notebookVersion,
+        topicRunId: run.topicRunId,
+        method: run.method,
+        titleLanguage: run.titleLanguage,
+        kTop: run.kTop,
+        topicPriors: Array.isArray(run.topicPriors) ? run.topicPriors : [],
+        params: toJsonValue(run.params),
+        metrics: toJsonValue(run.metrics),
+        configHash: run.configHash,
+        notes: run.notes,
+        topicRunSaranCount: topicRun?.saranCount ?? 0,
+        topicRunNumTopics: topicRun?.numTopics ?? 0,
+        topics: topicsWithPrior,
+      }
+    },
+  }
+}
+
+function parsePage(page: number | null | undefined): number {
+  const value = page ?? 1
+  if (typeof value !== 'number' || !Number.isInteger(value) || value <= 0) {
+    throw new SimilarityRunsValidationError('Page must be a positive integer.')
+  }
+  return value
+}
+
+function parseRunId(runId: number | null | undefined): number {
+  if (typeof runId !== 'number' || !Number.isInteger(runId) || runId <= 0) {
+    throw new SimilarityRunsValidationError('Run id must be a positive integer.')
+  }
+  return runId
+}
+
+/**
+ * Returns one page of saved Similarity Runs ordered newest-first (`createdAt`
+ * descending, then `id` descending) with pagination metadata.
+ */
+export async function listSimilarityRuns(
+  input: ListSimilarityRunsInput = {},
+  deps: SimilarityRunsDeps,
+): Promise<ListSimilarityRunsResult> {
+  const page = parsePage(input.page)
+
+  const { items, totalCount } = await deps.repo.listSimilarityRuns({
+    limit: SIMILARITY_RUNS_PAGE_SIZE,
+    offset: (page - 1) * SIMILARITY_RUNS_PAGE_SIZE,
+  })
+
+  return {
+    items,
+    totalCount,
+    page,
+    pageSize: SIMILARITY_RUNS_PAGE_SIZE,
+    totalPages: Math.ceil(totalCount / SIMILARITY_RUNS_PAGE_SIZE),
+  }
+}
+
+/**
+ * Returns a Similarity Run with its metadata, joined Topic Run counts, and
+ * topics (with label, interpretation, and prior) ordered by topic index,
+ * or `null` when the id does not exist.
+ */
+export async function getSimilarityRun(
+  input: GetSimilarityRunInput,
+  deps: SimilarityRunsDeps,
+): Promise<SimilarityRunDetail | null> {
+  const runId = parseRunId(input.runId)
+  return deps.repo.getSimilarityRun(runId)
+}

@@ -1,0 +1,565 @@
+import '@testing-library/jest-dom/vitest'
+import {
+  cleanup,
+  fireEvent,
+  render,
+  screen,
+  waitFor,
+  within,
+} from '@testing-library/react'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import type { Topic } from '@/db/schema'
+import type {
+  ListSimilarityRunsResult,
+  SimilarityRunDetail,
+  SimilarityRunSummary,
+} from '@/server/similarity-runs-core'
+
+const mockGetSimilarityRunFn = vi.fn()
+const mockListSimilarityRunsFn = vi.fn()
+
+vi.mock('@tanstack/react-router', () => ({
+  createFileRoute: () => (opts: Record<string, unknown>) => opts,
+}))
+
+vi.mock('@/server/similarity-runs', () => ({
+  listSimilarityRunsFn: (opts?: { data?: unknown }) =>
+    mockListSimilarityRunsFn(opts?.data),
+  getSimilarityRunFn: (opts?: { data?: unknown }) =>
+    mockGetSimilarityRunFn(opts?.data),
+}))
+
+import { SimilarityPage, parseSimilarityRunSearch } from './similarity'
+
+function makeRun(overrides: Partial<SimilarityRunSummary> = {}): SimilarityRunSummary {
+  return {
+    id: 1,
+    createdAt: new Date('2026-03-15T10:30:00.000Z'),
+    notebook: 'similarity_analysis.ipynb',
+    notebookVersion: 'v9',
+    topicRunId: 5,
+    method: 'lda',
+    titleLanguage: 'indonesian',
+    kTop: 10,
+    configHash: 'abc123',
+    notes: 'Test run',
+    ...overrides,
+  }
+}
+
+function makeDetail(overrides: Partial<SimilarityRunDetail> = {}): SimilarityRunDetail {
+  return {
+    ...makeRun(),
+    topicPriors: [
+      { topicId: 10, prior: 0.15 },
+      { topicId: 11, prior: 0.12 },
+    ],
+    params: { estimator: 'lda', alpha: 0.1 },
+    metrics: { runtime_sec: 45 },
+    topicRunSaranCount: 100,
+    topicRunNumTopics: 10,
+    topics: [
+      {
+        id: 10,
+        runId: 5,
+        method: 'lda',
+        topicIndex: 1,
+        label: 'Topic 1',
+        interpretation: 'First topic interpretation',
+        keywords: ['warga', 'jalan'],
+        coherenceScore: 0.42,
+        docCount: 12,
+        prior: 0.15,
+      },
+      {
+        id: 11,
+        runId: 5,
+        method: 'lda',
+        topicIndex: 2,
+        label: 'Topic 2',
+        interpretation: 'Second topic interpretation',
+        keywords: ['kota', 'pasar'],
+        coherenceScore: 0.38,
+        docCount: 8,
+        prior: 0.12,
+      },
+    ],
+    ...overrides,
+  }
+}
+
+function makeTopic(
+  overrides: Partial<Topic & { prior: number }> = {},
+): Topic & { prior: number } {
+  return {
+    id: 1,
+    runId: 5,
+    method: 'lda',
+    topicIndex: 1,
+    label: 'Topic 1',
+    interpretation: 'Interpretation 1',
+    keywords: ['warga', 'jalan'],
+    coherenceScore: 0.42,
+    docCount: 12,
+    prior: 0.15,
+    ...overrides,
+  }
+}
+
+function makeListResult(
+  items: SimilarityRunSummary[],
+  overrides: Partial<ListSimilarityRunsResult> = {},
+): ListSimilarityRunsResult {
+  return {
+    items,
+    totalCount: items.length,
+    page: 1,
+    pageSize: 25,
+    totalPages: items.length === 0 ? 0 : 1,
+    ...overrides,
+  }
+}
+
+describe('SimilarityPage', () => {
+  beforeEach(() => {
+    mockGetSimilarityRunFn.mockReset()
+    mockListSimilarityRunsFn.mockReset()
+  })
+
+  afterEach(() => {
+    cleanup()
+  })
+
+  it('lists saved Similarity Runs with GMT+8 creation time, method, title language, K, and Topic Run id', () => {
+    const runs = [
+      makeRun({
+        id: 2,
+        createdAt: new Date('2026-03-15T10:30:00.000Z'),
+        method: 'lda',
+        titleLanguage: 'indonesian',
+        kTop: 10,
+        topicRunId: 5,
+      }),
+      makeRun({
+        id: 1,
+        createdAt: new Date('2026-03-14T00:00:12.000Z'),
+        method: 'lda_ga',
+        titleLanguage: 'english',
+        kTop: 15,
+        topicRunId: 3,
+      }),
+    ]
+
+    render(
+      <SimilarityPage
+        initialRuns={makeListResult(runs)}
+        runId={2}
+        initialRun={makeDetail({ id: 2 })}
+      />,
+    )
+
+    // Click the sidebar title to show the run history list
+    fireEvent.click(screen.getByRole('button', { name: /view run history/i }))
+
+    const list = screen.getByRole('list', { name: /similarity runs/i })
+    const items = within(list).getAllByRole('listitem')
+    expect(items).toHaveLength(2)
+
+    expect(
+      within(items[0]).getByText(/2026-03-15 18:30 GMT\+8/),
+    ).toBeInTheDocument()
+    expect(within(items[0]).getByText(/lda/)).toBeInTheDocument()
+    expect(within(items[0]).getByText(/indonesian/)).toBeInTheDocument()
+    expect(within(items[0]).getByText(/K=10/)).toBeInTheDocument()
+    expect(within(items[0]).getByText(/TR#5/)).toBeInTheDocument()
+
+    expect(
+      within(items[1]).getByText(/2026-03-14 08:00 GMT\+8/),
+    ).toBeInTheDocument()
+    expect(within(items[1]).getByText(/lda_ga/)).toBeInTheDocument()
+    expect(within(items[1]).getByText(/english/)).toBeInTheDocument()
+    expect(within(items[1]).getByText(/K=15/)).toBeInTheDocument()
+    expect(within(items[1]).getByText(/TR#3/)).toBeInTheDocument()
+  })
+
+  it('auto-selects the newest Similarity Run when the URL has no run param', async () => {
+    mockGetSimilarityRunFn.mockResolvedValue(makeDetail({ id: 3, kTop: 20 }))
+    const onSelectRun = vi.fn()
+    const runs = [makeRun({ id: 3 }), makeRun({ id: 2 }), makeRun({ id: 1 })]
+
+    render(
+      <SimilarityPage initialRuns={makeListResult(runs)} onSelectRun={onSelectRun} />,
+    )
+
+    await waitFor(() => {
+      expect(mockGetSimilarityRunFn).toHaveBeenCalledWith({ runId: 3 })
+    })
+    expect(onSelectRun).toHaveBeenCalledWith(3)
+
+    const metadata = await screen.findByRole('region', {
+      name: /similarity run metadata/i,
+    })
+    expect(within(metadata).getByText('20')).toBeInTheDocument()
+  })
+
+  it('shows the run referenced by ?run= and marks it selected in the sidebar', () => {
+    const runs = [
+      makeRun({ id: 3, kTop: 10, topicRunId: 5 }),
+      makeRun({ id: 2, kTop: 15, topicRunId: 3 }),
+    ]
+
+    render(
+      <SimilarityPage
+        initialRuns={makeListResult(runs)}
+        runId={2}
+        initialRun={makeDetail({ id: 2, kTop: 15 })}
+      />,
+    )
+
+    // Open sidebar history to see the run list
+    fireEvent.click(screen.getByRole('button', { name: /view run history/i }))
+
+    expect(screen.getByRole('button', { name: /K=15/ })).toHaveAttribute(
+      'aria-pressed',
+      'true',
+    )
+    expect(screen.getByRole('button', { name: /K=10/ })).toHaveAttribute(
+      'aria-pressed',
+      'false',
+    )
+
+    expect(mockGetSimilarityRunFn).not.toHaveBeenCalled()
+  })
+
+  it('fetches and shows a run when its sidebar entry is clicked', async () => {
+    mockGetSimilarityRunFn.mockResolvedValue(makeDetail({ id: 1, kTop: 20 }))
+    const onSelectRun = vi.fn()
+    const runs = [
+      makeRun({ id: 2, kTop: 10 }),
+      makeRun({ id: 1, kTop: 20 }),
+    ]
+
+    render(
+      <SimilarityPage
+        initialRuns={makeListResult(runs)}
+        runId={2}
+        initialRun={makeDetail({ id: 2, kTop: 10 })}
+        onSelectRun={onSelectRun}
+      />,
+    )
+
+    // Open sidebar history
+    fireEvent.click(screen.getByRole('button', { name: /view run history/i }))
+
+    fireEvent.click(screen.getByRole('button', { name: /K=20/ }))
+
+    await waitFor(() => {
+      expect(mockGetSimilarityRunFn).toHaveBeenCalledWith({ runId: 1 })
+    })
+    expect(onSelectRun).toHaveBeenCalledWith(1)
+
+    const metadata = await screen.findByRole('region', {
+      name: /similarity run metadata/i,
+    })
+    await waitFor(() => {
+      expect(within(metadata).getByText('20')).toBeInTheDocument()
+    })
+  })
+
+  it('follows ?run= changes from browser back/forward', async () => {
+    mockGetSimilarityRunFn.mockResolvedValue(makeDetail({ id: 1, kTop: 77 }))
+    const runs = [makeRun({ id: 2 }), makeRun({ id: 1 })]
+
+    const { rerender } = render(
+      <SimilarityPage
+        initialRuns={makeListResult(runs)}
+        runId={2}
+        initialRun={makeDetail({ id: 2 })}
+      />,
+    )
+
+    rerender(
+      <SimilarityPage initialRuns={makeListResult(runs)} runId={1} initialRun={null} />,
+    )
+
+    await waitFor(() => {
+      expect(mockGetSimilarityRunFn).toHaveBeenCalledWith({ runId: 1 })
+    })
+    const metadata = await screen.findByRole('region', {
+      name: /similarity run metadata/i,
+    })
+    await waitFor(() => {
+      expect(within(metadata).getByText('77')).toBeInTheDocument()
+    })
+  })
+
+  it('renders the metadata card with method, title language, K, Topic Run, saran, topics, params, metrics, and priors', () => {
+    const run = makeDetail({
+      id: 7,
+      createdAt: new Date('2026-03-15T10:30:00.000Z'),
+      method: 'lda_ga',
+      titleLanguage: 'english',
+      kTop: 15,
+      topicRunId: 5,
+      configHash: 'hash123',
+      notes: 'Some notes',
+      topicRunSaranCount: 120,
+      topicRunNumTopics: 10,
+      params: { estimator: 'lda_ga', population: 20 },
+      metrics: { runtime_sec: 60 },
+      topicPriors: [
+        { topicId: 10, prior: 0.15 },
+        { topicId: 11, prior: 0.12 },
+      ],
+    })
+
+    render(
+      <SimilarityPage
+        initialRuns={makeListResult([makeRun({ id: 7 })])}
+        runId={7}
+        initialRun={run}
+      />,
+    )
+
+    const metadata = screen.getByRole('region', {
+      name: /similarity run metadata/i,
+    })
+    expect(
+      within(metadata).getByText('2026-03-15 18:30 GMT+8'),
+    ).toBeInTheDocument()
+    expect(within(metadata).getByText('similarity_analysis.ipynb')).toBeInTheDocument()
+    expect(within(metadata).getByText('v9')).toBeInTheDocument()
+    expect(within(metadata).getAllByText('lda_ga').length).toBeGreaterThan(0)
+    expect(within(metadata).getByText('english')).toBeInTheDocument()
+    expect(within(metadata).getByText('15')).toBeInTheDocument()
+    expect(within(metadata).getByText('5')).toBeInTheDocument()
+    expect(within(metadata).getByText('120')).toBeInTheDocument()
+    expect(within(metadata).getByText('10')).toBeInTheDocument()
+    expect(within(metadata).getByText('hash123')).toBeInTheDocument()
+    expect(within(metadata).getByText('Some notes')).toBeInTheDocument()
+    expect(within(metadata).getByText('estimator')).toBeInTheDocument()
+    expect(within(metadata).getByText('population')).toBeInTheDocument()
+    expect(within(metadata).getByText('runtime_sec')).toBeInTheDocument()
+    expect(within(metadata).getByText('60')).toBeInTheDocument()
+    expect(within(metadata).getByText('Topic 10')).toBeInTheDocument()
+    expect(within(metadata).getByText('0.15')).toBeInTheDocument()
+    expect(within(metadata).getByText('Topic 11')).toBeInTheDocument()
+    expect(within(metadata).getByText('0.12')).toBeInTheDocument()
+  })
+
+  it('groups Topics with label, interpretation, prior, coherence, and keywords', () => {
+    const run = makeDetail({
+      id: 5,
+      topics: [
+        makeTopic({
+          id: 1,
+          method: 'lda',
+          topicIndex: 1,
+          label: 'LDA topic 1',
+          interpretation: 'First summary',
+          keywords: ['kota'],
+          coherenceScore: 0.4,
+          docCount: 3,
+          prior: 0.15,
+        }),
+        makeTopic({
+          id: 2,
+          method: 'lda',
+          topicIndex: 2,
+          label: 'LDA topic 2',
+          interpretation: 'Line one\nLine two',
+          keywords: ['warga', 'jalan'],
+          coherenceScore: 0.4567,
+          docCount: 12,
+          prior: 0.12,
+        }),
+      ],
+    })
+
+    render(
+      <SimilarityPage
+        initialRuns={makeListResult([makeRun({ id: 5 })])}
+        runId={5}
+        initialRun={run}
+      />,
+    )
+
+    const topicCards = screen.getAllByRole('region', { name: /topic \d+/i })
+    expect(topicCards).toHaveLength(2)
+
+    const topic1 = screen.getByRole('region', { name: /topic 1/i })
+    expect(within(topic1).getByText('LDA topic 1')).toBeInTheDocument()
+    expect(within(topic1).getByText('First summary')).toBeInTheDocument()
+    expect(within(topic1).getByText('Prior: 0.1500')).toBeInTheDocument()
+    expect(within(topic1).getByText('Coherence: 0.400')).toBeInTheDocument()
+    expect(within(topic1).getByText('Docs: 3')).toBeInTheDocument()
+    expect(within(topic1).getByText('kota')).toBeInTheDocument()
+
+    const topic2 = screen.getByRole('region', { name: /topic 2/i })
+    expect(within(topic2).getByText('LDA topic 2')).toBeInTheDocument()
+    expect(within(topic2).getByText('Line one Line two')).toBeInTheDocument()
+    expect(within(topic2).getByText('Prior: 0.1200')).toBeInTheDocument()
+    expect(within(topic2).getByText('Coherence: 0.457')).toBeInTheDocument()
+    expect(within(topic2).getByText('Docs: 12')).toBeInTheDocument()
+    expect(within(topic2).getByText('warga')).toBeInTheDocument()
+    expect(within(topic2).getByText('jalan')).toBeInTheDocument()
+  })
+
+  it('appends the next page when Load more is clicked, keeping the list intact while pending, then hides the control on the last page', async () => {
+    const page1Runs = [makeRun({ id: 3 }), makeRun({ id: 2 })]
+    const page2Runs = [makeRun({ id: 1 })]
+    let resolvePage2: ((value: ListSimilarityRunsResult) => void) | undefined
+    mockListSimilarityRunsFn.mockReturnValue(
+      new Promise<ListSimilarityRunsResult>((resolve) => {
+        resolvePage2 = resolve
+      }),
+    )
+
+    render(
+      <SimilarityPage
+        initialRuns={makeListResult(page1Runs, { totalCount: 3, totalPages: 2 })}
+        runId={3}
+        initialRun={makeDetail({ id: 3 })}
+      />,
+    )
+
+    // Open sidebar history to see the run list and load more button
+    fireEvent.click(screen.getByRole('button', { name: /view run history/i }))
+
+    fireEvent.click(screen.getByRole('button', { name: /load more/i }))
+
+    expect(mockListSimilarityRunsFn).toHaveBeenCalledWith({ page: 2 })
+    expect(screen.getByRole('button', { name: /load more/i })).toBeDisabled()
+
+    const list = screen.getByRole('list', { name: /similarity runs/i })
+    expect(within(list).getAllByRole('listitem')).toHaveLength(2)
+
+    resolvePage2?.(
+      makeListResult(page2Runs, { page: 2, totalCount: 3, totalPages: 2 }),
+    )
+
+    await waitFor(() => {
+      expect(within(list).getAllByRole('listitem')).toHaveLength(3)
+    })
+    expect(
+      screen.queryByRole('button', { name: /load more/i }),
+    ).not.toBeInTheDocument()
+  })
+
+  it('re-fetches the selected run on refresh, disabling the control while pending', async () => {
+    let resolveRefresh: ((value: SimilarityRunDetail) => void) | undefined
+    mockGetSimilarityRunFn.mockReturnValue(
+      new Promise<SimilarityRunDetail>((resolve) => {
+        resolveRefresh = resolve
+      }),
+    )
+
+    render(
+      <SimilarityPage
+        initialRuns={makeListResult([makeRun({ id: 5, kTop: 10 })])}
+        runId={5}
+        initialRun={makeDetail({ id: 5, kTop: 10 })}
+      />,
+    )
+
+    fireEvent.click(screen.getByRole('button', { name: /refresh/i }))
+
+    expect(mockGetSimilarityRunFn).toHaveBeenCalledWith({ runId: 5 })
+    expect(screen.getByRole('button', { name: /refresh/i })).toBeDisabled()
+
+    resolveRefresh?.(makeDetail({ id: 5, kTop: 20 }))
+
+    await waitFor(() => {
+      expect(screen.getByRole('button', { name: /refresh/i })).toBeEnabled()
+    })
+    const metadata = screen.getByRole('region', {
+      name: /similarity run metadata/i,
+    })
+    expect(within(metadata).getByText('20')).toBeInTheDocument()
+  })
+
+  it('shows a not-found state for a missing ?run= while the sidebar stays usable', async () => {
+    mockGetSimilarityRunFn.mockResolvedValueOnce(null)
+    mockGetSimilarityRunFn.mockResolvedValueOnce(makeDetail({ id: 2, kTop: 15 }))
+    const runs = [makeRun({ id: 2, kTop: 15 }), makeRun({ id: 1 })]
+
+    render(
+      <SimilarityPage initialRuns={makeListResult(runs)} runId={99} initialRun={null} />,
+    )
+
+    expect(await screen.findByText(/similarity run not found/i)).toBeInTheDocument()
+
+    // Open sidebar history to verify it remains usable
+    fireEvent.click(screen.getByRole('button', { name: /view run history/i }))
+
+    const list = screen.getByRole('list', { name: /similarity runs/i })
+    expect(within(list).getAllByRole('listitem')).toHaveLength(2)
+
+    fireEvent.click(screen.getByRole('button', { name: /K=15/ }))
+
+    await waitFor(() => {
+      expect(mockGetSimilarityRunFn).toHaveBeenCalledWith({ runId: 2 })
+    })
+    const metadata = await screen.findByRole('region', {
+      name: /similarity run metadata/i,
+    })
+    expect(within(metadata).getByText('15')).toBeInTheDocument()
+  })
+
+  it('shows an empty state and does not fetch when no Similarity Run has been saved', () => {
+    render(<SimilarityPage initialRuns={makeListResult([])} />)
+
+    expect(screen.getByText(/no similarity runs yet/i)).toBeInTheDocument()
+    expect(mockGetSimilarityRunFn).not.toHaveBeenCalled()
+  })
+
+  it('validates the ?run= search param and keeps invalid values for the not-found state', () => {
+    expect(parseSimilarityRunSearch({ run: '5' })).toEqual({ run: 5 })
+    expect(parseSimilarityRunSearch({ run: 5 })).toEqual({ run: 5 })
+    expect(parseSimilarityRunSearch({ run: 'abc' })).toEqual({ invalidRun: 'abc' })
+    expect(parseSimilarityRunSearch({ run: '-1' })).toEqual({ invalidRun: '-1' })
+    expect(parseSimilarityRunSearch({})).toEqual({})
+  })
+
+  it('shows a not-found state for an invalid ?run= value instead of auto-selecting', () => {
+    const runs = [makeRun({ id: 2 }), makeRun({ id: 1 })]
+
+    render(<SimilarityPage initialRuns={makeListResult(runs)} invalidRun="abc" />)
+
+    expect(screen.getByText(/not a valid Similarity Run id/i)).toBeInTheDocument()
+    expect(mockGetSimilarityRunFn).not.toHaveBeenCalled()
+  })
+
+  it('does not re-fetch a ?run= that the loader already resolved as missing', () => {
+    render(
+      <SimilarityPage
+        initialRuns={makeListResult([makeRun({ id: 2 })])}
+        runId={99}
+        requestedRunId={99}
+        initialRun={null}
+      />,
+    )
+
+    expect(screen.getByText(/similarity run not found/i)).toBeInTheDocument()
+    expect(mockGetSimilarityRunFn).not.toHaveBeenCalled()
+  })
+
+  it('shows error feedback when fetching fails', async () => {
+    mockGetSimilarityRunFn.mockRejectedValue(new Error('Network error'))
+    const runs = [makeRun({ id: 2 }), makeRun({ id: 1 })]
+
+    render(
+      <SimilarityPage
+        initialRuns={makeListResult(runs)}
+        runId={2}
+        initialRun={makeDetail({ id: 2 })}
+      />,
+    )
+
+    fireEvent.click(screen.getByRole('button', { name: /refresh/i }))
+
+    await waitFor(() => {
+      expect(screen.getByRole('alert')).toHaveTextContent(/network error/i)
+    })
+  })
+})
