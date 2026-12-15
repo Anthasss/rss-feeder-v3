@@ -171,7 +171,9 @@ export const similarityRuns = pgTable(
     method: topicMethodEnum('method').notNull(),
     titleLanguage: titleLanguageEnum('title_language').notNull(),
     kTop: integer('k_top').notNull(),
-    topicPriors: jsonb('topic_priors').notNull(),
+    topicPriors: jsonb('topic_priors')
+      .$type<{ topicId: number; prior: number }[]>()
+      .notNull(),
     params: jsonb('params').notNull(),
     metrics: jsonb('metrics').notNull(),
     configHash: text('config_hash'),

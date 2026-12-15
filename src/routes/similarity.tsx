@@ -215,20 +215,6 @@ export function SimilarityPage({
   }
 
   function renderMainContent() {
-    if (runs.items.length === 0) {
-      return (
-        <Card>
-          <CardHeader>
-            <CardTitle>No Similarity Runs yet</CardTitle>
-            <CardDescription>
-              Run the similarity analysis notebook to save a Similarity Run. It will
-              appear here once saved.
-            </CardDescription>
-          </CardHeader>
-        </Card>
-      )
-    }
-
     if (invalidRun !== undefined) {
       return (
         <Card>
@@ -237,6 +223,20 @@ export function SimilarityPage({
             <CardDescription>
               The value <span className="font-mono">{invalidRun}</span> is not a
               valid Similarity Run id. Choose a run from the sidebar.
+            </CardDescription>
+          </CardHeader>
+        </Card>
+      )
+    }
+
+    if (runs.items.length === 0) {
+      return (
+        <Card>
+          <CardHeader>
+            <CardTitle>No Similarity Runs yet</CardTitle>
+            <CardDescription>
+              Run the similarity analysis notebook to save a Similarity Run. It will
+              appear here once saved.
             </CardDescription>
           </CardHeader>
         </Card>

@@ -627,5 +627,14 @@ describe('resolvePublicationTitle', () => {
     expect(
       resolvePublicationTitle({ ...publication, titleEnglish: null }, 'english'),
     ).toBe('Original title')
+    expect(
+      resolvePublicationTitle({ ...publication, titleEnglish: '' }, 'english'),
+    ).toBe('Original title')
+    expect(
+      resolvePublicationTitle(
+        { ...publication, titleIndonesian: '' },
+        'indonesian',
+      ),
+    ).toBe('Original title')
   })
 })

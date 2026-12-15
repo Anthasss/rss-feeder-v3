@@ -76,7 +76,7 @@ export function SimilarityRunMetadataCard({
     <Card
       role="region"
       aria-label="Similarity Run metadata"
-      className={cn('border-0 shadow-none rounded-none', hideHeader && 'border-0 shadow-none rounded-none')}
+      className="border-0 shadow-none rounded-none"
     >
       {!hideHeader && (
         <CardHeader className="border-b border-border">

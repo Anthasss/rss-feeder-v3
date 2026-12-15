@@ -37,17 +37,24 @@ export function SimilarityRunSidebar({
   isShowingHistory = false,
   onToggleHistory,
 }: SimilarityRunSidebarProps) {
-  const handleRunSelect = (runId: number) => {
-    onSelectRun(runId)
-  }
-
   return (
     <Card className="h-full flex flex-col min-h-0" role="region" aria-label="Similarity Runs sidebar">
       <div className="flex-shrink-0 border-b border-border p-4 bg-card">
         <div className="flex items-center justify-between">
           <div>
             <h2 id="similarity-run-sidebar-title" className="text-sm font-semibold text-foreground">
-              {sidebarTitle}
+              {onToggleHistory ? (
+                <button
+                  type="button"
+                  className="cursor-pointer text-left hover:underline underline-offset-2"
+                  onClick={onToggleHistory}
+                  aria-expanded={isShowingHistory}
+                >
+                  {sidebarTitle}
+                </button>
+              ) : (
+                sidebarTitle
+              )}
             </h2>
             <CardDescription className="text-xs text-muted-foreground">
               {runs.length === 0
@@ -94,7 +101,7 @@ export function SimilarityRunSidebar({
                       <button
                         type="button"
                         aria-pressed={isSelected}
-                        onClick={() => handleRunSelect(run.id)}
+                        onClick={() => onSelectRun(run.id)}
                         className={cn(
                           'flex w-full flex-wrap items-baseline gap-x-3 gap-y-1 border-l-2 px-4 py-2.5 text-left text-xs transition-colors',
                           isSelected

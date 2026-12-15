@@ -10,20 +10,20 @@ The `similarity_run_ranking_publications` table and migration; detail returns ea
 
 ## Acceptance criteria
 
-- [ ] Drizzle schema adds `similarity_run_ranking_publications` table with columns: `run_id` (integer), `topic_id` (integer), `rank` (integer), `position` (integer), `publication_id` (integer, FK to `sinta_publications` ON DELETE RESTRICT), `similarity_score` (numeric/real)
-- [ ] Primary key `(run_id, topic_id, rank, position)`
-- [ ] Foreign key `(run_id, topic_id, rank)` references `similarity_run_rankings(run_id, topic_id, rank)` ON DELETE CASCADE
-- [ ] Migration creates the table, PK, and FKs with correct delete actions
-- [ ] Repository extended with publication query in `getById` detail
-- [ ] Core `getSimilarityRun` detail payload includes for each lecturer: `supportingPublications[]` where each has `position`, `publicationId`, `title` (language-aware: `title_indonesian` / `title_english` / `title` fallback), `url`, `year`, `similarityScore`
-- [ ] Publications ordered by `position` ASC
-- [ ] Server function returns the extended detail
-- [ ] Route nests publications under each lecturer in the topic section
-- [ ] Publication title uses run's `title_language` with fallback to original `title`
-- [ ] Empty state for lecturer with no publications (shows message, not error)
-- [ ] Schema tests assert table, PK, FKs with RESTRICT/CASCADE
-- [ ] Server-core tests cover publication join, ordering, language fallback, empty list
-- [ ] Route tests mock detail with publications and assert nesting, title selection, empty handling
+- [x] Drizzle schema adds `similarity_run_ranking_publications` table with columns: `run_id` (integer), `topic_id` (integer), `rank` (integer), `position` (integer), `publication_id` (integer, FK to `sinta_publications` ON DELETE RESTRICT), `similarity_score` (numeric/real)
+- [x] Primary key `(run_id, topic_id, rank, position)`
+- [x] Foreign key `(run_id, topic_id, rank)` references `similarity_run_rankings(run_id, topic_id, rank)` ON DELETE CASCADE
+- [x] Migration creates the table, PK, and FKs with correct delete actions
+- [x] Repository extended with publication query in `getById` detail
+- [x] Core `getSimilarityRun` detail payload includes for each lecturer: `supportingPublications[]` where each has `position`, `publicationId`, `title` (language-aware: `title_indonesian` / `title_english` / `title` fallback), `url`, `year`, `similarityScore`
+- [x] Publications ordered by `position` ASC
+- [x] Server function returns the extended detail
+- [x] Route nests publications under each lecturer in the topic section
+- [x] Publication title uses run's `title_language` with fallback to original `title`
+- [x] Empty state for lecturer with no publications (shows message, not error)
+- [x] Schema tests assert table, PK, FKs with RESTRICT/CASCADE
+- [x] Server-core tests cover publication join, ordering, language fallback, empty list
+- [x] Route tests mock detail with publications and assert nesting, title selection, empty handling
 
 ## Status
 

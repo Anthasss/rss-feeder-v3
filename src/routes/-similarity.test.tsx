@@ -704,6 +704,42 @@ describe('SimilarityPage', () => {
     expect(mockGetSimilarityRunFn).not.toHaveBeenCalled()
   })
 
+  it('shows the invalid-run message even when no Similarity Runs exist', () => {
+    render(<SimilarityPage initialRuns={makeListResult([])} invalidRun="abc" />)
+
+    expect(screen.getByText(/not a valid Similarity Run id/i)).toBeInTheDocument()
+    expect(screen.queryByText(/no similarity runs yet/i)).not.toBeInTheDocument()
+  })
+
+  it('toggles between metadata and history from the sidebar title', () => {
+    render(
+      <SimilarityPage
+        initialRuns={makeListResult([makeRun({ id: 1 })])}
+        runId={1}
+        initialRun={makeDetail({ id: 1 })}
+      />,
+    )
+
+    const title = screen.getByRole('button', { name: 'Similarity Run #1' })
+    expect(
+      screen.getByRole('region', { name: /similarity run metadata/i }),
+    ).toBeInTheDocument()
+
+    fireEvent.click(title)
+
+    expect(
+      screen.getByRole('list', { name: /similarity runs/i }),
+    ).toBeInTheDocument()
+    expect(title).toHaveAttribute('aria-expanded', 'true')
+
+    fireEvent.click(title)
+
+    expect(
+      screen.getByRole('region', { name: /similarity run metadata/i }),
+    ).toBeInTheDocument()
+    expect(title).toHaveAttribute('aria-expanded', 'false')
+  })
+
   it('does not re-fetch a ?run= that the loader already resolved as missing', () => {
     render(
       <SimilarityPage

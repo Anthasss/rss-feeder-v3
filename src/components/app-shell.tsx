@@ -14,6 +14,7 @@ import {
   Moon,
   Newspaper,
   Rss,
+  ScanSearch,
   Sparkles,
   Sun,
   Tags,
@@ -33,6 +34,7 @@ const NAV_ITEMS = [
   { to: '/articles', label: 'Articles', icon: Newspaper },
   { to: '/saran', label: 'Saran', icon: Sparkles },
   { to: '/topics', label: 'Topics', icon: Tags },
+  { to: '/similarity', label: 'Similarity', icon: ScanSearch },
   { to: '/history', label: 'History', icon: History },
   { to: '/sinta-authors', label: 'SINTA Authors', icon: Users },
 ] as const
@@ -124,7 +126,8 @@ export function AppShell({ children }: { children: React.ReactNode }) {
   const isLoginRoute = pathname === '/login'
   const isDashboardRoute = pathname === '/'
   const isTopicsRoute = pathname.startsWith('/topics')
-  const isFullHeightRoute = isDashboardRoute || isTopicsRoute
+  const isSimilarityRoute = pathname.startsWith('/similarity')
+  const isFullHeightRoute = isDashboardRoute || isTopicsRoute || isSimilarityRoute
 
   React.useEffect(() => {
     setMobileMenuOpen(false)

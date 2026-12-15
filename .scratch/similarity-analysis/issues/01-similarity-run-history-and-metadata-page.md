@@ -10,27 +10,27 @@ None (can start immediately)
 
 ## Acceptance criteria
 
-- [ ] Drizzle schema adds `similarity_runs` table with columns: `id` (serial PK), `created_at` (timestamp with timezone, default now), `notebook` (text), `notebook_version` (text), `topic_run_id` (integer, FK to `topic_runs` ON DELETE RESTRICT), `method` (text), `title_language` (text), `k_top` (integer), `topic_priors` (jsonb, array of {topicId, prior}), `params` (jsonb), `metrics` (jsonb), `config_hash` (text), `notes` (text)
-- [ ] Migration creates the table and the FK with RESTRICT
-- [ ] Repository interface `SimilarityRunsRepository` with `list` and `getById` methods
-- [ ] Core functions: `listSimilarityRuns(repo, { page, pageSize })` returning `{ runs, total, page, pageSize, totalPages }` ordered by `created_at DESC, id DESC`; `getSimilarityRun(repo, runId)` returning detail with joined Topic Run counts and topics (label, interpretation, prior from `topic_priors`)
-- [ ] Validation: `SimilarityRunsValidationError` for invalid page (<1) and invalid run id (non-positive)
-- [ ] Server functions `listSimilarityRunsFn` and `getSimilarityRunFn` wrapping core, with auth middleware
-- [ ] Page-size constant `SIMILARITY_RUNS_PAGE_SIZE` added to `src/lib/page-sizes.ts`
-- [ ] Route `/similarity` (TanStack Start file route) with search param `run` (number, optional)
-- [ ] Sidebar component with title "Similarity Analysis" that toggles between metadata card and history list on click
-- [ ] Metadata card shows: method, title language, K, Topic Run id, saran count, topic count
-- [ ] History list paginated, newest-first, load-more button
-- [ ] Selecting a run from history updates URL `run` param and closes history
-- [ ] Default to newest run when `run` param absent
-- [ ] Refresh button re-fetches the selected run
-- [ ] Empty state when no runs exist
-- [ ] Invalid run id in URL shows clear message
-- [ ] Non-existent run id shows clear message
-- [ ] Loading and error states during fetch
-- [ ] Schema tests assert table, columns, FK, indexes
-- [ ] Server-core tests cover list ordering, pagination, validation, detail assembly, missing run, invalid id
-- [ ] Route tests mock server functions and assert metadata fields, title toggle, selection, empty/invalid/not-found/error states
+- [x] Drizzle schema adds `similarity_runs` table with columns: `id` (serial PK), `created_at` (timestamp with timezone, default now), `notebook` (text), `notebook_version` (text), `topic_run_id` (integer, FK to `topic_runs` ON DELETE RESTRICT), `method` (text), `title_language` (text), `k_top` (integer), `topic_priors` (jsonb, array of {topicId, prior}), `params` (jsonb), `metrics` (jsonb), `config_hash` (text), `notes` (text)
+- [x] Migration creates the table and the FK with RESTRICT
+- [x] Repository interface `SimilarityRunsRepository` with `list` and `getById` methods
+- [x] Core functions: `listSimilarityRuns(repo, { page, pageSize })` returning `{ runs, total, page, pageSize, totalPages }` ordered by `created_at DESC, id DESC`; `getSimilarityRun(repo, runId)` returning detail with joined Topic Run counts and topics (label, interpretation, prior from `topic_priors`)
+- [x] Validation: `SimilarityRunsValidationError` for invalid page (<1) and invalid run id (non-positive)
+- [x] Server functions `listSimilarityRunsFn` and `getSimilarityRunFn` wrapping core, with auth middleware
+- [x] Page-size constant `SIMILARITY_RUNS_PAGE_SIZE` added to `src/lib/page-sizes.ts`
+- [x] Route `/similarity` (TanStack Start file route) with search param `run` (number, optional)
+- [x] Sidebar component with title "Similarity Analysis" that toggles between metadata card and history list on click
+- [x] Metadata card shows: method, title language, K, Topic Run id, saran count, topic count
+- [x] History list paginated, newest-first, load-more button
+- [x] Selecting a run from history updates URL `run` param and closes history
+- [x] Default to newest run when `run` param absent
+- [x] Refresh button re-fetches the selected run
+- [x] Empty state when no runs exist
+- [x] Invalid run id in URL shows clear message
+- [x] Non-existent run id shows clear message
+- [x] Loading and error states during fetch
+- [x] Schema tests assert table, columns, FK, indexes
+- [x] Server-core tests cover list ordering, pagination, validation, detail assembly, missing run, invalid id
+- [x] Route tests mock server functions and assert metadata fields, title toggle, selection, empty/invalid/not-found/error states
 
 ## Status
 

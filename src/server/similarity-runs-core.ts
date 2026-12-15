@@ -59,13 +59,21 @@ export function resolvePublicationTitle(
   },
   titleLanguage: TitleLanguage,
 ): string {
-  if (titleLanguage === 'indonesian') {
-    return publication.titleIndonesian ?? publication.title
-  }
-  if (titleLanguage === 'english') {
-    return publication.titleEnglish ?? publication.title
-  }
-  return publication.title
+  // Treat null and empty-string translations as missing, like the notebook.
+  const preferred =
+    titleLanguage === 'indonesian'
+      ? publication.titleIndonesian
+      : titleLanguage === 'english'
+        ? publication.titleEnglish
+        : publication.title
+  return preferred !== null && preferred !== undefined && preferred !== ''
+    ? preferred
+    : publication.title
+}
+
+export type SimilarityTopicDetail = Topic & {
+  prior: number
+  topLecturers: SimilarityRankingLecturer[]
 }
 
 export interface SimilarityRunDetail extends SimilarityRunSummary {
@@ -74,7 +82,7 @@ export interface SimilarityRunDetail extends SimilarityRunSummary {
   metrics: JsonValue
   topicRunSaranCount: number
   topicRunNumTopics: number
-  topics: (Topic & { prior: number; topLecturers: SimilarityRankingLecturer[] })[]
+  topics: SimilarityTopicDetail[]
 }
 
 export interface ListSimilarityRunsInput {
