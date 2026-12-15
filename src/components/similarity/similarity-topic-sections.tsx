@@ -86,6 +86,46 @@ export function SimilarityTopicSections({ run }: SimilarityTopicSectionsProps) {
                 ))}
               </div>
             </section>
+            <section
+              aria-labelledby={`topic-${topic.id}-lecturers`}
+              className="space-y-2 border-t border-border pt-4"
+            >
+              <h3
+                id={`topic-${topic.id}-lecturers`}
+                className="text-sm font-semibold"
+              >
+                Top Lecturers
+              </h3>
+              {topic.topLecturers.length === 0 ? (
+                <p className="text-sm text-muted-foreground">
+                  No lecturers stored for this topic.
+                </p>
+              ) : (
+                <ol className="space-y-2">
+                  {topic.topLecturers.map((lecturer) => (
+                    <li
+                      key={lecturer.authorId}
+                      className="flex flex-wrap items-baseline justify-between gap-2 border border-border px-3 py-2"
+                    >
+                      <div className="flex flex-wrap items-baseline gap-3">
+                        <span className="font-mono text-xs text-muted-foreground">
+                          #{lecturer.rank}
+                        </span>
+                        <span className="text-sm font-medium">
+                          {lecturer.name}
+                        </span>
+                        <span className="text-xs text-muted-foreground">
+                          {lecturer.department}
+                        </span>
+                      </div>
+                      <span className="font-mono text-sm">
+                        {lecturer.shrunkScore.toFixed(4)}
+                      </span>
+                    </li>
+                  ))}
+                </ol>
+              )}
+            </section>
           </CardContent>
         </Card>
       ))}

@@ -1,5 +1,12 @@
 import { and, asc, desc, eq, sql } from 'drizzle-orm'
-import { getDb, similarityRuns, topicRuns, topics } from '@/db'
+import {
+  getDb,
+  similarityRunRankings,
+  similarityRuns,
+  sintaAuthors,
+  topicRuns,
+  topics,
+} from '@/db'
 import type { Topic, TopicMethod, TitleLanguage } from '@/db/schema'
 import { SIMILARITY_RUNS_PAGE_SIZE } from '@/lib/page-sizes'
 
@@ -24,13 +31,21 @@ type JsonValue =
   | JsonValue[]
   | { [key: string]: JsonValue }
 
+export interface SimilarityRankingLecturer {
+  rank: number
+  authorId: number
+  name: string
+  department: string
+  shrunkScore: number
+}
+
 export interface SimilarityRunDetail extends SimilarityRunSummary {
   topicPriors: { topicId: number; prior: number }[]
   params: JsonValue
   metrics: JsonValue
   topicRunSaranCount: number
   topicRunNumTopics: number
-  topics: (Topic & { prior: number })[]
+  topics: (Topic & { prior: number; topLecturers: SimilarityRankingLecturer[] })[]
 }
 
 export interface ListSimilarityRunsInput {
@@ -153,10 +168,45 @@ export function createDrizzleSimilarityRunsRepository(
         }
       }
 
+      // Get top-10 lecturer rankings joined with author identity
+      const rankingRows = await db
+        .select({
+          topicId: similarityRunRankings.topicId,
+          rank: similarityRunRankings.rank,
+          authorId: similarityRunRankings.authorId,
+          name: sintaAuthors.name,
+          department: sintaAuthors.department,
+          shrunkScore: similarityRunRankings.shrunkScore,
+        })
+        .from(similarityRunRankings)
+        .innerJoin(
+          sintaAuthors,
+          eq(similarityRunRankings.authorId, sintaAuthors.id),
+        )
+        .where(eq(similarityRunRankings.runId, runId))
+        .orderBy(
+          asc(similarityRunRankings.topicId),
+          asc(similarityRunRankings.rank),
+        )
+
+      const rankingsByTopic = new Map<number, SimilarityRankingLecturer[]>()
+      for (const row of rankingRows) {
+        const entries = rankingsByTopic.get(row.topicId) ?? []
+        entries.push({
+          rank: row.rank,
+          authorId: row.authorId,
+          name: row.name,
+          department: row.department,
+          shrunkScore: row.shrunkScore,
+        })
+        rankingsByTopic.set(row.topicId, entries)
+      }
+
       // Attach prior to each topic
       const topicsWithPrior = topicRows.map((topic) => ({
         ...topic,
         prior: priorsMap.get(topic.id) ?? 0,
+        topLecturers: rankingsByTopic.get(topic.id) ?? [],
       }))
 
       return {

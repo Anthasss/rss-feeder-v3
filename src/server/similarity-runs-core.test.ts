@@ -5,6 +5,7 @@ import {
   SimilarityRunsValidationError,
   getSimilarityRun,
   listSimilarityRuns,
+  type SimilarityRankingLecturer,
   type SimilarityRunDetail,
   type SimilarityRunSummary,
   type SimilarityRunsRepository,
@@ -62,9 +63,20 @@ function toSummary(run: SimilarityRun): SimilarityRunSummary {
   }
 }
 
+interface RankingFixture {
+  runId: number
+  topicId: number
+  authorId: number
+  authorName: string
+  department: string
+  rank: number
+  shrunkScore: number
+}
+
 function createInMemorySimilarityRunsRepo(
   runs: SimilarityRun[] = [],
   topicRows: Topic[] = [],
+  rankingRows: RankingFixture[] = [],
 ): SimilarityRunsRepository {
   return {
     async listSimilarityRuns({ limit, offset }) {
@@ -99,6 +111,20 @@ function createInMemorySimilarityRunsRepo(
         }
       }
 
+      // Group ranking rows by topic for this run
+      const rankingsByTopic = new Map<number, SimilarityRankingLecturer[]>()
+      for (const row of rankingRows.filter((candidate) => candidate.runId === run.id)) {
+        const entries = rankingsByTopic.get(row.topicId) ?? []
+        entries.push({
+          rank: row.rank,
+          authorId: row.authorId,
+          name: row.authorName,
+          department: row.department,
+          shrunkScore: row.shrunkScore,
+        })
+        rankingsByTopic.set(row.topicId, entries)
+      }
+
       // Filter and sort topics by topicIndex
       const filteredTopics = topicRows
         .filter((topic) => topic.runId === run.topicRunId && topic.method === run.method)
@@ -106,6 +132,9 @@ function createInMemorySimilarityRunsRepo(
         .map((topic) => ({
           ...topic,
           prior: priorsMap.get(topic.id) ?? 0,
+          topLecturers: (rankingsByTopic.get(topic.id) ?? []).sort(
+            (a, b) => a.rank - b.rank,
+          ),
         }))
 
       const detail: SimilarityRunDetail = {
@@ -304,6 +333,103 @@ describe('getSimilarityRun', () => {
 
     expect(detail?.topics.map((topic) => topic.id)).toEqual([10])
     expect(detail?.topics[0].method).toBe('lda')
+  })
+
+  it('attaches top lecturers to each topic joined with author identity, ordered by rank', async () => {
+    const run = makeSimilarityRun({ id: 7, topicRunId: 5, method: 'lda' })
+    const topicsForRun = [
+      makeTopic({ id: 10, runId: 5, method: 'lda', topicIndex: 1 }),
+      makeTopic({ id: 11, runId: 5, method: 'lda', topicIndex: 2 }),
+    ]
+    const rankings: RankingFixture[] = [
+      {
+        runId: 7,
+        topicId: 10,
+        authorId: 3,
+        authorName: 'Dr. C',
+        department: 'Informatika',
+        rank: 2,
+        shrunkScore: 0.51,
+      },
+      {
+        runId: 7,
+        topicId: 10,
+        authorId: 1,
+        authorName: 'Dr. A',
+        department: 'Sistem Informasi',
+        rank: 1,
+        shrunkScore: 0.87,
+      },
+      {
+        runId: 7,
+        topicId: 11,
+        authorId: 2,
+        authorName: 'Dr. B',
+        department: 'Matematika',
+        rank: 1,
+        shrunkScore: 0.66,
+      },
+    ]
+    const repo = createInMemorySimilarityRunsRepo([run], topicsForRun, rankings)
+
+    const detail = await getSimilarityRun({ runId: 7 }, { repo })
+
+    expect(detail?.topics[0]?.topLecturers).toEqual([
+      {
+        rank: 1,
+        authorId: 1,
+        name: 'Dr. A',
+        department: 'Sistem Informasi',
+        shrunkScore: 0.87,
+      },
+      {
+        rank: 2,
+        authorId: 3,
+        name: 'Dr. C',
+        department: 'Informatika',
+        shrunkScore: 0.51,
+      },
+    ])
+    expect(detail?.topics[1]?.topLecturers).toEqual([
+      {
+        rank: 1,
+        authorId: 2,
+        name: 'Dr. B',
+        department: 'Matematika',
+        shrunkScore: 0.66,
+      },
+    ])
+  })
+
+  it('returns an empty top lecturer list for a topic without rankings', async () => {
+    const run = makeSimilarityRun({ id: 7, topicRunId: 5 })
+    const topicsForRun = [makeTopic({ id: 10, runId: 5, method: 'lda' })]
+    const repo = createInMemorySimilarityRunsRepo([run], topicsForRun)
+
+    const detail = await getSimilarityRun({ runId: 7 }, { repo })
+
+    expect(detail?.topics[0]?.topLecturers).toEqual([])
+  })
+
+  it('ignores ranking rows belonging to other runs', async () => {
+    const run = makeSimilarityRun({ id: 7, topicRunId: 5 })
+    const topicsForRun = [makeTopic({ id: 10, runId: 5, method: 'lda' })]
+    const rankings: RankingFixture[] = [
+      {
+        runId: 8,
+        topicId: 10,
+        authorId: 1,
+        authorName: 'Dr. A',
+        department: 'Informatika',
+        rank: 1,
+        shrunkScore: 0.9,
+      },
+    ]
+    const repo = createInMemorySimilarityRunsRepo([run], topicsForRun, rankings)
+
+    const detail = await getSimilarityRun({ runId: 7 }, { repo })
+
+    expect(detail?.topics[0]?.topLecturers).toEqual([])
   })
 
   it('returns null when the Similarity Run does not exist', async () => {

@@ -7,6 +7,7 @@ import {
   jsonb,
   pgEnum,
   pgTable,
+  primaryKey,
   serial,
   text,
   timestamp,
@@ -257,6 +258,34 @@ export const sintaPublications = pgTable(
   (table) => [index('sinta_publications_author_id_idx').on(table.authorId)],
 )
 
+export const similarityRunRankings = pgTable(
+  'similarity_run_rankings',
+  {
+    runId: integer('run_id')
+      .notNull()
+      .references(() => similarityRuns.id, { onDelete: 'cascade' }),
+    topicId: integer('topic_id')
+      .notNull()
+      .references(() => topics.id, { onDelete: 'restrict' }),
+    authorId: integer('author_id')
+      .notNull()
+      .references(() => sintaAuthors.id, { onDelete: 'restrict' }),
+    rank: integer('rank').notNull(),
+    shrunkScore: doublePrecision('shrunk_score').notNull(),
+  },
+  (table) => [
+    primaryKey({
+      name: 'similarity_run_rankings_pk',
+      columns: [table.runId, table.topicId, table.rank],
+    }),
+    unique('similarity_run_rankings_run_topic_author_unique').on(
+      table.runId,
+      table.topicId,
+      table.authorId,
+    ),
+  ],
+)
+
 export const sintaPublicationImports = pgTable(
   'sinta_publication_imports',
   {
@@ -343,12 +372,31 @@ export const sintaPublicationImportsRelations = relations(
   () => ({}),
 )
 
-export const similarityRunsRelations = relations(similarityRuns, ({ one }) => ({
+export const similarityRunsRelations = relations(similarityRuns, ({ one, many }) => ({
   topicRun: one(topicRuns, {
     fields: [similarityRuns.topicRunId],
     references: [topicRuns.id],
   }),
+  rankings: many(similarityRunRankings),
 }))
+
+export const similarityRunRankingsRelations = relations(
+  similarityRunRankings,
+  ({ one }) => ({
+    run: one(similarityRuns, {
+      fields: [similarityRunRankings.runId],
+      references: [similarityRuns.id],
+    }),
+    topic: one(topics, {
+      fields: [similarityRunRankings.topicId],
+      references: [topics.id],
+    }),
+    author: one(sintaAuthors, {
+      fields: [similarityRunRankings.authorId],
+      references: [sintaAuthors.id],
+    }),
+  }),
+)
 
 export type Feed = typeof feeds.$inferSelect
 export type NewFeed = typeof feeds.$inferInsert
@@ -385,3 +433,7 @@ export type NewSintaPublicationImport =
 export type SimilarityRun = typeof similarityRuns.$inferSelect
 export type NewSimilarityRun = typeof similarityRuns.$inferInsert
 export type TitleLanguage = (typeof titleLanguageEnum.enumValues)[number]
+
+export type SimilarityRunRanking = typeof similarityRunRankings.$inferSelect
+export type NewSimilarityRunRanking =
+  typeof similarityRunRankings.$inferInsert

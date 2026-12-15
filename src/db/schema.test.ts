@@ -12,6 +12,7 @@ import {
   sintaImportStatusEnum,
   sintaImports,
   sintaPublications,
+  similarityRunRankings,
   similarityRuns,
   titleLanguageEnum,
   topicMethodEnum,
@@ -377,5 +378,51 @@ describe('Database schema', () => {
     const indexNames = config.indexes.map((idx) => idx.config.name)
     expect(indexNames).toContain('similarity_runs_created_at_idx')
     expect(indexNames).toContain('similarity_runs_topic_run_id_idx')
+  })
+
+  it('defines similarity_run_rankings table with composite PK, unique author key, and FK delete actions', () => {
+    const config = getTableConfig(similarityRunRankings)
+    expect(config.name).toBe('similarity_run_rankings')
+
+    const columnNames = config.columns.map((c) => c.name)
+    expect(columnNames).toEqual([
+      'run_id',
+      'topic_id',
+      'author_id',
+      'rank',
+      'shrunk_score',
+    ])
+
+    const notNullColumns = config.columns
+      .filter((c) => c.notNull)
+      .map((c) => c.name)
+    expect(notNullColumns).toEqual(columnNames)
+
+    const primaryKeyColumns = config.primaryKeys.map((pk) =>
+      pk.columns.map((c) => c.name),
+    )
+    expect(primaryKeyColumns).toContainEqual(['run_id', 'topic_id', 'rank'])
+
+    const uniqueKeys = config.uniqueConstraints.map((u) =>
+      u.columns.map((c) => c.name),
+    )
+    expect(uniqueKeys).toContainEqual(['run_id', 'topic_id', 'author_id'])
+
+    const foreignKeys = config.foreignKeys.map((fk) => ({
+      columns: fk.reference().columns.map((c) => c.name),
+      onDelete: fk.onDelete,
+    }))
+    expect(foreignKeys).toContainEqual({
+      columns: ['run_id'],
+      onDelete: 'cascade',
+    })
+    expect(foreignKeys).toContainEqual({
+      columns: ['topic_id'],
+      onDelete: 'restrict',
+    })
+    expect(foreignKeys).toContainEqual({
+      columns: ['author_id'],
+      onDelete: 'restrict',
+    })
   })
 })

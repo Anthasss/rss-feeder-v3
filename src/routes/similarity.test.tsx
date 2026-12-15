@@ -11,6 +11,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import type { Topic } from '@/db/schema'
 import type {
   ListSimilarityRunsResult,
+  SimilarityRankingLecturer,
   SimilarityRunDetail,
   SimilarityRunSummary,
 } from '@/server/similarity-runs-core'
@@ -70,6 +71,7 @@ function makeDetail(overrides: Partial<SimilarityRunDetail> = {}): SimilarityRun
         coherenceScore: 0.42,
         docCount: 12,
         prior: 0.15,
+        topLecturers: [],
       },
       {
         id: 11,
@@ -82,6 +84,7 @@ function makeDetail(overrides: Partial<SimilarityRunDetail> = {}): SimilarityRun
         coherenceScore: 0.38,
         docCount: 8,
         prior: 0.12,
+        topLecturers: [],
       },
     ],
     ...overrides,
@@ -89,8 +92,8 @@ function makeDetail(overrides: Partial<SimilarityRunDetail> = {}): SimilarityRun
 }
 
 function makeTopic(
-  overrides: Partial<Topic & { prior: number }> = {},
-): Topic & { prior: number } {
+  overrides: Partial<Topic & { prior: number; topLecturers: SimilarityRankingLecturer[] }> = {},
+): Topic & { prior: number; topLecturers: SimilarityRankingLecturer[] } {
   return {
     id: 1,
     runId: 5,
@@ -102,6 +105,7 @@ function makeTopic(
     coherenceScore: 0.42,
     docCount: 12,
     prior: 0.15,
+    topLecturers: [],
     ...overrides,
   }
 }
@@ -403,6 +407,73 @@ describe('SimilarityPage', () => {
     expect(within(topic2).getByText('Docs: 12')).toBeInTheDocument()
     expect(within(topic2).getByText('warga')).toBeInTheDocument()
     expect(within(topic2).getByText('jalan')).toBeInTheDocument()
+  })
+
+  it('renders the top-10 lecturer leaderboard per topic with rank, name, department, and score', () => {
+    const run = makeDetail({
+      id: 5,
+      topics: [
+        makeTopic({
+          id: 1,
+          topicIndex: 1,
+          topLecturers: [
+            {
+              rank: 1,
+              authorId: 10,
+              name: 'Dr. Ani',
+              department: 'Sistem Informasi',
+              shrunkScore: 0.8712,
+            },
+            {
+              rank: 2,
+              authorId: 20,
+              name: 'Dr. Budi',
+              department: 'Informatika',
+              shrunkScore: 0.5123,
+            },
+          ],
+        }),
+      ],
+    })
+
+    render(
+      <SimilarityPage
+        initialRuns={makeListResult([makeRun({ id: 5 })])}
+        runId={5}
+        initialRun={run}
+      />,
+    )
+
+    const topicSection = screen.getByRole('region', { name: /topic 1/i })
+    const entries = within(topicSection).getAllByRole('listitem')
+    expect(entries).toHaveLength(2)
+    expect(entries[0]).toHaveTextContent('#1')
+    expect(entries[0]).toHaveTextContent('Dr. Ani')
+    expect(entries[0]).toHaveTextContent('Sistem Informasi')
+    expect(entries[0]).toHaveTextContent('0.8712')
+    expect(entries[1]).toHaveTextContent('#2')
+    expect(entries[1]).toHaveTextContent('Dr. Budi')
+    expect(entries[1]).toHaveTextContent('Informatika')
+    expect(entries[1]).toHaveTextContent('0.5123')
+  })
+
+  it('shows an empty message when a topic has no stored lecturers', () => {
+    const run = makeDetail({
+      id: 5,
+      topics: [makeTopic({ id: 1, topicIndex: 1, topLecturers: [] })],
+    })
+
+    render(
+      <SimilarityPage
+        initialRuns={makeListResult([makeRun({ id: 5 })])}
+        runId={5}
+        initialRun={run}
+      />,
+    )
+
+    expect(
+      screen.getByText(/no lecturers stored for this topic/i),
+    ).toBeInTheDocument()
   })
 
   it('appends the next page when Load more is clicked, keeping the list intact while pending, then hides the control on the last page', async () => {
