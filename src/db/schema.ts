@@ -2,6 +2,7 @@ import { relations } from 'drizzle-orm'
 import {
   boolean,
   doublePrecision,
+  foreignKey,
   index,
   integer,
   jsonb,
@@ -286,6 +287,35 @@ export const similarityRunRankings = pgTable(
   ],
 )
 
+export const similarityRunRankingPublications = pgTable(
+  'similarity_run_ranking_publications',
+  {
+    runId: integer('run_id').notNull(),
+    topicId: integer('topic_id').notNull(),
+    rank: integer('rank').notNull(),
+    position: integer('position').notNull(),
+    publicationId: integer('publication_id')
+      .notNull()
+      .references(() => sintaPublications.id, { onDelete: 'restrict' }),
+    similarityScore: doublePrecision('similarity_score').notNull(),
+  },
+  (table) => [
+    primaryKey({
+      name: 'similarity_run_ranking_publications_pk',
+      columns: [table.runId, table.topicId, table.rank, table.position],
+    }),
+    foreignKey({
+      name: 'similarity_run_ranking_publications_ranking_fk',
+      columns: [table.runId, table.topicId, table.rank],
+      foreignColumns: [
+        similarityRunRankings.runId,
+        similarityRunRankings.topicId,
+        similarityRunRankings.rank,
+      ],
+    }).onDelete('cascade'),
+  ],
+)
+
 export const sintaPublicationImports = pgTable(
   'sinta_publication_imports',
   {
@@ -382,7 +412,7 @@ export const similarityRunsRelations = relations(similarityRuns, ({ one, many })
 
 export const similarityRunRankingsRelations = relations(
   similarityRunRankings,
-  ({ one }) => ({
+  ({ one, many }) => ({
     run: one(similarityRuns, {
       fields: [similarityRunRankings.runId],
       references: [similarityRuns.id],
@@ -394,6 +424,29 @@ export const similarityRunRankingsRelations = relations(
     author: one(sintaAuthors, {
       fields: [similarityRunRankings.authorId],
       references: [sintaAuthors.id],
+    }),
+    publications: many(similarityRunRankingPublications),
+  }),
+)
+
+export const similarityRunRankingPublicationsRelations = relations(
+  similarityRunRankingPublications,
+  ({ one }) => ({
+    ranking: one(similarityRunRankings, {
+      fields: [
+        similarityRunRankingPublications.runId,
+        similarityRunRankingPublications.topicId,
+        similarityRunRankingPublications.rank,
+      ],
+      references: [
+        similarityRunRankings.runId,
+        similarityRunRankings.topicId,
+        similarityRunRankings.rank,
+      ],
+    }),
+    publication: one(sintaPublications, {
+      fields: [similarityRunRankingPublications.publicationId],
+      references: [sintaPublications.id],
     }),
   }),
 )
@@ -437,3 +490,8 @@ export type TitleLanguage = (typeof titleLanguageEnum.enumValues)[number]
 export type SimilarityRunRanking = typeof similarityRunRankings.$inferSelect
 export type NewSimilarityRunRanking =
   typeof similarityRunRankings.$inferInsert
+
+export type SimilarityRunRankingPublication =
+  typeof similarityRunRankingPublications.$inferSelect
+export type NewSimilarityRunRankingPublication =
+  typeof similarityRunRankingPublications.$inferInsert

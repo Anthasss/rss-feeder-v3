@@ -1,9 +1,11 @@
 import { and, asc, desc, eq, sql } from 'drizzle-orm'
 import {
   getDb,
+  similarityRunRankingPublications,
   similarityRunRankings,
   similarityRuns,
   sintaAuthors,
+  sintaPublications,
   topicRuns,
   topics,
 } from '@/db'
@@ -31,12 +33,39 @@ type JsonValue =
   | JsonValue[]
   | { [key: string]: JsonValue }
 
+export interface SimilaritySupportingPublication {
+  position: number
+  publicationId: number
+  title: string
+  url: string | null
+  year: number | null
+  similarityScore: number
+}
+
 export interface SimilarityRankingLecturer {
   rank: number
   authorId: number
   name: string
   department: string
   shrunkScore: number
+  supportingPublications: SimilaritySupportingPublication[]
+}
+
+export function resolvePublicationTitle(
+  publication: {
+    title: string
+    titleIndonesian: string | null
+    titleEnglish: string | null
+  },
+  titleLanguage: TitleLanguage,
+): string {
+  if (titleLanguage === 'indonesian') {
+    return publication.titleIndonesian ?? publication.title
+  }
+  if (titleLanguage === 'english') {
+    return publication.titleEnglish ?? publication.title
+  }
+  return publication.title
 }
 
 export interface SimilarityRunDetail extends SimilarityRunSummary {
@@ -189,6 +218,53 @@ export function createDrizzleSimilarityRunsRepository(
           asc(similarityRunRankings.rank),
         )
 
+      // Get supporting publications joined with their SINTA publication
+      const publicationRows = await db
+        .select({
+          topicId: similarityRunRankingPublications.topicId,
+          rank: similarityRunRankingPublications.rank,
+          position: similarityRunRankingPublications.position,
+          publicationId: similarityRunRankingPublications.publicationId,
+          similarityScore: similarityRunRankingPublications.similarityScore,
+          title: sintaPublications.title,
+          titleIndonesian: sintaPublications.titleIndonesian,
+          titleEnglish: sintaPublications.titleEnglish,
+          url: sintaPublications.url,
+          year: sintaPublications.year,
+        })
+        .from(similarityRunRankingPublications)
+        .innerJoin(
+          sintaPublications,
+          eq(
+            similarityRunRankingPublications.publicationId,
+            sintaPublications.id,
+          ),
+        )
+        .where(eq(similarityRunRankingPublications.runId, runId))
+        .orderBy(
+          asc(similarityRunRankingPublications.topicId),
+          asc(similarityRunRankingPublications.rank),
+          asc(similarityRunRankingPublications.position),
+        )
+
+      const publicationsByRanking = new Map<
+        string,
+        SimilaritySupportingPublication[]
+      >()
+      for (const row of publicationRows) {
+        const key = `${row.topicId}:${row.rank}`
+        const entries = publicationsByRanking.get(key) ?? []
+        entries.push({
+          position: row.position,
+          publicationId: row.publicationId,
+          title: resolvePublicationTitle(row, run.titleLanguage),
+          url: row.url,
+          year: row.year,
+          similarityScore: row.similarityScore,
+        })
+        publicationsByRanking.set(key, entries)
+      }
+
       const rankingsByTopic = new Map<number, SimilarityRankingLecturer[]>()
       for (const row of rankingRows) {
         const entries = rankingsByTopic.get(row.topicId) ?? []
@@ -198,6 +274,8 @@ export function createDrizzleSimilarityRunsRepository(
           name: row.name,
           department: row.department,
           shrunkScore: row.shrunkScore,
+          supportingPublications:
+            publicationsByRanking.get(`${row.topicId}:${row.rank}`) ?? [],
         })
         rankingsByTopic.set(row.topicId, entries)
       }

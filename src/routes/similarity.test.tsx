@@ -423,6 +423,7 @@ describe('SimilarityPage', () => {
               name: 'Dr. Ani',
               department: 'Sistem Informasi',
               shrunkScore: 0.8712,
+              supportingPublications: [],
             },
             {
               rank: 2,
@@ -430,6 +431,7 @@ describe('SimilarityPage', () => {
               name: 'Dr. Budi',
               department: 'Informatika',
               shrunkScore: 0.5123,
+              supportingPublications: [],
             },
           ],
         }),
@@ -473,6 +475,107 @@ describe('SimilarityPage', () => {
 
     expect(
       screen.getByText(/no lecturers stored for this topic/i),
+    ).toBeInTheDocument()
+  })
+
+  it('nests supporting publications under each lecturer with title, link, year, and score', () => {
+    const run = makeDetail({
+      id: 5,
+      topics: [
+        makeTopic({
+          id: 1,
+          topicIndex: 1,
+          topLecturers: [
+            {
+              rank: 1,
+              authorId: 10,
+              name: 'Dr. Ani',
+              department: 'Sistem Informasi',
+              shrunkScore: 0.8712,
+              supportingPublications: [
+                {
+                  position: 1,
+                  publicationId: 201,
+                  title: 'Judul Publikasi',
+                  url: 'https://example.com/pub-201',
+                  year: 2020,
+                  similarityScore: 0.8123,
+                },
+                {
+                  position: 2,
+                  publicationId: 202,
+                  title: 'Tanpa Tautan',
+                  url: null,
+                  year: null,
+                  similarityScore: 0.44,
+                },
+              ],
+            },
+          ],
+        }),
+      ],
+    })
+
+    render(
+      <SimilarityPage
+        initialRuns={makeListResult([makeRun({ id: 5 })])}
+        runId={5}
+        initialRun={run}
+      />,
+    )
+
+    const lecturerEntry = screen.getByText('Dr. Ani').closest('li')
+    expect(lecturerEntry).not.toBeNull()
+    const publications = within(lecturerEntry as HTMLElement).getAllByRole(
+      'listitem',
+    )
+    expect(publications).toHaveLength(2)
+
+    const link = within(publications[0] as HTMLElement).getByRole('link', {
+      name: 'Judul Publikasi',
+    })
+    expect(link).toHaveAttribute('href', 'https://example.com/pub-201')
+    expect(publications[0]).toHaveTextContent('2020')
+    expect(publications[0]).toHaveTextContent('0.8123')
+
+    expect(
+      within(publications[1] as HTMLElement).queryByRole('link'),
+    ).not.toBeInTheDocument()
+    expect(publications[1]).toHaveTextContent('Tanpa Tautan')
+    expect(publications[1]).toHaveTextContent('0.4400')
+  })
+
+  it('shows an empty message when a lecturer has no supporting publications', () => {
+    const run = makeDetail({
+      id: 5,
+      topics: [
+        makeTopic({
+          id: 1,
+          topicIndex: 1,
+          topLecturers: [
+            {
+              rank: 1,
+              authorId: 10,
+              name: 'Dr. Ani',
+              department: 'Sistem Informasi',
+              shrunkScore: 0.8712,
+              supportingPublications: [],
+            },
+          ],
+        }),
+      ],
+    })
+
+    render(
+      <SimilarityPage
+        initialRuns={makeListResult([makeRun({ id: 5 })])}
+        runId={5}
+        initialRun={run}
+      />,
+    )
+
+    expect(
+      screen.getByText(/no supporting publications stored/i),
     ).toBeInTheDocument()
   })
 

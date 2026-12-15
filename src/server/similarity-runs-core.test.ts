@@ -5,10 +5,12 @@ import {
   SimilarityRunsValidationError,
   getSimilarityRun,
   listSimilarityRuns,
+  resolvePublicationTitle,
   type SimilarityRankingLecturer,
   type SimilarityRunDetail,
   type SimilarityRunSummary,
   type SimilarityRunsRepository,
+  type SimilaritySupportingPublication,
 } from './similarity-runs-core'
 
 function makeSimilarityRun(overrides: Partial<SimilarityRun> = {}): SimilarityRun {
@@ -73,10 +75,23 @@ interface RankingFixture {
   shrunkScore: number
 }
 
+interface PublicationFixture {
+  runId: number
+  topicId: number
+  rank: number
+  position: number
+  publicationId: number
+  title: string
+  url: string | null
+  year: number | null
+  similarityScore: number
+}
+
 function createInMemorySimilarityRunsRepo(
   runs: SimilarityRun[] = [],
   topicRows: Topic[] = [],
   rankingRows: RankingFixture[] = [],
+  publicationRows: PublicationFixture[] = [],
 ): SimilarityRunsRepository {
   return {
     async listSimilarityRuns({ limit, offset }) {
@@ -111,6 +126,27 @@ function createInMemorySimilarityRunsRepo(
         }
       }
 
+      // Group supporting publications by topic and rank for this run
+      const publicationsByRanking = new Map<
+        string,
+        SimilaritySupportingPublication[]
+      >()
+      for (const row of publicationRows.filter(
+        (candidate) => candidate.runId === run.id,
+      )) {
+        const key = `${row.topicId}:${row.rank}`
+        const entries = publicationsByRanking.get(key) ?? []
+        entries.push({
+          position: row.position,
+          publicationId: row.publicationId,
+          title: row.title,
+          url: row.url,
+          year: row.year,
+          similarityScore: row.similarityScore,
+        })
+        publicationsByRanking.set(key, entries)
+      }
+
       // Group ranking rows by topic for this run
       const rankingsByTopic = new Map<number, SimilarityRankingLecturer[]>()
       for (const row of rankingRows.filter((candidate) => candidate.runId === run.id)) {
@@ -121,6 +157,9 @@ function createInMemorySimilarityRunsRepo(
           name: row.authorName,
           department: row.department,
           shrunkScore: row.shrunkScore,
+          supportingPublications: (
+            publicationsByRanking.get(`${row.topicId}:${row.rank}`) ?? []
+          ).sort((a, b) => a.position - b.position),
         })
         rankingsByTopic.set(row.topicId, entries)
       }
@@ -381,6 +420,7 @@ describe('getSimilarityRun', () => {
         name: 'Dr. A',
         department: 'Sistem Informasi',
         shrunkScore: 0.87,
+        supportingPublications: [],
       },
       {
         rank: 2,
@@ -388,6 +428,7 @@ describe('getSimilarityRun', () => {
         name: 'Dr. C',
         department: 'Informatika',
         shrunkScore: 0.51,
+        supportingPublications: [],
       },
     ])
     expect(detail?.topics[1]?.topLecturers).toEqual([
@@ -397,6 +438,7 @@ describe('getSimilarityRun', () => {
         name: 'Dr. B',
         department: 'Matematika',
         shrunkScore: 0.66,
+        supportingPublications: [],
       },
     ])
   })
@@ -432,6 +474,106 @@ describe('getSimilarityRun', () => {
     expect(detail?.topics[0]?.topLecturers).toEqual([])
   })
 
+  it('attaches supporting publications to each lecturer ordered by position', async () => {
+    const run = makeSimilarityRun({ id: 7, topicRunId: 5, method: 'lda' })
+    const topicsForRun = [
+      makeTopic({ id: 10, runId: 5, method: 'lda', topicIndex: 1 }),
+    ]
+    const rankings: RankingFixture[] = [
+      {
+        runId: 7,
+        topicId: 10,
+        authorId: 1,
+        authorName: 'Dr. A',
+        department: 'Informatika',
+        rank: 1,
+        shrunkScore: 0.87,
+      },
+    ]
+    const publications: PublicationFixture[] = [
+      {
+        runId: 7,
+        topicId: 10,
+        rank: 1,
+        position: 2,
+        publicationId: 202,
+        title: 'Second pub',
+        url: null,
+        year: 2021,
+        similarityScore: 0.44,
+      },
+      {
+        runId: 7,
+        topicId: 10,
+        rank: 1,
+        position: 1,
+        publicationId: 201,
+        title: 'First pub',
+        url: 'https://example.com/201',
+        year: 2020,
+        similarityScore: 0.81,
+      },
+    ]
+    const repo = createInMemorySimilarityRunsRepo(
+      [run],
+      topicsForRun,
+      rankings,
+      publications,
+    )
+
+    const detail = await getSimilarityRun({ runId: 7 }, { repo })
+
+    expect(
+      detail?.topics[0]?.topLecturers[0]?.supportingPublications,
+    ).toEqual([
+      {
+        position: 1,
+        publicationId: 201,
+        title: 'First pub',
+        url: 'https://example.com/201',
+        year: 2020,
+        similarityScore: 0.81,
+      },
+      {
+        position: 2,
+        publicationId: 202,
+        title: 'Second pub',
+        url: null,
+        year: 2021,
+        similarityScore: 0.44,
+      },
+    ])
+  })
+
+  it('returns an empty supporting publication list when none are stored', async () => {
+    const run = makeSimilarityRun({ id: 7, topicRunId: 5, method: 'lda' })
+    const topicsForRun = [
+      makeTopic({ id: 10, runId: 5, method: 'lda', topicIndex: 1 }),
+    ]
+    const rankings: RankingFixture[] = [
+      {
+        runId: 7,
+        topicId: 10,
+        authorId: 1,
+        authorName: 'Dr. A',
+        department: 'Informatika',
+        rank: 1,
+        shrunkScore: 0.87,
+      },
+    ]
+    const repo = createInMemorySimilarityRunsRepo(
+      [run],
+      topicsForRun,
+      rankings,
+    )
+
+    const detail = await getSimilarityRun({ runId: 7 }, { repo })
+
+    expect(
+      detail?.topics[0]?.topLecturers[0]?.supportingPublications,
+    ).toEqual([])
+  })
+
   it('returns null when the Similarity Run does not exist', async () => {
     const repo = createInMemorySimilarityRunsRepo([makeSimilarityRun({ id: 1 })])
 
@@ -453,5 +595,37 @@ describe('getSimilarityRun', () => {
     await expect(getSimilarityRun({}, { repo })).rejects.toThrow(
       SimilarityRunsValidationError,
     )
+  })
+})
+
+describe('resolvePublicationTitle', () => {
+  const publication = {
+    title: 'Original title',
+    titleIndonesian: 'Judul Indonesia',
+    titleEnglish: 'English title',
+  }
+
+  it('prefers the configured language title', () => {
+    expect(resolvePublicationTitle(publication, 'indonesian')).toBe(
+      'Judul Indonesia',
+    )
+    expect(resolvePublicationTitle(publication, 'english')).toBe(
+      'English title',
+    )
+    expect(resolvePublicationTitle(publication, 'original')).toBe(
+      'Original title',
+    )
+  })
+
+  it('falls back to the original title when the translation is missing', () => {
+    expect(
+      resolvePublicationTitle(
+        { ...publication, titleIndonesian: null },
+        'indonesian',
+      ),
+    ).toBe('Original title')
+    expect(
+      resolvePublicationTitle({ ...publication, titleEnglish: null }, 'english'),
+    ).toBe('Original title')
   })
 })

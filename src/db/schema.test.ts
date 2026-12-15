@@ -12,6 +12,7 @@ import {
   sintaImportStatusEnum,
   sintaImports,
   sintaPublications,
+  similarityRunRankingPublications,
   similarityRunRankings,
   similarityRuns,
   titleLanguageEnum,
@@ -422,6 +423,52 @@ describe('Database schema', () => {
     })
     expect(foreignKeys).toContainEqual({
       columns: ['author_id'],
+      onDelete: 'restrict',
+    })
+  })
+
+  it('defines similarity_run_ranking_publications table with composite PK and cascading ranking FK', () => {
+    const config = getTableConfig(similarityRunRankingPublications)
+    expect(config.name).toBe('similarity_run_ranking_publications')
+
+    const columnNames = config.columns.map((c) => c.name)
+    expect(columnNames).toEqual([
+      'run_id',
+      'topic_id',
+      'rank',
+      'position',
+      'publication_id',
+      'similarity_score',
+    ])
+
+    const notNullColumns = config.columns
+      .filter((c) => c.notNull)
+      .map((c) => c.name)
+    expect(notNullColumns).toEqual(columnNames)
+
+    const primaryKeyColumns = config.primaryKeys.map((pk) =>
+      pk.columns.map((c) => c.name),
+    )
+    expect(primaryKeyColumns).toContainEqual([
+      'run_id',
+      'topic_id',
+      'rank',
+      'position',
+    ])
+
+    const foreignKeys = config.foreignKeys.map((fk) => ({
+      columns: fk.reference().columns.map((c) => c.name),
+      foreignColumns: fk.reference().foreignColumns.map((c) => c.name),
+      onDelete: fk.onDelete,
+    }))
+    expect(foreignKeys).toContainEqual({
+      columns: ['run_id', 'topic_id', 'rank'],
+      foreignColumns: ['run_id', 'topic_id', 'rank'],
+      onDelete: 'cascade',
+    })
+    expect(foreignKeys).toContainEqual({
+      columns: ['publication_id'],
+      foreignColumns: ['id'],
       onDelete: 'restrict',
     })
   })
