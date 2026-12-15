@@ -33,5 +33,5 @@ A researcher record from the SINTA (Science and Technology Index) database, uniq
 _Avoid_: Researcher, scholar, profile
 
 **SINTA Publication**:
-A scholarly publication record from the SINTA database linked to a **SINTA Author** via foreign key. Contains bibliographic metadata including title, year, venue, citation count, quartile ranking, source (e.g., Google Scholar), URL, and pagination. Only publications whose SINTA ID matches an existing **SINTA Author** are imported. Stored in the `sinta_publications` table.
+A scholarly publication record from the SINTA database linked to a **SINTA Author** via foreign key. Contains bibliographic metadata including the original title, optional Indonesian and English title translations (`title_indonesian`, `title_english`), year, venue, citation count, quartile ranking, source (e.g., Google Scholar), URL, and pagination. Only publications whose SINTA ID matches an existing **SINTA Author** are imported. Stored in the `sinta_publications` table.
 _Avoid_: Paper, article (use **Article** for feed-collected content), document

@@ -11,6 +11,7 @@ import {
   sintaAuthors,
   sintaImportStatusEnum,
   sintaImports,
+  sintaPublications,
   topicMethodEnum,
   topicRuns,
   topics,
@@ -275,5 +276,44 @@ describe('Database schema', () => {
     const importedAtColumn = config.columns.find((c) => c.name === 'imported_at')
     expect(importedAtColumn?.notNull).toBe(true)
     expect(importedAtColumn?.hasDefault).toBe(true)
+  })
+
+  it('defines sinta_publications table with title translation columns and author FK', () => {
+    const config = getTableConfig(sintaPublications)
+    expect(config.name).toBe('sinta_publications')
+
+    const columnNames = config.columns.map((c) => c.name)
+    expect(columnNames).toEqual([
+      'id',
+      'author_id',
+      'sinta_id',
+      'author_name',
+      'department',
+      'source',
+      'title',
+      'title_indonesian',
+      'title_english',
+      'year',
+      'venue',
+      'cited',
+      'quartile',
+      'url',
+      'meta',
+      'page',
+      'created_at',
+      'updated_at',
+    ])
+
+    const titleIndonesian = config.columns.find((c) => c.name === 'title_indonesian')
+    expect(titleIndonesian?.notNull).toBe(false)
+
+    const titleEnglish = config.columns.find((c) => c.name === 'title_english')
+    expect(titleEnglish?.notNull).toBe(false)
+
+    expect(config.foreignKeys).toHaveLength(1)
+    expect(config.foreignKeys[0]?.onDelete).toBe('cascade')
+
+    const indexNames = config.indexes.map((idx) => idx.config.name)
+    expect(indexNames).toContain('sinta_publications_author_id_idx')
   })
 })

@@ -71,6 +71,8 @@ export function createInMemoryPublicationsRepo(): SintaPublicationsRepository {
           department: pub.department ?? null,
           source: pub.source ?? null,
           title: pub.title,
+          titleIndonesian: null,
+          titleEnglish: null,
           year: pub.year ?? null,
           venue: pub.venue ?? null,
           cited: pub.cited ?? null,

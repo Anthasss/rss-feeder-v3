@@ -204,6 +204,8 @@ export const sintaPublications = pgTable(
     department: text('department'),
     source: text('source'),
     title: text('title').notNull(),
+    titleIndonesian: text('title_indonesian'),
+    titleEnglish: text('title_english'),
     year: integer('year'),
     venue: text('venue'),
     cited: text('cited'),
