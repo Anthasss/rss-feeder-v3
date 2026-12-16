@@ -1,3 +1,4 @@
+import type { ReactNode } from 'react'
 import {
   Card,
   CardContent,
@@ -43,7 +44,13 @@ function JsonValueView({ value }: { value: unknown }) {
   )
 }
 
-function MetadataItem({ label, value }: { label: string; value: string }) {
+function MetadataItem({
+  label,
+  value,
+}: {
+  label: string
+  value: ReactNode
+}) {
   return (
     <div className="space-y-1">
       <dt className="text-xs uppercase tracking-wide text-muted-foreground">
@@ -92,6 +99,23 @@ export function SimilarityRunMetadataCard({
           />
           <MetadataItem label="Notebook" value={run.notebook} />
           <MetadataItem label="Version" value={run.notebookVersion} />
+          <MetadataItem
+            label="Notebook URL"
+            value={
+              run.notebookUrl ? (
+                <a
+                  href={run.notebookUrl}
+                  target="_blank"
+                  rel="noreferrer"
+                  className="underline underline-offset-2 break-all"
+                >
+                  {run.notebookUrl}
+                </a>
+              ) : (
+                'No URL'
+              )
+            }
+          />
           <MetadataItem label="Method" value={run.method} />
           <MetadataItem label="Title language" value={run.titleLanguage} />
           <MetadataItem label="K" value={String(run.kTop)} />

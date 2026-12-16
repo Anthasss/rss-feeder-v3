@@ -38,6 +38,7 @@ function makeRun(overrides: Partial<SimilarityRunSummary> = {}): SimilarityRunSu
     createdAt: new Date('2026-03-15T10:30:00.000Z'),
     notebook: 'similarity_analysis.ipynb',
     notebookVersion: 'v9',
+    notebookUrl: 'https://example.com/notebooks/similarity_analysis.ipynb',
     topicRunId: 5,
     method: 'lda',
     titleLanguage: 'indonesian',
@@ -349,6 +350,54 @@ describe('SimilarityPage', () => {
     expect(within(metadata).getByText('0.15')).toBeInTheDocument()
     expect(within(metadata).getByText('Topic 11')).toBeInTheDocument()
     expect(within(metadata).getByText('0.12')).toBeInTheDocument()
+  })
+
+  it('renders the Notebook URL as an external link when recorded', () => {
+    const run = makeDetail({
+      id: 7,
+      notebookUrl: 'https://example.com/notebooks/similarity_analysis.ipynb',
+    })
+
+    render(
+      <SimilarityPage
+        initialRuns={makeListResult([makeRun({ id: 7 })])}
+        runId={7}
+        initialRun={run}
+      />,
+    )
+
+    const metadata = screen.getByRole('region', {
+      name: /similarity run metadata/i,
+    })
+    expect(within(metadata).getByText('Notebook URL')).toBeInTheDocument()
+    const link = within(metadata).getByRole('link', {
+      name: 'https://example.com/notebooks/similarity_analysis.ipynb',
+    })
+    expect(link).toHaveAttribute(
+      'href',
+      'https://example.com/notebooks/similarity_analysis.ipynb',
+    )
+    expect(link).toHaveAttribute('target', '_blank')
+    expect(link).toHaveAttribute('rel', 'noreferrer')
+  })
+
+  it('shows No URL when the run has no Notebook URL', () => {
+    const run = makeDetail({ id: 7, notebookUrl: '' })
+
+    render(
+      <SimilarityPage
+        initialRuns={makeListResult([makeRun({ id: 7 })])}
+        runId={7}
+        initialRun={run}
+      />,
+    )
+
+    const metadata = screen.getByRole('region', {
+      name: /similarity run metadata/i,
+    })
+    expect(within(metadata).getByText('Notebook URL')).toBeInTheDocument()
+    expect(within(metadata).getByText('No URL')).toBeInTheDocument()
+    expect(within(metadata).queryByRole('link')).not.toBeInTheDocument()
   })
 
   it('groups Topics with label, interpretation, prior, coherence, and keywords', () => {

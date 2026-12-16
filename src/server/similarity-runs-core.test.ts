@@ -19,6 +19,7 @@ function makeSimilarityRun(overrides: Partial<SimilarityRun> = {}): SimilarityRu
     createdAt: new Date('2026-01-10T12:00:00.000Z'),
     notebook: 'similarity_analysis.ipynb',
     notebookVersion: 'v9',
+    notebookUrl: 'https://example.com/notebooks/similarity_analysis.ipynb',
     topicRunId: 5,
     method: 'lda',
     titleLanguage: 'indonesian',
@@ -56,6 +57,7 @@ function toSummary(run: SimilarityRun): SimilarityRunSummary {
     createdAt: run.createdAt,
     notebook: run.notebook,
     notebookVersion: run.notebookVersion,
+    notebookUrl: run.notebookUrl,
     topicRunId: run.topicRunId,
     method: run.method,
     titleLanguage: run.titleLanguage,
@@ -211,6 +213,7 @@ describe('listSimilarityRuns', () => {
       kTop: 20,
       method: 'lda',
       titleLanguage: 'indonesian',
+      notebookUrl: 'https://example.com/notebooks/similarity_analysis.ipynb',
       createdAt: new Date('2026-01-11T08:30:00.000Z'),
     })
     expect(result.items[0]).not.toHaveProperty('topicPriors')
@@ -325,6 +328,7 @@ describe('getSimilarityRun', () => {
       id: 7,
       notebook: 'similarity_analysis.ipynb',
       notebookVersion: 'v9',
+      notebookUrl: 'https://example.com/notebooks/similarity_analysis.ipynb',
       topicRunId: 5,
       method: 'lda',
       titleLanguage: 'indonesian',
