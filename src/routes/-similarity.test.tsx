@@ -316,13 +316,19 @@ describe('SimilarityPage', () => {
       within(metadata).getByText('2026-03-15 18:30 GMT+8'),
     ).toBeInTheDocument()
     expect(within(metadata).getByText('similarity_analysis.ipynb')).toBeInTheDocument()
-    expect(within(metadata).getByText('Notebook URL')).toBeInTheDocument()
+    expect(
+      within(metadata).getByRole('heading', { name: 'Parameters' }),
+    ).toBeInTheDocument()
+    expect(
+      within(metadata).getByRole('heading', { name: 'Topic Run' }),
+    ).toBeInTheDocument()
     expect(within(metadata).getAllByText('lda_ga').length).toBeGreaterThan(0)
     expect(within(metadata).getByText('english')).toBeInTheDocument()
     expect(within(metadata).getByText('15')).toBeInTheDocument()
     expect(within(metadata).getByText('120')).toBeInTheDocument()
     expect(within(metadata).getByText('10')).toBeInTheDocument()
 
+    expect(within(metadata).getByText('Topic run')).toBeInTheDocument()
     const topicRunLink = within(metadata).getByRole('link', {
       name: 'Topic Run 5',
     })
@@ -330,27 +336,20 @@ describe('SimilarityPage', () => {
     expect(topicRunLink).toHaveAttribute('href', '/topics?run=5')
     expect(topicRunLink).toHaveAttribute('target', '_blank')
     expect(topicRunLink).toHaveAttribute('rel', 'noreferrer')
-    // No visible separate label: the term is screen-reader only and the
-    // anchor is its definition, keeping the entry valid inside the <dl>.
-    const topicRunTerm = within(metadata).getByText('Topic Run', {
-      selector: 'dt',
-    })
-    expect(topicRunTerm).toHaveClass('sr-only')
-    expect(topicRunLink.closest('dd')).toBe(topicRunTerm.nextElementSibling)
 
     for (const removed of [
       'Version',
       'Config hash',
       'Notes',
-      'Parameters',
       'Metrics',
       'Topic Priors',
+      'Notebook URL',
     ]) {
       expect(within(metadata).queryByText(removed)).not.toBeInTheDocument()
     }
   })
 
-  it('renders the Notebook URL as an external link when recorded', () => {
+  it('links the Notebook name to the Notebook URL when recorded', () => {
     const run = makeDetail({
       id: 7,
       notebookUrl: 'https://example.com/notebooks/similarity_analysis.ipynb',
@@ -367,9 +366,8 @@ describe('SimilarityPage', () => {
     const metadata = screen.getByRole('region', {
       name: /similarity run metadata/i,
     })
-    expect(within(metadata).getByText('Notebook URL')).toBeInTheDocument()
     const link = within(metadata).getByRole('link', {
-      name: 'https://example.com/notebooks/similarity_analysis.ipynb',
+      name: 'similarity_analysis.ipynb',
     })
     expect(link).toHaveAttribute(
       'href',
@@ -379,7 +377,7 @@ describe('SimilarityPage', () => {
     expect(link).toHaveAttribute('rel', 'noreferrer')
   })
 
-  it('shows No URL when the run has no Notebook URL', () => {
+  it('renders the Notebook name as plain text when no Notebook URL is recorded', () => {
     const run = makeDetail({ id: 7, notebookUrl: '' })
 
     render(
@@ -393,10 +391,11 @@ describe('SimilarityPage', () => {
     const metadata = screen.getByRole('region', {
       name: /similarity run metadata/i,
     })
-    expect(within(metadata).getByText('Notebook URL')).toBeInTheDocument()
-    expect(within(metadata).getByText('No URL')).toBeInTheDocument()
+    expect(within(metadata).getByText('similarity_analysis.ipynb')).toBeInTheDocument()
     expect(
-      within(metadata).queryByRole('link', { name: /^https?:\/\// }),
+      within(metadata).queryByRole('link', {
+        name: 'similarity_analysis.ipynb',
+      }),
     ).not.toBeInTheDocument()
   })
 

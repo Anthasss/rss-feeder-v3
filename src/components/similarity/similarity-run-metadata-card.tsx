@@ -1,92 +1,105 @@
 import type { ReactNode } from 'react'
-import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card'
+import { Badge } from '@/components/ui/badge'
 import { formatGmt8Timestamp } from '@/lib/date-time'
-import { cn } from '@/lib/utils'
 import type { SimilarityRunDetail } from '@/server/similarity-runs-core'
 
-function MetadataItem({
+function MetadataRow({
   label,
-  value,
+  children,
 }: {
   label: string
-  value: ReactNode
+  children: ReactNode
 }) {
   return (
-    <div className="space-y-1">
+    <div className="flex flex-wrap items-baseline justify-between gap-2">
       <dt className="text-xs uppercase tracking-wide text-muted-foreground">
         {label}
       </dt>
-      <dd className="text-sm font-medium">{value}</dd>
+      <dd className="text-sm font-medium">{children}</dd>
     </div>
+  )
+}
+
+function SectionHeader({ id, children }: { id: string; children: ReactNode }) {
+  return (
+    <h2 id={id}>
+      <Badge>{children}</Badge>
+    </h2>
   )
 }
 
 interface SimilarityRunMetadataCardProps {
   run: SimilarityRunDetail
-  /** Whether to hide the CardHeader (title) */
-  hideHeader?: boolean
 }
 
 export function SimilarityRunMetadataCard({
   run,
-  hideHeader = false,
 }: SimilarityRunMetadataCardProps) {
   return (
-    <Card
+    <div
       role="region"
       aria-label="Similarity Run metadata"
-      className="border-0 shadow-none rounded-none"
+      className="divide-y divide-border"
     >
-      {!hideHeader && (
-        <CardHeader className="border-b border-border">
-          <CardTitle>Similarity Run #{run.id}</CardTitle>
-        </CardHeader>
-      )}
+      <div className="p-4">
+        {run.notebookUrl ? (
+          <a
+            href={run.notebookUrl}
+            target="_blank"
+            rel="noreferrer"
+            className="break-all text-sm font-medium underline underline-offset-2"
+          >
+            {run.notebook}
+          </a>
+        ) : (
+          <span className="break-all text-sm font-medium">{run.notebook}</span>
+        )}
+      </div>
 
-      <CardContent className={cn('space-y-6 pt-5', hideHeader && 'p-4')}>
-        <dl className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
-          <MetadataItem
-            label="Created"
-            value={formatGmt8Timestamp(run.createdAt)}
-          />
-          <MetadataItem label="Notebook" value={run.notebook} />
-          <MetadataItem
-            label="Notebook URL"
-            value={
-              run.notebookUrl ? (
-                <a
-                  href={run.notebookUrl}
-                  target="_blank"
-                  rel="noreferrer"
-                  className="underline underline-offset-2 break-all"
-                >
-                  {run.notebookUrl}
-                </a>
-              ) : (
-                'No URL'
-              )
-            }
-          />
-          <MetadataItem label="Method" value={run.method} />
-          <MetadataItem label="Title language" value={run.titleLanguage} />
-          <MetadataItem label="K" value={String(run.kTop)} />
-          <div className="space-y-1">
-            <dt className="sr-only">Topic Run</dt>
-            <dd>
-              <a
-                href={`/topics?run=${run.topicRunId}`}
-                target="_blank"
-                rel="noreferrer"
-                className="text-sm font-medium underline underline-offset-2"
-              >
-                Topic Run {run.topicRunId}
-              </a>
-            </dd>
-          </div>
-          <MetadataItem label="Saran" value={String(run.topicRunSaranCount)} />
-          <MetadataItem label="Topics" value={String(run.topicRunNumTopics)} />
+      <div className="p-4">
+        <dl>
+          <MetadataRow label="Created">
+            {formatGmt8Timestamp(run.createdAt)}
+          </MetadataRow>
         </dl>
-      </CardContent>
-    </Card>
+      </div>
+
+      <section
+        aria-labelledby="similarity-run-parameters"
+        className="space-y-3 p-4"
+      >
+        <SectionHeader id="similarity-run-parameters">Parameters</SectionHeader>
+        <dl className="space-y-2">
+          <MetadataRow label="Method">{run.method}</MetadataRow>
+          <MetadataRow label="Language">{run.titleLanguage}</MetadataRow>
+          <MetadataRow label="K">{String(run.kTop)}</MetadataRow>
+        </dl>
+      </section>
+
+      <section
+        aria-labelledby="similarity-run-topic-run"
+        className="space-y-3 p-4"
+      >
+        <SectionHeader id="similarity-run-topic-run">Topic Run</SectionHeader>
+        <dl className="space-y-2">
+          <MetadataRow label="Topic run">
+            <a
+              href={`/topics?run=${run.topicRunId}`}
+              target="_blank"
+              rel="noreferrer"
+              className="underline underline-offset-2"
+            >
+              Topic Run {run.topicRunId}
+            </a>
+          </MetadataRow>
+          <MetadataRow label="Saran">
+            {String(run.topicRunSaranCount)}
+          </MetadataRow>
+          <MetadataRow label="Topics">
+            {String(run.topicRunNumTopics)}
+          </MetadataRow>
+        </dl>
+      </section>
+    </div>
   )
 }
