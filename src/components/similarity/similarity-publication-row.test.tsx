@@ -38,4 +38,40 @@ describe('SimilarityPublicationRow', () => {
     ).toBeVisible()
     expect(row.getByText('0.8421')).toBeVisible()
   })
+
+  it('keeps both scores visible when a long title sits beside a short one', () => {
+    const longTitle =
+      'A longitudinal investigation of urban mobility, air quality and ' +
+      'commuting behaviour across rapidly growing metropolitan regions ' +
+      'with an unusually-long-unbroken-token-that-cannot-wrap-normally'
+
+    render(
+      <ul>
+        <SimilarityPublicationRow
+          publication={makePublication({
+            position: 1,
+            title: longTitle,
+            similarityScore: 0.91234,
+          })}
+        />
+        <SimilarityPublicationRow
+          publication={makePublication({
+            position: 2,
+            publicationId: 43,
+            title: 'Short title',
+            similarityScore: 0.43219,
+          })}
+        />
+      </ul>,
+    )
+
+    const rows = screen.getAllByRole('listitem')
+    expect(rows).toHaveLength(2)
+
+    expect(within(rows[0]).getByText(longTitle)).toBeVisible()
+    expect(within(rows[0]).getByText('0.9123')).toBeVisible()
+
+    expect(within(rows[1]).getByText('Short title')).toBeVisible()
+    expect(within(rows[1]).getByText('0.4322')).toBeVisible()
+  })
 })

@@ -12,7 +12,7 @@ export function SimilarityPublicationRow({
       <span className="font-mono text-muted-foreground">
         P{publication.position}
       </span>
-      <span className="min-w-0">
+      <span className="min-w-0 break-words">
         {publication.url ? (
           <a
             href={publication.url}
