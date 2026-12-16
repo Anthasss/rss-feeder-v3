@@ -1,24 +1,12 @@
-import { Download } from 'lucide-react'
-import { Button } from '@/components/ui/button'
-import {
-  buildSaranPageExportUrl,
-  type SaranFilterState,
-} from './saran-filters'
-
 interface SaranHeaderProps {
   totalCount: number
   isLoading: boolean
-  exportFilters: SaranFilterState
 }
 
 /**
- * Page header displaying Saran summary count, loading indicator, and scoped export links.
+ * Page header displaying Saran summary count and loading indicator.
  */
-export function SaranHeader({
-  totalCount,
-  isLoading,
-  exportFilters,
-}: SaranHeaderProps) {
+export function SaranHeader({ totalCount, isLoading }: SaranHeaderProps) {
   return (
     <div className="flex flex-wrap items-baseline justify-between gap-2 border-b border-border pb-4">
       <div>
@@ -33,26 +21,6 @@ export function SaranHeader({
         {isLoading && (
           <span className="font-mono text-xs text-primary">Loading...</span>
         )}
-        <div className="flex items-center gap-1.5">
-          <Button variant="outline" size="sm" asChild>
-            <a
-              href={buildSaranPageExportUrl('csv', exportFilters)}
-              download="saran-dataset.csv"
-            >
-              <Download />
-              Export CSV
-            </a>
-          </Button>
-          <Button variant="outline" size="sm" asChild>
-            <a
-              href={buildSaranPageExportUrl('jsonl', exportFilters)}
-              download="saran-dataset.jsonl"
-            >
-              <Download />
-              Export JSONL
-            </a>
-          </Button>
-        </div>
       </div>
     </div>
   )

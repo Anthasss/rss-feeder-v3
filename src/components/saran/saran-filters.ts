@@ -27,20 +27,3 @@ export function buildSaranFilterParams(
     ...(filters.persona ? { persona: filters.persona } : {}),
   }
 }
-
-/**
- * Builds the scoped Saran export URL with active filter query parameters.
- */
-export function buildSaranPageExportUrl(
-  format: 'csv' | 'jsonl',
-  filters: SaranFilterState,
-): string {
-  const params = new URLSearchParams({ format, scope: 'saran' })
-  const filterParams = buildSaranFilterParams(filters)
-  for (const [key, value] of Object.entries(filterParams)) {
-    if (value !== undefined) {
-      params.set(key, String(value))
-    }
-  }
-  return `/api/saran/export?${params.toString()}`
-}

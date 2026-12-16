@@ -184,7 +184,6 @@ export function ArticlesPage({
         feedCount={initialFeeds.length}
         totalCount={articlesResult.totalCount}
         isLoading={isLoading}
-        filters={filters}
         saranPacingMs={saranPacingMs}
       />
 

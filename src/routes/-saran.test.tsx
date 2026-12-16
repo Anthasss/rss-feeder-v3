@@ -452,92 +452,17 @@ describe('SaranPage', () => {
     expect(personaSelect.value).toBe('')
   })
 
-  it('renders Export CSV and Export JSONL links in the header with scope=saran and active filters', async () => {
+  it('does not render Export CSV or Export JSONL controls in the header', () => {
     const defaultResult = makeSaranResult([makeSaranItem()])
-    mockListSaranFn.mockResolvedValue(defaultResult)
 
-    render(
-      <SaranPage
-        initialSaran={defaultResult}
-        feeds={[makeFeed({ id: 2, title: 'Timor Express' })]}
-        personas={['nelayan']}
-      />,
-    )
+    render(<SaranPage initialSaran={defaultResult} />)
 
-    const csvLink = screen.getByRole('link', { name: /export csv/i })
-    const jsonlLink = screen.getByRole('link', { name: /export jsonl/i })
-
-    expect(csvLink).toHaveAttribute('download', 'saran-dataset.csv')
-    expect(jsonlLink).toHaveAttribute('download', 'saran-dataset.jsonl')
-
-    const initialCsvUrl = new URL(
-      csvLink.getAttribute('href')!,
-      'http://localhost',
-    )
-    expect(initialCsvUrl.pathname).toBe('/api/saran/export')
-    expect(initialCsvUrl.searchParams.get('format')).toBe('csv')
-    expect(initialCsvUrl.searchParams.get('scope')).toBe('saran')
-    expect(initialCsvUrl.searchParams.get('query')).toBeNull()
-    expect(initialCsvUrl.searchParams.get('feedId')).toBeNull()
-    expect(initialCsvUrl.searchParams.get('persona')).toBeNull()
-    expect(initialCsvUrl.searchParams.get('from')).toBeNull()
-    expect(initialCsvUrl.searchParams.get('to')).toBeNull()
-    expect(initialCsvUrl.searchParams.get('sortOrder')).toBeNull()
-
-    fireEvent.change(screen.getByLabelText(/search saran/i), {
-      target: { value: '  air bersih  ' },
-    })
-    fireEvent.click(screen.getByRole('button', { name: /^search$/i }))
-    fireEvent.change(screen.getByLabelText(/^feed$/i), {
-      target: { value: '2' },
-    })
-    fireEvent.change(screen.getByLabelText(/^persona$/i), {
-      target: { value: 'nelayan' },
-    })
-
-    await waitFor(() => {
-      const updatedJsonlUrl = new URL(
-        screen.getByRole('link', { name: /export jsonl/i }).getAttribute('href')!,
-        'http://localhost',
-      )
-      expect(updatedJsonlUrl.searchParams.get('format')).toBe('jsonl')
-      expect(updatedJsonlUrl.searchParams.get('scope')).toBe('saran')
-      expect(updatedJsonlUrl.searchParams.get('query')).toBe('air bersih')
-      expect(updatedJsonlUrl.searchParams.get('feedId')).toBe('2')
-      expect(updatedJsonlUrl.searchParams.get('persona')).toBe('nelayan')
-      expect(updatedJsonlUrl.searchParams.get('from')).toBeNull()
-      expect(updatedJsonlUrl.searchParams.get('to')).toBeNull()
-      expect(updatedJsonlUrl.searchParams.get('sortOrder')).toBeNull()
-    })
-
-    const updatedCsvUrl = new URL(
-      screen.getByRole('link', { name: /export csv/i }).getAttribute('href')!,
-      'http://localhost',
-    )
-    expect(updatedCsvUrl.searchParams.get('format')).toBe('csv')
-    expect(updatedCsvUrl.searchParams.get('scope')).toBe('saran')
-    expect(updatedCsvUrl.searchParams.get('query')).toBe('air bersih')
-    expect(updatedCsvUrl.searchParams.get('feedId')).toBe('2')
-    expect(updatedCsvUrl.searchParams.get('persona')).toBe('nelayan')
-    expect(updatedCsvUrl.searchParams.get('from')).toBeNull()
-    expect(updatedCsvUrl.searchParams.get('to')).toBeNull()
-    expect(updatedCsvUrl.searchParams.get('sortOrder')).toBeNull()
-
-    fireEvent.click(screen.getByRole('button', { name: /clear filters/i }))
-
-    await waitFor(() => {
-      const resetCsvUrl = new URL(
-        screen.getByRole('link', { name: /export csv/i }).getAttribute('href')!,
-        'http://localhost',
-      )
-      expect(resetCsvUrl.searchParams.get('scope')).toBe('saran')
-      expect(resetCsvUrl.searchParams.get('query')).toBeNull()
-      expect(resetCsvUrl.searchParams.get('feedId')).toBeNull()
-      expect(resetCsvUrl.searchParams.get('persona')).toBeNull()
-      expect(resetCsvUrl.searchParams.get('from')).toBeNull()
-      expect(resetCsvUrl.searchParams.get('to')).toBeNull()
-      expect(resetCsvUrl.searchParams.get('sortOrder')).toBeNull()
-    })
+    expect(
+      screen.queryByRole('link', { name: /export csv/i }),
+    ).not.toBeInTheDocument()
+    expect(
+      screen.queryByRole('link', { name: /export jsonl/i }),
+    ).not.toBeInTheDocument()
   })
 
   it('displays an error alert when loading Saran fails', async () => {

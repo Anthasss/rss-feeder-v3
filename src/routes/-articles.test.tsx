@@ -757,7 +757,7 @@ describe('ArticlesPage', () => {
     ).not.toBeInTheDocument()
   })
 
-  it('provides Export CSV and Export JSONL download links matching active filters', async () => {
+  it('does not render Export CSV or Export JSONL download links', () => {
     mockListArticlesFn.mockResolvedValue(makeListResult([makeArticle()]))
 
     renderWithBatchProvider(
@@ -767,40 +767,12 @@ describe('ArticlesPage', () => {
       />,
     )
 
-    const csvLink = screen.getByRole('link', { name: /export csv/i })
-    const jsonlLink = screen.getByRole('link', { name: /export jsonl/i })
-
-    expect(csvLink).toHaveAttribute(
-      'href',
-      '/api/saran/export?format=csv&sortBy=publishedAt',
-    )
-    expect(csvLink).toHaveAttribute('download', 'saran-dataset.csv')
-    expect(jsonlLink).toHaveAttribute(
-      'href',
-      '/api/saran/export?format=jsonl&sortBy=publishedAt',
-    )
-    expect(jsonlLink).toHaveAttribute('download', 'saran-dataset.jsonl')
-
-    fireEvent.change(screen.getByLabelText('Feed'), {
-      target: { value: '3' },
-    })
-    fireEvent.change(screen.getByLabelText('From Date'), {
-      target: { value: '2026-03-10' },
-    })
-    fireEvent.change(screen.getByLabelText('To Date'), {
-      target: { value: '2026-03-15' },
-    })
-
-    await waitFor(() => {
-      expect(csvLink).toHaveAttribute(
-        'href',
-        '/api/saran/export?format=csv&feedId=3&from=2026-03-10&to=2026-03-15&sortBy=publishedAt',
-      )
-      expect(jsonlLink).toHaveAttribute(
-        'href',
-        '/api/saran/export?format=jsonl&feedId=3&from=2026-03-10&to=2026-03-15&sortBy=publishedAt',
-      )
-    })
+    expect(
+      screen.queryByRole('link', { name: /export csv/i }),
+    ).not.toBeInTheDocument()
+    expect(
+      screen.queryByRole('link', { name: /export jsonl/i }),
+    ).not.toBeInTheDocument()
   })
 
   it('fans out batch Generate Saran for pending Articles with live progress counts', async () => {

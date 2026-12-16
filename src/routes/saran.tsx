@@ -64,9 +64,6 @@ export function SaranPage({
   const [filters, setFilters] = React.useState<SaranFilterState>(
     DEFAULT_SARAN_FILTERS,
   )
-  const [exportFilters, setExportFilters] = React.useState<SaranFilterState>(
-    DEFAULT_SARAN_FILTERS,
-  )
   const [isLoading, setIsLoading] = React.useState(false)
   const [loadError, setLoadError] = React.useState<string | null>(null)
   const requestSeqRef = React.useRef(0)
@@ -79,7 +76,6 @@ export function SaranPage({
 
   async function loadPage(nextFilters: SaranFilterState, page: number) {
     const requestId = ++requestSeqRef.current
-    setExportFilters(nextFilters)
     setIsLoading(true)
     setLoadError(null)
 
@@ -128,11 +124,7 @@ export function SaranPage({
 
   return (
     <div className="space-y-6">
-      <SaranHeader
-        totalCount={saranData.totalCount}
-        isLoading={isLoading}
-        exportFilters={exportFilters}
-      />
+      <SaranHeader totalCount={saranData.totalCount} isLoading={isLoading} />
 
       {loadError && (
         <div

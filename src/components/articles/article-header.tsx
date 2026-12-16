@@ -1,25 +1,22 @@
-import { Download, Sparkles } from 'lucide-react'
+import { Sparkles } from 'lucide-react'
 import { useSaranBatch } from '@/components/saran-batch-provider'
 import { Button } from '@/components/ui/button'
-import { buildSaranExportUrl, type ArticleFilterState } from './article-helpers'
 
 interface ArticleHeaderProps {
   feedCount: number
   totalCount: number
   isLoading: boolean
-  filters: ArticleFilterState
   saranPacingMs?: number
 }
 
 /**
- * Top header bar for the Articles page showing matched counts, filtered Saran
- * export links, and the batch Saran generation trigger.
+ * Top header bar for the Articles page showing matched counts and the batch
+ * Saran generation trigger.
  */
 export function ArticleHeader({
   feedCount,
   totalCount,
   isLoading,
-  filters,
   saranPacingMs,
 }: ArticleHeaderProps) {
   const { isRunning: isBatchGeneratingSaran, startBatchGeneration } =
@@ -41,26 +38,6 @@ export function ArticleHeader({
         {isLoading && (
           <span className="font-mono text-xs text-primary">Loading...</span>
         )}
-        <div className="flex items-center gap-1.5">
-          <Button variant="outline" size="sm" asChild>
-            <a
-              href={buildSaranExportUrl('csv', filters)}
-              download="saran-dataset.csv"
-            >
-              <Download />
-              Export CSV
-            </a>
-          </Button>
-          <Button variant="outline" size="sm" asChild>
-            <a
-              href={buildSaranExportUrl('jsonl', filters)}
-              download="saran-dataset.jsonl"
-            >
-              <Download />
-              Export JSONL
-            </a>
-          </Button>
-        </div>
         <Button
           type="button"
           variant="default"

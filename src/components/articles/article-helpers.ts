@@ -32,20 +32,6 @@ export function buildExcerpt(contentText: string | null, maxLength = 220): strin
   return `${normalized.slice(0, maxLength).trimEnd()}...`
 }
 
-export function buildSaranExportUrl(
-  format: 'csv' | 'jsonl',
-  filters: ArticleFilterState,
-): string {
-  const params = new URLSearchParams({ format })
-  const trimmedQuery = filters.query.trim()
-  if (trimmedQuery) params.set('query', trimmedQuery)
-  if (filters.feedId) params.set('feedId', filters.feedId)
-  if (filters.from) params.set('from', filters.from)
-  if (filters.to) params.set('to', filters.to)
-  if (filters.sortBy) params.set('sortBy', filters.sortBy)
-  return `/api/saran/export?${params.toString()}`
-}
-
 export function getSaranBadgeVariant(
   status: SaranStatus,
 ): 'default' | 'secondary' | 'destructive' | 'outline' {
