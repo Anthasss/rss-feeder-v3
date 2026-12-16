@@ -164,7 +164,6 @@ export const similarityRuns = pgTable(
       .notNull()
       .defaultNow(),
     notebook: text('notebook').notNull(),
-    notebookVersion: text('notebook_version').notNull(),
     notebookUrl: text('notebook_url').notNull().default(''),
     topicRunId: integer('topic_run_id')
       .notNull()
@@ -175,10 +174,6 @@ export const similarityRuns = pgTable(
     topicPriors: jsonb('topic_priors')
       .$type<{ topicId: number; prior: number }[]>()
       .notNull(),
-    params: jsonb('params').notNull(),
-    metrics: jsonb('metrics').notNull(),
-    configHash: text('config_hash'),
-    notes: text('notes'),
   },
   (table) => [
     index('similarity_runs_created_at_idx').on(table.createdAt),
