@@ -41,27 +41,24 @@ export function SimilarityRunMetadataCard({
       aria-label="Similarity Run metadata"
       className="divide-y divide-border"
     >
-      <div className="p-4">
+      <div className="space-y-3 p-4">
         {run.notebookUrl ? (
           <a
             href={run.notebookUrl}
             target="_blank"
             rel="noreferrer"
-            className="break-all text-sm font-medium underline underline-offset-2"
+            className="break-all bg-primary text-on-primary text-sm font-medium underline underline-offset-2"
           >
-            {run.notebook}
+            <SectionHeader id="similarity-notebook-name">{run.notebook}</SectionHeader>
           </a>
         ) : (
-          <span className="break-all text-sm font-medium">{run.notebook}</span>
+          <SectionHeader id="similarity-notebook-name">{run.notebook}</SectionHeader>
+          /* <span className="break-all bg-primary text-on-primary text-sm font-medium">{run.notebook}</span> */
         )}
-      </div>
 
-      <div className="p-4">
-        <dl>
-          <MetadataRow label="Created">
-            {formatGmt8Timestamp(run.createdAt)}
-          </MetadataRow>
-        </dl>
+        <MetadataRow label="Created">
+          {formatGmt8Timestamp(run.createdAt)}
+        </MetadataRow>
       </div>
 
       <section
