@@ -4,7 +4,7 @@ import { Card, CardHeader, CardContent, CardFooter } from '@/components/ui/card'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
 import { Select } from '@/components/ui/select'
-import { ChevronLeft, ChevronRight, Download, FileText, User } from 'lucide-react'
+import { ChevronLeft, ChevronRight, FileText, User } from 'lucide-react'
 import { FETCH_RUNS_PAGE_SIZE } from '@/lib/page-sizes'
 import {
   listSintaAuthorsFn,
