@@ -36,6 +36,7 @@ describe('SimilarityPublicationRow', () => {
     expect(
       row.getByText('Urban mobility patterns in Jakarta'),
     ).toBeVisible()
+    expect(row.getByText('2021')).toBeVisible()
     expect(row.getByText('0.8421')).toBeVisible()
   })
 
