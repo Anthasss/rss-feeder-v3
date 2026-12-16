@@ -48,7 +48,7 @@ describe('SimilarityTopicSections', () => {
   it('shows the topic label in the card header instead of the Topic N string', () => {
     render(<SimilarityTopicSections run={makeRun()} />)
 
-    expect(screen.getAllByText('Urban Mobility')[0]).toBeVisible()
+    expect(screen.getByText('Urban Mobility')).toBeVisible()
     expect(screen.queryByText('Topic 1')).not.toBeInTheDocument()
     expect(screen.getByRole('region', { name: 'Topic 1' })).toBeInTheDocument()
   })
