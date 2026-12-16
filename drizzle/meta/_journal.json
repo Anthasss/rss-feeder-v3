@@ -78,6 +78,20 @@
       "when": 1797339960679,
       "tag": "0010_glossy_starbolt",
       "breakpoints": true
+    },
+    {
+      "idx": 11,
+      "version": "7",
+      "when": 1797390634577,
+      "tag": "0011_lumpy_thunderball",
+      "breakpoints": true
+    },
+    {
+      "idx": 12,
+      "version": "7",
+      "when": 1797392056702,
+      "tag": "0012_minor_titanium_man",
+      "breakpoints": true
     }
   ]
 }

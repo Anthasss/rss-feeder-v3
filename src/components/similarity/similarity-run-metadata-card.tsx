@@ -1,199 +1,105 @@
-import {
-  Card,
-  CardContent,
-  CardHeader,
-  CardTitle,
-} from '@/components/ui/card'
+import type { ReactNode } from 'react'
+import { Badge } from '@/components/ui/badge'
 import { formatGmt8Timestamp } from '@/lib/date-time'
-import { cn } from '@/lib/utils'
 import type { SimilarityRunDetail } from '@/server/similarity-runs-core'
 
-function isPlainObject(value: unknown): value is Record<string, unknown> {
-  return typeof value === 'object' && value !== null && !Array.isArray(value)
-}
-
-function JsonValueView({ value }: { value: unknown }) {
-  if (isPlainObject(value)) {
-    return (
-      <dl className="space-y-1">
-        {Object.entries(value).map(([key, nested]) => (
-          <div key={key} className="flex flex-wrap items-baseline gap-x-2">
-            <dt className="text-xs text-muted-foreground">{key}</dt>
-            <dd>
-              <JsonValueView value={nested} />
-            </dd>
-          </div>
-        ))}
-      </dl>
-    )
-  }
-
-  if (typeof value === 'string') {
-    return <span className="text-sm">{value}</span>
-  }
-
-  if (typeof value === 'number' || typeof value === 'boolean') {
-    return <span className="font-mono text-sm">{String(value)}</span>
-  }
-
+function MetadataRow({
+  label,
+  children,
+}: {
+  label: string
+  children: ReactNode
+}) {
   return (
-    <pre className="overflow-x-auto bg-secondary/40 p-2 font-mono text-xs">
-      {JSON.stringify(value, null, 2)}
-    </pre>
-  )
-}
-
-function MetadataItem({ label, value }: { label: string; value: string }) {
-  return (
-    <div className="space-y-1">
+    <div className="flex flex-wrap items-baseline justify-between gap-2">
       <dt className="text-xs uppercase tracking-wide text-muted-foreground">
         {label}
       </dt>
-      <dd className="text-sm font-medium">{value}</dd>
+      <dd className="text-sm font-medium">{children}</dd>
     </div>
+  )
+}
+
+function SectionHeader({ id, children }: { id: string; children: ReactNode }) {
+  return (
+    <h2 id={id}>
+      <Badge>{children}</Badge>
+    </h2>
   )
 }
 
 interface SimilarityRunMetadataCardProps {
   run: SimilarityRunDetail
-  /** Whether to hide the CardHeader (title) */
-  hideHeader?: boolean
 }
 
 export function SimilarityRunMetadataCard({
   run,
-  hideHeader = false,
 }: SimilarityRunMetadataCardProps) {
-  const params = run.params
-  const isParamsObject = isPlainObject(params)
-  const paramEntries = isParamsObject ? Object.entries(params) : []
-
-  const metrics = run.metrics
-  const isMetricsObject = isPlainObject(metrics)
-  const metricEntries = isMetricsObject ? Object.entries(metrics) : []
-
   return (
-    <Card
+    <div
       role="region"
       aria-label="Similarity Run metadata"
-      className="border-0 shadow-none rounded-none"
+      className="divide-y divide-border"
     >
-      {!hideHeader && (
-        <CardHeader className="border-b border-border">
-          <CardTitle>Similarity Run #{run.id}</CardTitle>
-        </CardHeader>
-      )}
+      <div className="p-4">
+        {run.notebookUrl ? (
+          <a
+            href={run.notebookUrl}
+            target="_blank"
+            rel="noreferrer"
+            className="break-all text-sm font-medium underline underline-offset-2"
+          >
+            {run.notebook}
+          </a>
+        ) : (
+          <span className="break-all text-sm font-medium">{run.notebook}</span>
+        )}
+      </div>
 
-      <CardContent className={cn('space-y-6 pt-5', hideHeader && 'p-4')}>
-        <dl className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
-          <MetadataItem
-            label="Created"
-            value={formatGmt8Timestamp(run.createdAt)}
-          />
-          <MetadataItem label="Notebook" value={run.notebook} />
-          <MetadataItem label="Version" value={run.notebookVersion} />
-          <MetadataItem label="Method" value={run.method} />
-          <MetadataItem label="Title language" value={run.titleLanguage} />
-          <MetadataItem label="K" value={String(run.kTop)} />
-          <MetadataItem label="Topic Run" value={String(run.topicRunId)} />
-          <MetadataItem label="Saran" value={String(run.topicRunSaranCount)} />
-          <MetadataItem label="Topics" value={String(run.topicRunNumTopics)} />
-          {run.configHash && (
-            <MetadataItem label="Config hash" value={run.configHash} />
-          )}
-          {run.notes && <MetadataItem label="Notes" value={run.notes} />}
+      <div className="p-4">
+        <dl>
+          <MetadataRow label="Created">
+            {formatGmt8Timestamp(run.createdAt)}
+          </MetadataRow>
         </dl>
+      </div>
 
-        <section
-          aria-labelledby="similarity-run-params"
-          className="space-y-3 border-t border-border pt-4"
-        >
-          <h2 id="similarity-run-params" className="text-sm font-semibold">
-            Parameters
-          </h2>
-          {!isParamsObject ? (
-            <pre className="overflow-x-auto bg-secondary/40 p-3 font-mono text-xs">
-              {JSON.stringify(params, null, 2)}
-            </pre>
-          ) : paramEntries.length === 0 ? (
-            <p className="text-sm text-muted-foreground">
-              No parameters recorded.
-            </p>
-          ) : (
-            <dl className="grid gap-3 sm:grid-cols-2">
-              {paramEntries.map(([key, value]) => (
-                <div key={key} className="space-y-1 border border-border p-3">
-                  <dt className="text-xs uppercase tracking-wide text-muted-foreground">
-                    {key}
-                  </dt>
-                  <dd>
-                    <JsonValueView value={value} />
-                  </dd>
-                </div>
-              ))}
-            </dl>
-          )}
-        </section>
+      <section
+        aria-labelledby="similarity-run-parameters"
+        className="space-y-3 p-4"
+      >
+        <SectionHeader id="similarity-run-parameters">Parameters</SectionHeader>
+        <dl className="space-y-2">
+          <MetadataRow label="Method">{run.method}</MetadataRow>
+          <MetadataRow label="Language">{run.titleLanguage}</MetadataRow>
+          <MetadataRow label="K">{String(run.kTop)}</MetadataRow>
+        </dl>
+      </section>
 
-        <section
-          aria-labelledby="similarity-run-metrics"
-          className="space-y-3 border-t border-border pt-4"
-        >
-          <h2 id="similarity-run-metrics" className="text-sm font-semibold">
-            Metrics
-          </h2>
-          {!isMetricsObject ? (
-            <pre className="overflow-x-auto bg-secondary/40 p-3 font-mono text-xs">
-              {JSON.stringify(metrics, null, 2)}
-            </pre>
-          ) : metricEntries.length === 0 ? (
-            <p className="text-sm text-muted-foreground">
-              No metrics recorded.
-            </p>
-          ) : (
-            <dl className="grid gap-3 sm:grid-cols-2">
-              {metricEntries.map(([key, value]) => (
-                <div key={key} className="space-y-1 border border-border p-3">
-                  <dt className="text-xs uppercase tracking-wide text-muted-foreground">
-                    {key}
-                  </dt>
-                  <dd>
-                    <JsonValueView value={value} />
-                  </dd>
-                </div>
-              ))}
-            </dl>
-          )}
-        </section>
-
-        <section
-          aria-labelledby="similarity-run-priors"
-          className="space-y-3 border-t border-border pt-4"
-        >
-          <h2 id="similarity-run-priors" className="text-sm font-semibold">
-            Topic Priors
-          </h2>
-          {run.topicPriors.length === 0 ? (
-            <p className="text-sm text-muted-foreground">
-              No topic priors recorded.
-            </p>
-          ) : (
-            <dl className="grid gap-3 sm:grid-cols-2">
-              {run.topicPriors.map((entry, index) => (
-                <div
-                  key={index}
-                  className="space-y-1 border border-border p-3"
-                >
-                  <dt className="text-xs uppercase tracking-wide text-muted-foreground">
-                    Topic {entry.topicId}
-                  </dt>
-                  <dd className="font-mono text-sm">{entry.prior}</dd>
-                </div>
-              ))}
-            </dl>
-          )}
-        </section>
-      </CardContent>
-    </Card>
+      <section
+        aria-labelledby="similarity-run-topic-run"
+        className="space-y-3 p-4"
+      >
+        <SectionHeader id="similarity-run-topic-run">Topic Run</SectionHeader>
+        <dl className="space-y-2">
+          <MetadataRow label="Topic run">
+            <a
+              href={`/topics?run=${run.topicRunId}`}
+              target="_blank"
+              rel="noreferrer"
+              className="underline underline-offset-2"
+            >
+              Topic Run {run.topicRunId}
+            </a>
+          </MetadataRow>
+          <MetadataRow label="Saran">
+            {String(run.topicRunSaranCount)}
+          </MetadataRow>
+          <MetadataRow label="Topics">
+            {String(run.topicRunNumTopics)}
+          </MetadataRow>
+        </dl>
+      </section>
+    </div>
   )
 }

@@ -37,13 +37,11 @@ function makeRun(overrides: Partial<SimilarityRunSummary> = {}): SimilarityRunSu
     id: 1,
     createdAt: new Date('2026-03-15T10:30:00.000Z'),
     notebook: 'similarity_analysis.ipynb',
-    notebookVersion: 'v9',
+    notebookUrl: 'https://example.com/notebooks/similarity_analysis.ipynb',
     topicRunId: 5,
     method: 'lda',
     titleLanguage: 'indonesian',
     kTop: 10,
-    configHash: 'abc123',
-    notes: 'Test run',
     ...overrides,
   }
 }
@@ -51,12 +49,6 @@ function makeRun(overrides: Partial<SimilarityRunSummary> = {}): SimilarityRunSu
 function makeDetail(overrides: Partial<SimilarityRunDetail> = {}): SimilarityRunDetail {
   return {
     ...makeRun(),
-    topicPriors: [
-      { topicId: 10, prior: 0.15 },
-      { topicId: 11, prior: 0.12 },
-    ],
-    params: { estimator: 'lda', alpha: 0.1 },
-    metrics: { runtime_sec: 45 },
     topicRunSaranCount: 100,
     topicRunNumTopics: 10,
     topics: [
@@ -297,7 +289,7 @@ describe('SimilarityPage', () => {
     })
   })
 
-  it('renders the metadata card with method, title language, K, Topic Run, saran, topics, params, metrics, and priors', () => {
+  it('renders only the metadata the page uses, linking Topic Run to the Topic Run page', () => {
     const run = makeDetail({
       id: 7,
       createdAt: new Date('2026-03-15T10:30:00.000Z'),
@@ -305,16 +297,8 @@ describe('SimilarityPage', () => {
       titleLanguage: 'english',
       kTop: 15,
       topicRunId: 5,
-      configHash: 'hash123',
-      notes: 'Some notes',
       topicRunSaranCount: 120,
       topicRunNumTopics: 10,
-      params: { estimator: 'lda_ga', population: 20 },
-      metrics: { runtime_sec: 60 },
-      topicPriors: [
-        { topicId: 10, prior: 0.15 },
-        { topicId: 11, prior: 0.12 },
-      ],
     })
 
     render(
@@ -332,23 +316,87 @@ describe('SimilarityPage', () => {
       within(metadata).getByText('2026-03-15 18:30 GMT+8'),
     ).toBeInTheDocument()
     expect(within(metadata).getByText('similarity_analysis.ipynb')).toBeInTheDocument()
-    expect(within(metadata).getByText('v9')).toBeInTheDocument()
+    expect(
+      within(metadata).getByRole('heading', { name: 'Parameters' }),
+    ).toBeInTheDocument()
+    expect(
+      within(metadata).getByRole('heading', { name: 'Topic Run' }),
+    ).toBeInTheDocument()
     expect(within(metadata).getAllByText('lda_ga').length).toBeGreaterThan(0)
     expect(within(metadata).getByText('english')).toBeInTheDocument()
     expect(within(metadata).getByText('15')).toBeInTheDocument()
-    expect(within(metadata).getByText('5')).toBeInTheDocument()
     expect(within(metadata).getByText('120')).toBeInTheDocument()
     expect(within(metadata).getByText('10')).toBeInTheDocument()
-    expect(within(metadata).getByText('hash123')).toBeInTheDocument()
-    expect(within(metadata).getByText('Some notes')).toBeInTheDocument()
-    expect(within(metadata).getByText('estimator')).toBeInTheDocument()
-    expect(within(metadata).getByText('population')).toBeInTheDocument()
-    expect(within(metadata).getByText('runtime_sec')).toBeInTheDocument()
-    expect(within(metadata).getByText('60')).toBeInTheDocument()
-    expect(within(metadata).getByText('Topic 10')).toBeInTheDocument()
-    expect(within(metadata).getByText('0.15')).toBeInTheDocument()
-    expect(within(metadata).getByText('Topic 11')).toBeInTheDocument()
-    expect(within(metadata).getByText('0.12')).toBeInTheDocument()
+
+    expect(within(metadata).getByText('Topic run')).toBeInTheDocument()
+    const topicRunLink = within(metadata).getByRole('link', {
+      name: 'Topic Run 5',
+    })
+    expect(topicRunLink).toHaveTextContent('Topic Run 5')
+    expect(topicRunLink).toHaveAttribute('href', '/topics?run=5')
+    expect(topicRunLink).toHaveAttribute('target', '_blank')
+    expect(topicRunLink).toHaveAttribute('rel', 'noreferrer')
+
+    for (const removed of [
+      'Version',
+      'Config hash',
+      'Notes',
+      'Metrics',
+      'Topic Priors',
+      'Notebook URL',
+    ]) {
+      expect(within(metadata).queryByText(removed)).not.toBeInTheDocument()
+    }
+  })
+
+  it('links the Notebook name to the Notebook URL when recorded', () => {
+    const run = makeDetail({
+      id: 7,
+      notebookUrl: 'https://example.com/notebooks/similarity_analysis.ipynb',
+    })
+
+    render(
+      <SimilarityPage
+        initialRuns={makeListResult([makeRun({ id: 7 })])}
+        runId={7}
+        initialRun={run}
+      />,
+    )
+
+    const metadata = screen.getByRole('region', {
+      name: /similarity run metadata/i,
+    })
+    const link = within(metadata).getByRole('link', {
+      name: 'similarity_analysis.ipynb',
+    })
+    expect(link).toHaveAttribute(
+      'href',
+      'https://example.com/notebooks/similarity_analysis.ipynb',
+    )
+    expect(link).toHaveAttribute('target', '_blank')
+    expect(link).toHaveAttribute('rel', 'noreferrer')
+  })
+
+  it('renders the Notebook name as plain text when no Notebook URL is recorded', () => {
+    const run = makeDetail({ id: 7, notebookUrl: '' })
+
+    render(
+      <SimilarityPage
+        initialRuns={makeListResult([makeRun({ id: 7 })])}
+        runId={7}
+        initialRun={run}
+      />,
+    )
+
+    const metadata = screen.getByRole('region', {
+      name: /similarity run metadata/i,
+    })
+    expect(within(metadata).getByText('similarity_analysis.ipynb')).toBeInTheDocument()
+    expect(
+      within(metadata).queryByRole('link', {
+        name: 'similarity_analysis.ipynb',
+      }),
+    ).not.toBeInTheDocument()
   })
 
   it('groups Topics with label, interpretation, prior, coherence, and keywords', () => {

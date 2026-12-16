@@ -321,7 +321,7 @@ describe('Database schema', () => {
     expect(indexNames).toContain('sinta_publications_author_id_idx')
   })
 
-  it('defines similarity_runs table with all columns, title_language enum, RESTRICT FK to topic_runs, and indexes', () => {
+  it('defines similarity_runs table with the columns the page uses, title_language enum, RESTRICT FK to topic_runs, and indexes', () => {
     const config = getTableConfig(similarityRuns)
     expect(config.name).toBe('similarity_runs')
 
@@ -330,16 +330,12 @@ describe('Database schema', () => {
       'id',
       'created_at',
       'notebook',
-      'notebook_version',
+      'notebook_url',
       'topic_run_id',
       'method',
       'title_language',
       'k_top',
       'topic_priors',
-      'params',
-      'metrics',
-      'config_hash',
-      'notes',
     ])
 
     expect(titleLanguageEnum.enumValues).toEqual([
@@ -360,15 +356,17 @@ describe('Database schema', () => {
       'id',
       'created_at',
       'notebook',
-      'notebook_version',
+      'notebook_url',
       'topic_run_id',
       'method',
       'title_language',
       'k_top',
       'topic_priors',
-      'params',
-      'metrics',
     ])
+
+    const notebookUrl = config.columns.find((c) => c.name === 'notebook_url')
+    expect(notebookUrl?.notNull).toBe(true)
+    expect(notebookUrl?.default).toBe('')
 
     expect(config.foreignKeys).toHaveLength(1)
     expect(config.foreignKeys[0]?.onDelete).toBe('restrict')

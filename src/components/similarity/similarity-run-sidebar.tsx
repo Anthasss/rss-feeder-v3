@@ -139,8 +139,7 @@ export function SimilarityRunSidebar({
           )
         ) : selectedRun ? (
           <div className="h-full overflow-y-auto">
-            {/* SimilarityRunMetadataCard without its own CardHeader */}
-            <SimilarityRunMetadataCard run={selectedRun} hideHeader />
+            <SimilarityRunMetadataCard run={selectedRun} />
           </div>
         ) : (
           <div className="h-full flex items-center justify-center p-4">
