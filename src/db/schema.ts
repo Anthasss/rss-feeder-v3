@@ -165,6 +165,7 @@ export const similarityRuns = pgTable(
       .defaultNow(),
     notebook: text('notebook').notNull(),
     notebookVersion: text('notebook_version').notNull(),
+    notebookUrl: text('notebook_url').notNull().default(''),
     topicRunId: integer('topic_run_id')
       .notNull()
       .references(() => topicRuns.id, { onDelete: 'restrict' }),

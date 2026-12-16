@@ -17,6 +17,7 @@ export interface SimilarityRunSummary {
   createdAt: Date
   notebook: string
   notebookVersion: string
+  notebookUrl: string
   topicRunId: number
   method: TopicMethod
   titleLanguage: TitleLanguage
@@ -141,6 +142,7 @@ export function createDrizzleSimilarityRunsRepository(
             createdAt: similarityRuns.createdAt,
             notebook: similarityRuns.notebook,
             notebookVersion: similarityRuns.notebookVersion,
+            notebookUrl: similarityRuns.notebookUrl,
             topicRunId: similarityRuns.topicRunId,
             method: similarityRuns.method,
             titleLanguage: similarityRuns.titleLanguage,
@@ -300,6 +302,7 @@ export function createDrizzleSimilarityRunsRepository(
         createdAt: run.createdAt,
         notebook: run.notebook,
         notebookVersion: run.notebookVersion,
+        notebookUrl: run.notebookUrl,
         topicRunId: run.topicRunId,
         method: run.method,
         titleLanguage: run.titleLanguage,

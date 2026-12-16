@@ -331,6 +331,7 @@ describe('Database schema', () => {
       'created_at',
       'notebook',
       'notebook_version',
+      'notebook_url',
       'topic_run_id',
       'method',
       'title_language',
@@ -361,6 +362,7 @@ describe('Database schema', () => {
       'created_at',
       'notebook',
       'notebook_version',
+      'notebook_url',
       'topic_run_id',
       'method',
       'title_language',
@@ -369,6 +371,10 @@ describe('Database schema', () => {
       'params',
       'metrics',
     ])
+
+    const notebookUrl = config.columns.find((c) => c.name === 'notebook_url')
+    expect(notebookUrl?.notNull).toBe(true)
+    expect(notebookUrl?.default).toBe('')
 
     expect(config.foreignKeys).toHaveLength(1)
     expect(config.foreignKeys[0]?.onDelete).toBe('restrict')
