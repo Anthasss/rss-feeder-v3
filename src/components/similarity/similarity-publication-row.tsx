@@ -8,7 +8,7 @@ export function SimilarityPublicationRow({
   publication,
 }: SimilarityPublicationRowProps) {
   return (
-    <li className="grid grid-cols-[auto_1fr_auto] items-baseline gap-x-2 text-xs">
+    <li className="grid grid-cols-[2rem_minmax(0,1fr)_auto] items-baseline gap-x-2 text-xs">
       <span className="font-mono text-muted-foreground">
         P{publication.position}
       </span>
