@@ -5,6 +5,7 @@ import {
   CardTitle,
 } from '@/components/ui/card'
 import type { SimilarityRunDetail } from '@/server/similarity-runs-core'
+import { SimilarityLecturerCard } from './similarity-lecturer-card'
 
 interface SimilarityTopicSectionsProps {
   run: SimilarityRunDetail
@@ -31,8 +32,8 @@ export function SimilarityTopicSections({ run }: SimilarityTopicSectionsProps) {
         >
           <CardHeader>
             <div className="flex flex-wrap items-baseline justify-between gap-2">
-              <CardTitle className="text-lg">
-                Topic {topic.topicIndex}
+              <CardTitle className="text-lg text-primary">
+                {topic.label}
               </CardTitle>
               <div className="flex items-center gap-4 text-sm text-muted-foreground">
                 <span className="font-mono">Prior: {topic.prior.toFixed(4)}</span>
@@ -50,20 +51,7 @@ export function SimilarityTopicSections({ run }: SimilarityTopicSectionsProps) {
             </div>
           </CardHeader>
           <CardContent className="space-y-4">
-            <dl className="grid gap-4 sm:grid-cols-2">
-              <div className="space-y-1">
-                <dt className="text-xs uppercase tracking-wide text-muted-foreground">
-                  Label
-                </dt>
-                <dd className="text-sm font-medium">{topic.label}</dd>
-              </div>
-              <div className="space-y-1">
-                <dt className="text-xs uppercase tracking-wide text-muted-foreground">
-                  Interpretation
-                </dt>
-                <dd className="text-sm whitespace-pre-wrap">{topic.interpretation}</dd>
-              </div>
-            </dl>
+            <p className="text-sm whitespace-pre-wrap">{topic.interpretation}</p>
 
             <section
               aria-labelledby={`topic-${topic.id}-keywords`}
@@ -103,72 +91,10 @@ export function SimilarityTopicSections({ run }: SimilarityTopicSectionsProps) {
               ) : (
                 <ol className="space-y-2">
                   {topic.topLecturers.map((lecturer) => (
-                    <li
+                    <SimilarityLecturerCard
                       key={lecturer.authorId}
-                      className="space-y-2 border border-border px-3 py-2"
-                    >
-                      <div className="flex flex-wrap items-baseline justify-between gap-2">
-                        <div className="flex flex-wrap items-baseline gap-3">
-                          <span className="font-mono text-xs text-muted-foreground">
-                            #{lecturer.rank}
-                          </span>
-                          <span className="text-sm font-medium">
-                            {lecturer.name}
-                          </span>
-                          <span className="text-xs text-muted-foreground">
-                            {lecturer.department}
-                          </span>
-                        </div>
-                        <span className="font-mono text-sm">
-                          {lecturer.shrunkScore.toFixed(4)}
-                        </span>
-                      </div>
-                      {lecturer.supportingPublications.length === 0 ? (
-                        <p className="text-xs text-muted-foreground">
-                          No supporting publications stored.
-                        </p>
-                      ) : (
-                        <ul
-                          aria-label="Supporting publications"
-                          className="space-y-1"
-                        >
-                          {lecturer.supportingPublications.map(
-                            (publication) => (
-                              <li
-                                key={publication.publicationId}
-                                className="flex flex-wrap items-baseline justify-between gap-2 text-xs"
-                              >
-                                <div className="flex flex-wrap items-baseline gap-2">
-                                  <span className="font-mono text-muted-foreground">
-                                    P{publication.position}
-                                  </span>
-                                  {publication.url ? (
-                                    <a
-                                      href={publication.url}
-                                      target="_blank"
-                                      rel="noreferrer"
-                                      className="underline underline-offset-2"
-                                    >
-                                      {publication.title}
-                                    </a>
-                                  ) : (
-                                    <span>{publication.title}</span>
-                                  )}
-                                  {publication.year !== null && (
-                                    <span className="text-muted-foreground">
-                                      {publication.year}
-                                    </span>
-                                  )}
-                                </div>
-                                <span className="font-mono">
-                                  {publication.similarityScore.toFixed(4)}
-                                </span>
-                              </li>
-                            ),
-                          )}
-                        </ul>
-                      )}
-                    </li>
+                      lecturer={lecturer}
+                    />
                   ))}
                 </ol>
               )}

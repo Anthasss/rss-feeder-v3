@@ -4,9 +4,9 @@
 
 **Blocked by:** 04 - Remove the "Label" field from the Topic body.
 
-**Status:** ready-for-agent
+**Status:** done
 
-- [ ] The "Interpretation" term is no longer rendered.
-- [ ] The interpretation text spans the full card width as a single paragraph.
-- [ ] Line breaks in the interpretation are preserved (whitespace is pre-wrapped).
-- [ ] A focused test asserts the multi-line interpretation text renders and the term is absent.
+- [x] The "Interpretation" term is no longer rendered.
+- [x] The interpretation text spans the full card width as a single paragraph.
+- [x] Line breaks in the interpretation are preserved (whitespace is pre-wrapped).
+- [x] A focused test asserts the multi-line interpretation text renders and the term is absent.

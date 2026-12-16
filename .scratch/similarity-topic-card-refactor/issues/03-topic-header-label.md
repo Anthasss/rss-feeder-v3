@@ -4,10 +4,10 @@
 
 **Blocked by:** None (can start immediately).
 
-**Status:** ready-for-agent
+**Status:** done
 
-- [ ] The visible header title is the Topic label, styled with the primary text color.
-- [ ] The literal `Topic {topicIndex}` no longer appears as visible text.
-- [ ] The card region keeps `aria-label="Topic {topicIndex}"`, and the keywords/lecturers section ids are unchanged.
-- [ ] Prior, coherence and document-count text is unchanged.
-- [ ] A focused test for the Topic sections asserts the label is visible and the "Topic N" text is absent.
+- [x] The visible header title is the Topic label, styled with the primary text color.
+- [x] The literal `Topic {topicIndex}` no longer appears as visible text.
+- [x] The card region keeps `aria-label="Topic {topicIndex}"`, and the keywords/lecturers section ids are unchanged.
+- [x] Prior, coherence and document-count text is unchanged.
+- [x] A focused test for the Topic sections asserts the label is visible and the "Topic N" text is absent.
