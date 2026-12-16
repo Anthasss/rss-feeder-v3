@@ -54,12 +54,6 @@ export function SimilarityTopicSections({ run }: SimilarityTopicSectionsProps) {
             <dl className="grid gap-4 sm:grid-cols-2">
               <div className="space-y-1">
                 <dt className="text-xs uppercase tracking-wide text-muted-foreground">
-                  Label
-                </dt>
-                <dd className="text-sm font-medium">{topic.label}</dd>
-              </div>
-              <div className="space-y-1">
-                <dt className="text-xs uppercase tracking-wide text-muted-foreground">
                   Interpretation
                 </dt>
                 <dd className="text-sm whitespace-pre-wrap">{topic.interpretation}</dd>

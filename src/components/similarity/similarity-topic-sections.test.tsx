@@ -52,4 +52,12 @@ describe('SimilarityTopicSections', () => {
     expect(screen.queryByText('Topic 1')).not.toBeInTheDocument()
     expect(screen.getByRole('region', { name: 'Topic 1' })).toBeInTheDocument()
   })
+
+  it('does not repeat the label as a field in the card body and still shows the interpretation', () => {
+    render(<SimilarityTopicSections run={makeRun()} />)
+
+    expect(screen.queryByText('Label')).not.toBeInTheDocument()
+    expect(screen.getByText('First topic interpretation')).toBeVisible()
+    expect(screen.getByText('warga')).toBeVisible()
+  })
 })
