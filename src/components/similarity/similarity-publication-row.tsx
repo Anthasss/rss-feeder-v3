@@ -8,11 +8,11 @@ export function SimilarityPublicationRow({
   publication,
 }: SimilarityPublicationRowProps) {
   return (
-    <li className="flex flex-wrap items-baseline justify-between gap-2 text-xs">
-      <div className="flex flex-wrap items-baseline gap-2">
-        <span className="font-mono text-muted-foreground">
-          P{publication.position}
-        </span>
+    <li className="grid grid-cols-[auto_1fr_auto] items-baseline gap-x-2 text-xs">
+      <span className="font-mono text-muted-foreground">
+        P{publication.position}
+      </span>
+      <span className="min-w-0">
         {publication.url ? (
           <a
             href={publication.url}
@@ -26,10 +26,10 @@ export function SimilarityPublicationRow({
           <span>{publication.title}</span>
         )}
         {publication.year !== null && (
-          <span className="text-muted-foreground">{publication.year}</span>
+          <span className="ml-2 text-muted-foreground">{publication.year}</span>
         )}
-      </div>
-      <span className="font-mono">
+      </span>
+      <span className="justify-self-end text-right font-mono">
         {publication.similarityScore.toFixed(4)}
       </span>
     </li>
