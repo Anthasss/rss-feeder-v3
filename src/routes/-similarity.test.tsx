@@ -330,8 +330,13 @@ describe('SimilarityPage', () => {
     expect(topicRunLink).toHaveAttribute('href', '/topics?run=5')
     expect(topicRunLink).toHaveAttribute('target', '_blank')
     expect(topicRunLink).toHaveAttribute('rel', 'noreferrer')
-    // No separate "Topic Run" label: the anchor is the whole item.
-    expect(within(metadata).getAllByText(/topic run/i)).toEqual([topicRunLink])
+    // No visible separate label: the term is screen-reader only and the
+    // anchor is its definition, keeping the entry valid inside the <dl>.
+    const topicRunTerm = within(metadata).getByText('Topic Run', {
+      selector: 'dt',
+    })
+    expect(topicRunTerm).toHaveClass('sr-only')
+    expect(topicRunLink.closest('dd')).toBe(topicRunTerm.nextElementSibling)
 
     for (const removed of [
       'Version',
