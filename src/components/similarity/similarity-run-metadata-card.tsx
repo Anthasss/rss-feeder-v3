@@ -71,14 +71,17 @@ export function SimilarityRunMetadataCard({
           <MetadataItem label="Title language" value={run.titleLanguage} />
           <MetadataItem label="K" value={String(run.kTop)} />
           <div className="space-y-1">
-            <a
-              href={`/topics?run=${run.topicRunId}`}
-              target="_blank"
-              rel="noreferrer"
-              className="text-sm font-medium underline underline-offset-2"
-            >
-              Topic Run {run.topicRunId}
-            </a>
+            <dt className="sr-only">Topic Run</dt>
+            <dd>
+              <a
+                href={`/topics?run=${run.topicRunId}`}
+                target="_blank"
+                rel="noreferrer"
+                className="text-sm font-medium underline underline-offset-2"
+              >
+                Topic Run {run.topicRunId}
+              </a>
+            </dd>
           </div>
           <MetadataItem label="Saran" value={String(run.topicRunSaranCount)} />
           <MetadataItem label="Topics" value={String(run.topicRunNumTopics)} />
