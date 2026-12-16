@@ -1,4 +1,5 @@
 import type { SimilarityRankingLecturer } from '@/server/similarity-runs-core'
+import { SimilarityPublicationRow } from './similarity-publication-row'
 
 interface SimilarityLecturerCardProps {
   lecturer: SimilarityRankingLecturer
@@ -30,36 +31,10 @@ export function SimilarityLecturerCard({
       ) : (
         <ul aria-label="Supporting publications" className="space-y-1">
           {lecturer.supportingPublications.map((publication) => (
-            <li
+            <SimilarityPublicationRow
               key={publication.publicationId}
-              className="flex flex-wrap items-baseline justify-between gap-2 text-xs"
-            >
-              <div className="flex flex-wrap items-baseline gap-2">
-                <span className="font-mono text-muted-foreground">
-                  P{publication.position}
-                </span>
-                {publication.url ? (
-                  <a
-                    href={publication.url}
-                    target="_blank"
-                    rel="noreferrer"
-                    className="underline underline-offset-2"
-                  >
-                    {publication.title}
-                  </a>
-                ) : (
-                  <span>{publication.title}</span>
-                )}
-                {publication.year !== null && (
-                  <span className="text-muted-foreground">
-                    {publication.year}
-                  </span>
-                )}
-              </div>
-              <span className="font-mono">
-                {publication.similarityScore.toFixed(4)}
-              </span>
-            </li>
+              publication={publication}
+            />
           ))}
         </ul>
       )}
