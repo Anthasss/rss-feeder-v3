@@ -62,6 +62,8 @@ describe('SimilarityLecturerCard', () => {
     expect(within(entry).getByText('Dr. Ani')).toBeInTheDocument()
     expect(within(entry).getByText('Sistem Informasi')).toBeInTheDocument()
     expect(within(entry).getByText('0.8712')).toBeInTheDocument()
+    expect(within(entry).getAllByText('1')).toHaveLength(1)
+    expect(entry).not.toHaveTextContent(/#\s*\d/)
     expect(
       within(entry).getByRole('list', { name: /supporting publications/i }),
     ).toBeInTheDocument()
