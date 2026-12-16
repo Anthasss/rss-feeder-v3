@@ -70,20 +70,16 @@ export function SimilarityRunMetadataCard({
           <MetadataItem label="Method" value={run.method} />
           <MetadataItem label="Title language" value={run.titleLanguage} />
           <MetadataItem label="K" value={String(run.kTop)} />
-          <MetadataItem
-            label="Topic Run"
-            value={
-              <a
-                href={`/topics?run=${run.topicRunId}`}
-                target="_blank"
-                rel="noreferrer"
-                aria-label={`Topic Run ${run.topicRunId}`}
-                className="underline underline-offset-2"
-              >
-                {run.topicRunId}
-              </a>
-            }
-          />
+          <div className="space-y-1">
+            <a
+              href={`/topics?run=${run.topicRunId}`}
+              target="_blank"
+              rel="noreferrer"
+              className="text-sm font-medium underline underline-offset-2"
+            >
+              Topic Run {run.topicRunId}
+            </a>
+          </div>
           <MetadataItem label="Saran" value={String(run.topicRunSaranCount)} />
           <MetadataItem label="Topics" value={String(run.topicRunNumTopics)} />
         </dl>

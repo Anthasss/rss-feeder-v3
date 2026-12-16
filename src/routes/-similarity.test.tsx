@@ -324,11 +324,14 @@ describe('SimilarityPage', () => {
     expect(within(metadata).getByText('10')).toBeInTheDocument()
 
     const topicRunLink = within(metadata).getByRole('link', {
-      name: /topic run 5/i,
+      name: 'Topic Run 5',
     })
+    expect(topicRunLink).toHaveTextContent('Topic Run 5')
     expect(topicRunLink).toHaveAttribute('href', '/topics?run=5')
     expect(topicRunLink).toHaveAttribute('target', '_blank')
     expect(topicRunLink).toHaveAttribute('rel', 'noreferrer')
+    // No separate "Topic Run" label: the anchor is the whole item.
+    expect(within(metadata).getAllByText(/topic run/i)).toEqual([topicRunLink])
 
     for (const removed of [
       'Version',
