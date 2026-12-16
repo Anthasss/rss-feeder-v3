@@ -4,12 +4,12 @@
 
 **Blocked by:** 01 - Record and show the Notebook URL (app side); 02 - Create notebook v10 with a validated config cell.
 
-**Status:** ready-for-agent
+**Status:** done
 
-- [ ] The sidebar metadata card shows only Created, Notebook, Notebook URL, Method, Title language, K, `Topic Run <id>`, Saran and Topics.
-- [ ] `Topic Run <id>` is an anchor to `/topics?run=<id>` with `target="_blank"` and `rel="noreferrer"`.
-- [ ] The Version, Config hash and Notes items and the Parameters, Metrics and Topic Priors sections are removed.
-- [ ] `SimilarityRunSummary` drops `notebookVersion`, `configHash` and `notes`; `SimilarityRunDetail` drops `params`, `metrics` and `topicPriors`; topics still receive their prior internally from the stored `topic_priors`.
-- [ ] A migration drops `notebook_version`, `params`, `metrics`, `config_hash` and `notes` from `similarity_runs`; `topic_priors` is retained; the schema test is updated.
-- [ ] The v10 save cell no longer computes or writes notebook version, params, metrics, config hash or notes; unused imports and the latest-import savepoint block are removed; notebook markdown references are updated to v10.
-- [ ] `pnpm test`, `pnpm typecheck` and `pnpm build` pass.
+- [x] The sidebar metadata card shows only Created, Notebook, Notebook URL, Method, Title language, K, `Topic Run <id>`, Saran and Topics.
+- [x] `Topic Run <id>` is an anchor to `/topics?run=<id>` with `target="_blank"` and `rel="noreferrer"`.
+- [x] The Version, Config hash and Notes items and the Parameters, Metrics and Topic Priors sections are removed.
+- [x] `SimilarityRunSummary` drops `notebookVersion`, `configHash` and `notes`; `SimilarityRunDetail` drops `params`, `metrics` and `topicPriors`; topics still receive their prior internally from the stored `topic_priors`.
+- [x] A migration drops `notebook_version`, `params`, `metrics`, `config_hash` and `notes` from `similarity_runs`; `topic_priors` is retained; the schema test is updated.
+- [x] The v10 save cell no longer computes or writes notebook version, params, metrics, config hash or notes; unused imports and the latest-import savepoint block are removed; notebook markdown references are updated to v10.
+- [x] `pnpm test`, `pnpm typecheck` and `pnpm build` pass.

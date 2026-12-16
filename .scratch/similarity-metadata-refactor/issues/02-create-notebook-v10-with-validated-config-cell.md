@@ -4,10 +4,10 @@
 
 **Blocked by:** 01 - Record and show the Notebook URL (app side).
 
-**Status:** ready-for-agent
+**Status:** done
 
-- [ ] `notebook/Pemetaan_Author_Topic_v10_qwen.ipynb` is created as a copy of v9; v9 is left untouched.
-- [ ] The config cell defines `NOTEBOOK_NAME` (prefilled `Pemetaan_Author_Topic_v10_qwen.ipynb`) and `NOTEBOOK_URL` (empty), alongside `SELECTED_METHOD`, `TITLE_LANGUAGE` and `K_TOP`.
-- [ ] The config cell raises `ValueError` before any further cell runs if any of method, title language, K, notebook name or notebook URL is missing, and if the URL does not start with `http://` or `https://`; the message lists every missing/invalid field.
-- [ ] The save cell inserts `notebook` and `notebook_url` from the config values (and still inserts the remaining columns that exist at this point, with `notebook_version` set to `v10`).
-- [ ] Manual verification: an empty URL stops the run; a valid URL is saved and appears as a link in the Similarity sidebar.
+- [x] `notebook/Pemetaan_Author_Topic_v10_qwen.ipynb` is created as a copy of v9; v9 is left untouched.
+- [x] The config cell defines `NOTEBOOK_NAME` (prefilled `Pemetaan_Author_Topic_v10_qwen.ipynb`) and `NOTEBOOK_URL` (empty), alongside `SELECTED_METHOD`, `TITLE_LANGUAGE` and `K_TOP`.
+- [x] The config cell raises `ValueError` before any further cell runs if any of method, title language, K, notebook name or notebook URL is missing, and if the URL does not start with `http://` or `https://`; the message lists every missing/invalid field.
+- [x] The save cell inserts `notebook` and `notebook_url` from the config values (and still inserts the remaining columns that exist at this point, with `notebook_version` set to `v10`).
+- [x] Manual verification: an empty URL stops the run; a valid URL is saved and appears as a link in the Similarity sidebar.

@@ -1,0 +1,1 @@
+ALTER TABLE "similarity_runs" ADD COLUMN "notebook_url" text DEFAULT '' NOT NULL;

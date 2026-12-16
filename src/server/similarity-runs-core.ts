@@ -16,22 +16,12 @@ export interface SimilarityRunSummary {
   id: number
   createdAt: Date
   notebook: string
-  notebookVersion: string
+  notebookUrl: string
   topicRunId: number
   method: TopicMethod
   titleLanguage: TitleLanguage
   kTop: number
-  configHash: string | null
-  notes: string | null
 }
-
-type JsonValue =
-  | string
-  | number
-  | boolean
-  | null
-  | JsonValue[]
-  | { [key: string]: JsonValue }
 
 export interface SimilaritySupportingPublication {
   position: number
@@ -77,9 +67,6 @@ export type SimilarityTopicDetail = Topic & {
 }
 
 export interface SimilarityRunDetail extends SimilarityRunSummary {
-  topicPriors: { topicId: number; prior: number }[]
-  params: JsonValue
-  metrics: JsonValue
   topicRunSaranCount: number
   topicRunNumTopics: number
   topics: SimilarityTopicDetail[]
@@ -125,10 +112,6 @@ export class SimilarityRunsValidationError extends Error {
   }
 }
 
-function toJsonValue(value: unknown): JsonValue {
-  return (value ?? null) as JsonValue
-}
-
 export function createDrizzleSimilarityRunsRepository(
   db = getDb(),
 ): SimilarityRunsRepository {
@@ -140,13 +123,11 @@ export function createDrizzleSimilarityRunsRepository(
             id: similarityRuns.id,
             createdAt: similarityRuns.createdAt,
             notebook: similarityRuns.notebook,
-            notebookVersion: similarityRuns.notebookVersion,
+            notebookUrl: similarityRuns.notebookUrl,
             topicRunId: similarityRuns.topicRunId,
             method: similarityRuns.method,
             titleLanguage: similarityRuns.titleLanguage,
             kTop: similarityRuns.kTop,
-            configHash: similarityRuns.configHash,
-            notes: similarityRuns.notes,
           })
           .from(similarityRuns)
           .orderBy(desc(similarityRuns.createdAt), desc(similarityRuns.id))
@@ -299,16 +280,11 @@ export function createDrizzleSimilarityRunsRepository(
         id: run.id,
         createdAt: run.createdAt,
         notebook: run.notebook,
-        notebookVersion: run.notebookVersion,
+        notebookUrl: run.notebookUrl,
         topicRunId: run.topicRunId,
         method: run.method,
         titleLanguage: run.titleLanguage,
         kTop: run.kTop,
-        topicPriors: Array.isArray(run.topicPriors) ? run.topicPriors : [],
-        params: toJsonValue(run.params),
-        metrics: toJsonValue(run.metrics),
-        configHash: run.configHash,
-        notes: run.notes,
         topicRunSaranCount: topicRun?.saranCount ?? 0,
         topicRunNumTopics: topicRun?.numTopics ?? 0,
         topics: topicsWithPrior,
