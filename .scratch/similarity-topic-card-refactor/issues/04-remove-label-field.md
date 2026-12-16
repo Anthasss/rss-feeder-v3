@@ -4,8 +4,8 @@
 
 **Blocked by:** 03 - Topic header shows the Topic label.
 
-**Status:** ready-for-agent
+**Status:** done
 
-- [ ] The "Label" term and its duplicated value are gone from the card body.
-- [ ] The interpretation and keywords still render.
-- [ ] A focused test asserts "Label" is absent and the interpretation is still visible.
+- [x] The "Label" term and its duplicated value are gone from the card body.
+- [x] The interpretation and keywords still render.
+- [x] A focused test asserts "Label" is absent and the interpretation is still visible.

@@ -4,10 +4,10 @@
 
 **Blocked by:** 02 - Prefactor: extract the publication row into its own component.
 
-**Status:** ready-for-agent
+**Status:** done
 
-- [ ] Each publication row is a three-column layout spanning the data block width.
-- [ ] The first column contains only the `P{position}` text.
-- [ ] The second column contains the title, the optional link and the optional year.
-- [ ] The third column contains the four-decimal similarity score, right-aligned.
-- [ ] A focused publication test asserts position, title and score render together in one row.
+- [x] Each publication row is a three-column layout spanning the data block width.
+- [x] The first column contains only the `P{position}` text.
+- [x] The second column contains the title, the optional link and the optional year.
+- [x] The third column contains the four-decimal similarity score, right-aligned.
+- [x] A focused publication test asserts position, title and score render together in one row.

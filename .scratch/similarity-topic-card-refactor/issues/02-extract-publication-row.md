@@ -4,8 +4,8 @@
 
 **Blocked by:** 01 - Prefactor: extract the lecturer entry into its own component.
 
-**Status:** ready-for-agent
+**Status:** done
 
-- [ ] The publication row markup lives in its own component file under the Similarity components.
-- [ ] The lecturer component renders it once per supporting publication inside the publications list.
-- [ ] No rendered text, link behavior or role changes; the existing Similarity Run tests pass unchanged.
+- [x] The publication row markup lives in its own component file under the Similarity components.
+- [x] The lecturer component renders it once per supporting publication inside the publications list.
+- [x] No rendered text, link behavior or role changes; the existing Similarity Run tests pass unchanged.

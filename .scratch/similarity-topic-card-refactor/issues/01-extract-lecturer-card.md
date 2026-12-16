@@ -4,9 +4,9 @@
 
 **Blocked by:** None (can start immediately).
 
-**Status:** ready-for-agent
+**Status:** done
 
-- [ ] The lecturer entry markup lives in its own component file under the Similarity components, with the ranked lecturer as props.
-- [ ] The Topic sections component still renders one entry per ranked lecturer inside the ordered list.
-- [ ] No rendered text, accessible role or ordering changes; the existing Similarity Run tests pass unchanged.
-- [ ] No server, schema, route or data-shape changes.
+- [x] The lecturer entry markup lives in its own component file under the Similarity components, with the ranked lecturer as props.
+- [x] The Topic sections component still renders one entry per ranked lecturer inside the ordered list.
+- [x] No rendered text, accessible role or ordering changes; the existing Similarity Run tests pass unchanged.
+- [x] No server, schema, route or data-shape changes.

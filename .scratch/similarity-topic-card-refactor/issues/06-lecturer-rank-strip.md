@@ -4,10 +4,10 @@
 
 **Blocked by:** 01 - Prefactor: extract the lecturer entry into its own component.
 
-**Status:** ready-for-agent
+**Status:** done
 
-- [ ] The lecturer entry is a flex row with a fixed narrow rank strip and a flexible data block.
-- [ ] The strip uses the solid primary background with primary-foreground text, centered, full card height.
-- [ ] The rank is shown as a bare number (`1`), with no `#` prefix.
-- [ ] The data block still contains the header and the publications.
-- [ ] The route test's `#1`/`#2` assertions are updated to the bare rank, and a focused lecturer test asserts the rank text.
+- [x] The lecturer entry is a flex row with a fixed narrow rank strip and a flexible data block.
+- [x] The strip uses the solid primary background with primary-foreground text, centered, full card height.
+- [x] The rank is shown as a bare number (`1`), with no `#` prefix.
+- [x] The data block still contains the header and the publications.
+- [x] The route test's `#1`/`#2` assertions are updated to the bare rank, and a focused lecturer test asserts the rank text.
