@@ -16,7 +16,9 @@ export function SimilarityLecturerCard({
       <div className="min-w-0 flex-1 space-y-2 px-3 py-2">
         <div className="flex flex-wrap items-baseline justify-between gap-2">
           <div className="flex flex-wrap items-baseline gap-3">
-            <span className="text-sm font-medium">{lecturer.name}</span>
+            <span className="text-sm font-medium text-primary">
+              {lecturer.name}
+            </span>
             <span className="text-xs text-muted-foreground">
               {lecturer.department}
             </span>
