@@ -32,7 +32,7 @@ export function SimilarityTopicSections({ run }: SimilarityTopicSectionsProps) {
         >
           <CardHeader>
             <div className="flex flex-wrap items-baseline justify-between gap-2">
-              <CardTitle className="text-lg text-foreground">
+              <CardTitle className="text-lg text-primary">
                 {topic.label}
               </CardTitle>
               <div className="flex items-center gap-4 text-sm text-muted-foreground">
