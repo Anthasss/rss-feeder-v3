@@ -18,7 +18,6 @@ function makeSimilarityRun(overrides: Partial<SimilarityRun> = {}): SimilarityRu
     id: 1,
     createdAt: new Date('2026-01-10T12:00:00.000Z'),
     notebook: 'similarity_analysis.ipynb',
-    notebookVersion: 'v9',
     notebookUrl: 'https://example.com/notebooks/similarity_analysis.ipynb',
     topicRunId: 5,
     method: 'lda',
@@ -28,10 +27,6 @@ function makeSimilarityRun(overrides: Partial<SimilarityRun> = {}): SimilarityRu
       { topicId: 1, prior: 0.15 },
       { topicId: 2, prior: 0.12 },
     ],
-    params: { some_param: 'value' },
-    metrics: { runtime_sec: 120 },
-    configHash: 'abc123',
-    notes: 'Test run',
     ...overrides,
   }
 }
@@ -56,14 +51,11 @@ function toSummary(run: SimilarityRun): SimilarityRunSummary {
     id: run.id,
     createdAt: run.createdAt,
     notebook: run.notebook,
-    notebookVersion: run.notebookVersion,
     notebookUrl: run.notebookUrl,
     topicRunId: run.topicRunId,
     method: run.method,
     titleLanguage: run.titleLanguage,
     kTop: run.kTop,
-    configHash: run.configHash,
-    notes: run.notes,
   }
 }
 
@@ -180,9 +172,6 @@ function createInMemorySimilarityRunsRepo(
 
       const detail: SimilarityRunDetail = {
         ...toSummary(run),
-        topicPriors: run.topicPriors as SimilarityRunDetail['topicPriors'],
-        params: run.params as SimilarityRunDetail['params'],
-        metrics: run.metrics as SimilarityRunDetail['metrics'],
         topicRunSaranCount: 100,
         topicRunNumTopics: 10,
         topics: filteredTopics,
@@ -219,6 +208,9 @@ describe('listSimilarityRuns', () => {
     expect(result.items[0]).not.toHaveProperty('topicPriors')
     expect(result.items[0]).not.toHaveProperty('params')
     expect(result.items[0]).not.toHaveProperty('metrics')
+    expect(result.items[0]).not.toHaveProperty('notebookVersion')
+    expect(result.items[0]).not.toHaveProperty('configHash')
+    expect(result.items[0]).not.toHaveProperty('notes')
   })
 
   it('returns an empty list with zero total pages when no Similarity Run exists', async () => {
@@ -305,15 +297,13 @@ describe('listSimilarityRuns', () => {
 })
 
 describe('getSimilarityRun', () => {
-  it('returns the run with its metadata, topic priors, params, metrics, and joined topics', async () => {
+  it('returns the run with its metadata and joined topics, keeping priors internal', async () => {
     const run = makeSimilarityRun({
       id: 7,
       topicPriors: [
         { topicId: 10, prior: 0.15 },
         { topicId: 11, prior: 0.12 },
       ],
-      params: { estimator: 'lda', alpha: 0.1 },
-      metrics: { runtime_sec: 45 },
     })
     const topicsForRun = [
       makeTopic({ id: 10, runId: 5, method: 'lda', topicIndex: 1 }),
@@ -327,23 +317,20 @@ describe('getSimilarityRun', () => {
     expect(detail).toMatchObject({
       id: 7,
       notebook: 'similarity_analysis.ipynb',
-      notebookVersion: 'v9',
       notebookUrl: 'https://example.com/notebooks/similarity_analysis.ipynb',
       topicRunId: 5,
       method: 'lda',
       titleLanguage: 'indonesian',
       kTop: 10,
-      topicPriors: [
-        { topicId: 10, prior: 0.15 },
-        { topicId: 11, prior: 0.12 },
-      ],
-      params: { estimator: 'lda', alpha: 0.1 },
-      metrics: { runtime_sec: 45 },
-      configHash: 'abc123',
-      notes: 'Test run',
       topicRunSaranCount: 100,
       topicRunNumTopics: 10,
     })
+    expect(detail).not.toHaveProperty('topicPriors')
+    expect(detail).not.toHaveProperty('params')
+    expect(detail).not.toHaveProperty('metrics')
+    expect(detail).not.toHaveProperty('notebookVersion')
+    expect(detail).not.toHaveProperty('configHash')
+    expect(detail).not.toHaveProperty('notes')
     expect(detail?.topics.map((topic) => topic.id)).toEqual([10, 11])
     expect(detail?.topics[0]).toMatchObject({ prior: 0.15 })
     expect(detail?.topics[1]).toMatchObject({ prior: 0.12 })
