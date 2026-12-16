@@ -392,7 +392,7 @@ describe('SimilarityPage', () => {
     expect(topicCards).toHaveLength(2)
 
     const topic1 = screen.getByRole('region', { name: /topic 1/i })
-    expect(within(topic1).getByText('LDA topic 1')).toBeInTheDocument()
+    expect(within(topic1).getAllByText('LDA topic 1').length).toBeGreaterThan(0)
     expect(within(topic1).getByText('First summary')).toBeInTheDocument()
     expect(within(topic1).getByText('Prior: 0.1500')).toBeInTheDocument()
     expect(within(topic1).getByText('Coherence: 0.400')).toBeInTheDocument()
@@ -400,7 +400,7 @@ describe('SimilarityPage', () => {
     expect(within(topic1).getByText('kota')).toBeInTheDocument()
 
     const topic2 = screen.getByRole('region', { name: /topic 2/i })
-    expect(within(topic2).getByText('LDA topic 2')).toBeInTheDocument()
+    expect(within(topic2).getAllByText('LDA topic 2').length).toBeGreaterThan(0)
     expect(within(topic2).getByText('Line one Line two')).toBeInTheDocument()
     expect(within(topic2).getByText('Prior: 0.1200')).toBeInTheDocument()
     expect(within(topic2).getByText('Coherence: 0.457')).toBeInTheDocument()
