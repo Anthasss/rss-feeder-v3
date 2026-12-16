@@ -60,4 +60,22 @@ describe('SimilarityTopicSections', () => {
     expect(screen.getByText('First topic interpretation')).toBeVisible()
     expect(screen.getByText('warga')).toBeVisible()
   })
+
+  it('renders a multi-line interpretation as one paragraph without the Interpretation term', () => {
+    const interpretation =
+      'First line of interpretation.\nSecond line of interpretation.'
+    const baseTopic = makeRun().topics[0]
+
+    render(
+      <SimilarityTopicSections
+        run={makeRun({ topics: [{ ...baseTopic, interpretation }] })}
+      />,
+    )
+
+    expect(screen.queryByText('Interpretation')).not.toBeInTheDocument()
+
+    const paragraph = screen.getByText(/First line of interpretation\./)
+    expect(paragraph.tagName).toBe('P')
+    expect(paragraph.textContent).toBe(interpretation)
+  })
 })

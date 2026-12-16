@@ -51,14 +51,7 @@ export function SimilarityTopicSections({ run }: SimilarityTopicSectionsProps) {
             </div>
           </CardHeader>
           <CardContent className="space-y-4">
-            <dl className="grid gap-4 sm:grid-cols-2">
-              <div className="space-y-1">
-                <dt className="text-xs uppercase tracking-wide text-muted-foreground">
-                  Interpretation
-                </dt>
-                <dd className="text-sm whitespace-pre-wrap">{topic.interpretation}</dd>
-              </div>
-            </dl>
+            <p className="text-sm whitespace-pre-wrap">{topic.interpretation}</p>
 
             <section
               aria-labelledby={`topic-${topic.id}-keywords`}
