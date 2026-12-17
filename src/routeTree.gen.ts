@@ -18,6 +18,7 @@ import { Route as SaranRouteImport } from './routes/saran'
 import { Route as SimilarityRouteImport } from './routes/similarity'
 import { Route as SintaAuthorsRouteImport } from './routes/sinta-authors'
 import { Route as TopicsRouteImport } from './routes/topics'
+import { Route as ApiSaranRouteImport } from './routes/api/saran'
 import { Route as ApiCronFetchRouteImport } from './routes/api/cron/fetch'
 
 const IndexRoute = IndexRouteImport.update({
@@ -65,6 +66,11 @@ const TopicsRoute = TopicsRouteImport.update({
   path: '/topics',
   getParentRoute: () => rootRouteImport,
 } as any)
+const ApiSaranRoute = ApiSaranRouteImport.update({
+  id: '/api/saran',
+  path: '/api/saran',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const ApiCronFetchRoute = ApiCronFetchRouteImport.update({
   id: '/api/cron/fetch',
   path: '/api/cron/fetch',
@@ -81,6 +87,7 @@ export interface FileRoutesByFullPath {
   '/similarity': typeof SimilarityRoute
   '/sinta-authors': typeof SintaAuthorsRoute
   '/topics': typeof TopicsRoute
+  '/api/saran': typeof ApiSaranRoute
   '/api/cron/fetch': typeof ApiCronFetchRoute
 }
 export interface FileRoutesByTo {
@@ -93,6 +100,7 @@ export interface FileRoutesByTo {
   '/similarity': typeof SimilarityRoute
   '/sinta-authors': typeof SintaAuthorsRoute
   '/topics': typeof TopicsRoute
+  '/api/saran': typeof ApiSaranRoute
   '/api/cron/fetch': typeof ApiCronFetchRoute
 }
 export interface FileRoutesById {
@@ -106,6 +114,7 @@ export interface FileRoutesById {
   '/similarity': typeof SimilarityRoute
   '/sinta-authors': typeof SintaAuthorsRoute
   '/topics': typeof TopicsRoute
+  '/api/saran': typeof ApiSaranRoute
   '/api/cron/fetch': typeof ApiCronFetchRoute
 }
 export interface FileRouteTypes {
@@ -120,6 +129,7 @@ export interface FileRouteTypes {
     | '/similarity'
     | '/sinta-authors'
     | '/topics'
+    | '/api/saran'
     | '/api/cron/fetch'
   fileRoutesByTo: FileRoutesByTo
   to:
@@ -132,6 +142,7 @@ export interface FileRouteTypes {
     | '/similarity'
     | '/sinta-authors'
     | '/topics'
+    | '/api/saran'
     | '/api/cron/fetch'
   id:
     | '__root__'
@@ -144,6 +155,7 @@ export interface FileRouteTypes {
     | '/similarity'
     | '/sinta-authors'
     | '/topics'
+    | '/api/saran'
     | '/api/cron/fetch'
   fileRoutesById: FileRoutesById
 }
@@ -157,6 +169,7 @@ export interface RootRouteChildren {
   SimilarityRoute: typeof SimilarityRoute
   SintaAuthorsRoute: typeof SintaAuthorsRoute
   TopicsRoute: typeof TopicsRoute
+  ApiSaranRoute: typeof ApiSaranRoute
   ApiCronFetchRoute: typeof ApiCronFetchRoute
 }
 
@@ -225,6 +238,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof TopicsRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/api/saran': {
+      id: '/api/saran'
+      path: '/api/saran'
+      fullPath: '/api/saran'
+      preLoaderRoute: typeof ApiSaranRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/api/cron/fetch': {
       id: '/api/cron/fetch'
       path: '/api/cron/fetch'
@@ -245,6 +265,7 @@ const rootRouteChildren: RootRouteChildren = {
   SimilarityRoute: SimilarityRoute,
   SintaAuthorsRoute: SintaAuthorsRoute,
   TopicsRoute: TopicsRoute,
+  ApiSaranRoute: ApiSaranRoute,
   ApiCronFetchRoute: ApiCronFetchRoute,
 }
 export const routeTree = rootRouteImport

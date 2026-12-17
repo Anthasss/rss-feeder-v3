@@ -9,6 +9,15 @@ pnpm install
 pnpm dev
 ```
 
+## Environment Variables
+
+The Saran API (`POST /api/saran`) is called by the future "kotak saran" web app:
+
+| Variable | Purpose |
+| --- | --- |
+| `SARAN_API_SECRET` | Bearer secret the caller sends as `Authorization: Bearer <secret>`. |
+| `SARAN_API_ALLOWED_ORIGIN` | Browser origin allowed by CORS. Defaults to the placeholder `https://kotak-saran.example.com` until the other web app exists, so treat that default as a deployment TODO. |
+
 # Building For Production
 
 To build this application for production:

@@ -1,4 +1,3 @@
-import { createHash, timingSafeEqual } from 'node:crypto'
 import { asc, desc, eq } from 'drizzle-orm'
 import { articles, feeds, getDb, type Feed } from '@/db'
 import type { FetchLike } from '@/lib/feed-fetcher'
@@ -8,6 +7,7 @@ import {
   type CollectionRepository,
 } from './collect-core'
 import type { FetchFeedFn } from './feeds-core'
+import { verifyBearerSecret } from './bearer-auth'
 import {
   createDrizzleSaranRepository,
   generateSaranForArticle,
@@ -97,32 +97,6 @@ function createDrizzleCronRepository(db = getDb()): CronRepository {
       return rows.map((row) => row.id)
     },
   }
-}
-
-/**
- * Verifies an HTTP `Authorization: Bearer <secret>` header against the expected
- * CRON_SECRET using SHA-256 digests and `timingSafeEqual`.
- */
-function verifyCronSecret(
-  authHeader: string | null | undefined,
-  expectedSecret: string | undefined,
-): boolean {
-  if (!authHeader || !expectedSecret) {
-    return false
-  }
-  if (!authHeader.startsWith('Bearer ')) {
-    return false
-  }
-  const token = authHeader.slice('Bearer '.length)
-  if (!token) {
-    return false
-  }
-
-  const tokenDigest = createHash('sha256').update(token, 'utf8').digest()
-  const expectedDigest = createHash('sha256')
-    .update(expectedSecret, 'utf8')
-    .digest()
-  return timingSafeEqual(tokenDigest, expectedDigest)
 }
 
 function createEmptyCronSaranSummary(
@@ -305,7 +279,7 @@ export async function handleCronFetchRequest(
   const expectedSecret =
     deps.cronSecret !== undefined ? deps.cronSecret : process.env.CRON_SECRET
 
-  if (!verifyCronSecret(request.headers.get('authorization'), expectedSecret)) {
+  if (!verifyBearerSecret(request.headers.get('authorization'), expectedSecret)) {
     return Response.json({ error: 'Unauthorized' }, { status: 401 })
   }
 
