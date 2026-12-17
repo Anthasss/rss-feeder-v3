@@ -17,8 +17,16 @@ A recorded execution of collecting a single **Feed**, capturing its status, timi
 _Avoid_: Sync, job, crawl, scrape
 
 **Saran**:
-A citizen-style suggestion paired with the underlying public problem and a verbatim quote, derived from an **Article** for the suggestion-box dataset.
+A citizen-style suggestion stored as plain text with its creation time, written either by a person or derived from an **Article** for the suggestion-box dataset.
 _Avoid_: Suggestion, recommendation, comment, feedback
+
+**Generated Saran**:
+A **Saran** produced by the model from an **Article**, carrying the generation metadata in a one-to-one child record: the source **Article**, the public problem (`masalah`), a verbatim supporting quote (`bukti_kutipan`), and the writer persona.
+_Avoid_: AI suggestion, synthetic Saran
+
+**Manual Saran**:
+A **Saran** without **Generated Saran** metadata, written by a human in the kotak saran app and stored without an **Article**, problem, quote, or persona.
+_Avoid_: User Saran, human suggestion
 
 **Topic Run**:
 A recorded execution of the topic-modeling notebook over a snapshot of **Saran**, capturing its parameters and the interpreted **Topics** produced by every method in that execution.

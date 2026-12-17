@@ -11,7 +11,14 @@ import {
   sql,
   type SQL,
 } from 'drizzle-orm'
-import { articles, feeds, getDb, saran, type SaranStatus } from '@/db'
+import {
+  articles,
+  feeds,
+  generatedSaran,
+  getDb,
+  saran,
+  type SaranStatus,
+} from '@/db'
 import { parseGmt8DateBoundary } from '@/lib/date-time'
 import type { SaranItemDto } from './saran-core'
 
@@ -301,15 +308,16 @@ export function createDrizzleArticlesRepository(
       const saranRows = await db
         .select({
           id: saran.id,
-          articleId: saran.articleId,
-          masalah: saran.masalah,
+          articleId: generatedSaran.articleId,
+          masalah: generatedSaran.masalah,
           saran: saran.saran,
-          buktiKutipan: saran.buktiKutipan,
-          persona: saran.persona,
+          buktiKutipan: generatedSaran.buktiKutipan,
+          persona: generatedSaran.persona,
           createdAt: saran.createdAt,
         })
         .from(saran)
-        .where(eq(saran.articleId, id))
+        .innerJoin(generatedSaran, eq(saran.id, generatedSaran.saranId))
+        .where(eq(generatedSaran.articleId, id))
         .orderBy(asc(saran.id))
 
       return {

@@ -15,10 +15,10 @@ import type { SelectedFields } from 'drizzle-orm/pg-core'
 import {
   articles,
   feeds,
+  generatedSaran,
   getDb,
   saran,
   type Article,
-  type Saran,
   type SaranStatus,
 } from '@/db'
 import { scrapeArticleText } from '@/lib/article-scraper'
@@ -156,7 +156,7 @@ export interface SaranRepository {
     articleId: number
     items: ValidatedSaranInput[]
     processedAt: Date
-  }) => Promise<Saran[]>
+  }) => Promise<SaranItemDto[]>
   markArticleSaranStatus: (params: {
     articleId: number
     status: SaranStatus
@@ -446,20 +446,40 @@ export function createDrizzleSaranRepository(db = getDb()): SaranRepository {
     },
 
     async saveCompletedSaran({ articleId, items, processedAt }) {
-      await db.delete(saran).where(eq(saran.articleId, articleId))
-      const inserted = await db
-        .insert(saran)
-        .values(
-          items.map((item) => ({
-            articleId,
-            masalah: item.masalah,
-            saran: item.saran,
-            buktiKutipan: item.buktiKutipan,
-            persona: item.persona,
-            createdAt: processedAt,
-          })),
-        )
-        .returning()
+      // The AFTER DELETE trigger on generated_saran removes each parent Saran,
+      // so this only clears the Article's Generated Saran and never Manual Saran.
+      await db
+        .delete(generatedSaran)
+        .where(eq(generatedSaran.articleId, articleId))
+
+      const inserted: SaranItemDto[] = []
+      for (const item of items) {
+        const [parent] = await db
+          .insert(saran)
+          .values({ saran: item.saran, createdAt: processedAt })
+          .returning({ id: saran.id, createdAt: saran.createdAt })
+        if (!parent) {
+          throw new Error('Failed to insert Saran.')
+        }
+
+        await db.insert(generatedSaran).values({
+          saranId: parent.id,
+          articleId,
+          masalah: item.masalah,
+          buktiKutipan: item.buktiKutipan,
+          persona: item.persona,
+        })
+
+        inserted.push({
+          id: parent.id,
+          articleId,
+          masalah: item.masalah,
+          saran: item.saran,
+          buktiKutipan: item.buktiKutipan,
+          persona: item.persona,
+          createdAt: parent.createdAt,
+        })
+      }
 
       await db
         .update(articles)
@@ -755,15 +775,15 @@ export function buildSaranWhereClause(
   }
 
   if (query.persona !== undefined) {
-    conditions.push(eq(saran.persona, query.persona))
+    conditions.push(eq(generatedSaran.persona, query.persona))
   }
 
   if (query.query !== undefined) {
     const pattern = `%${escapeLikePattern(query.query)}%`
     const searchCondition = or(
-      ilike(saran.masalah, pattern),
+      ilike(generatedSaran.masalah, pattern),
       ilike(saran.saran, pattern),
-      ilike(saran.buktiKutipan, pattern),
+      ilike(generatedSaran.buktiKutipan, pattern),
     )
     if (searchCondition) {
       conditions.push(searchCondition)
@@ -797,7 +817,8 @@ export function createDrizzleSaranListRepository(
     db
       .select(selection)
       .from(saran)
-      .innerJoin(articles, eq(saran.articleId, articles.id))
+      .innerJoin(generatedSaran, eq(saran.id, generatedSaran.saranId))
+      .innerJoin(articles, eq(generatedSaran.articleId, articles.id))
       .innerJoin(feeds, eq(articles.feedId, feeds.id))
       .where(whereClause)
 
@@ -809,15 +830,15 @@ export function createDrizzleSaranListRepository(
         querySaranWithFeed(
           {
             id: saran.id,
-            articleId: saran.articleId,
+            articleId: generatedSaran.articleId,
             articleTitle: articles.title,
             articleUrl: articles.url,
             feedId: feeds.id,
             feedTitle: feeds.title,
-            persona: saran.persona,
-            masalah: saran.masalah,
+            persona: generatedSaran.persona,
+            masalah: generatedSaran.masalah,
             saran: saran.saran,
-            buktiKutipan: saran.buktiKutipan,
+            buktiKutipan: generatedSaran.buktiKutipan,
             createdAt: saran.createdAt,
           },
           whereClause,
@@ -839,9 +860,9 @@ export function createDrizzleSaranListRepository(
 
     async listPersonas() {
       const rows = await db
-        .selectDistinct({ persona: saran.persona })
-        .from(saran)
-        .orderBy(asc(saran.persona))
+        .selectDistinct({ persona: generatedSaran.persona })
+        .from(generatedSaran)
+        .orderBy(asc(generatedSaran.persona))
       return rows
         .map((row) => row.persona.trim())
         .filter((persona) => persona.length > 0)

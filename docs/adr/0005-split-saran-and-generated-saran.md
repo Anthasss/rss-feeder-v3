@@ -1,0 +1,9 @@
+# Split Saran into Saran and Generated Saran
+
+A **Saran** is now only its text and creation time (`saran`: `id`, `saran`, `created_at`), while everything that describes model generation lives in a one-to-one **Generated Saran** child (`generated_saran`: `saran_id` primary key, `article_id`, `masalah`, `bukti_kutipan`, `persona`). The invariant is "a Saran without a `generated_saran` row is a Manual Saran". Because deleting a Feed or Article cascades into `generated_saran`, an `AFTER DELETE` trigger on `generated_saran` also deletes the parent Saran, so a cascade can never leave an orphan that looks manual. The migration creates the child table, backfills every existing Saran by ID, and only then drops the moved columns. The topic-modeling notebook now selects `id, saran` and joins `generated_saran` instead of selecting the unused `article_id`, so it runs against the migrated database.
+
+## Considered Options
+
+- **Nullable generation columns on `saran`**: One table and no join, but every consumer has to know that `article_id`, `masalah`, `bukti_kutipan`, and `persona` are meaningless for manual rows, the "is this manual?" check becomes four `IS NULL` tests that can drift apart, and generation metadata cannot be constrained `NOT NULL` for the rows that do have it.
+- **Keep `article_id` on `saran` and move only the text metadata**: Manual Saran would still need a placeholder Article, which contradicts the goal of representing suggestions collected outside RSS, and Feed/Article cascades would still delete manual rows.
+- **A separate `generated_saran` child table plus a delete trigger (chosen)**: The parent stays a minimal text record, the child can be fully `NOT NULL`, and presence of the child row alone distinguishes generated from manual. The cost is one join on generated surfaces and a trigger that must keep the invariant intact under cascades; the migration is hand-ordered so the backfill runs before the columns are dropped.

@@ -15,6 +15,7 @@ import {
   listSaranPersonas,
   planSaranForArticle,
   type GenerateSaranFn,
+  type SaranItemDto,
   type SaranListItem,
   type SaranListQuery,
   type SaranListRepository,
@@ -44,10 +45,12 @@ function makeArticle(overrides: Partial<Article> = {}): Article {
 function createInMemorySaranRepo(initialArticles: Article[] = []): {
   repo: SaranRepository
   articles: Map<number, Article>
-  saranRows: Saran[]
+  saranRows: SaranItemDto[]
+  manualSaran: Saran[]
 } {
   const articles = new Map(initialArticles.map((a) => [a.id, { ...a }]))
-  let saranRows: Saran[] = []
+  const saranRows: SaranItemDto[] = []
+  const manualSaran: Saran[] = []
   let nextSaranId = 1
 
   const repo: SaranRepository = {
@@ -63,8 +66,12 @@ function createInMemorySaranRepo(initialArticles: Article[] = []): {
     async saveCompletedSaran({ articleId, items, processedAt }) {
       const article = articles.get(articleId)
       if (!article) throw new Error('Article missing')
-      saranRows = saranRows.filter((s) => s.articleId !== articleId)
-      const inserted: Saran[] = items.map((item) => ({
+      for (let i = saranRows.length - 1; i >= 0; i -= 1) {
+        if (saranRows[i]?.articleId === articleId) {
+          saranRows.splice(i, 1)
+        }
+      }
+      const inserted: SaranItemDto[] = items.map((item) => ({
         id: nextSaranId++,
         articleId,
         masalah: item.masalah,
@@ -98,7 +105,7 @@ function createInMemorySaranRepo(initialArticles: Article[] = []): {
     },
   }
 
-  return { repo, articles, saranRows }
+  return { repo, articles, saranRows, manualSaran }
 }
 
 describe('planSaranForArticle', () => {

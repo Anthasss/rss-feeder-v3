@@ -5,7 +5,6 @@ import type {
   FetchRun,
   NewArticle,
   NewFetchRun,
-  Saran,
   SaranStatus,
 } from '@/db/schema'
 import type { FetchLike } from '@/lib/feed-fetcher'
@@ -16,7 +15,7 @@ import {
   runCronFetch,
   type CronRepository,
 } from './cron-core'
-import type { GenerateSaranFn } from './saran-core'
+import type { GenerateSaranFn, SaranItemDto } from './saran-core'
 
 function makeFeed(overrides: Partial<Feed> = {}): Feed {
   const now = new Date('2026-01-01T00:00:00.000Z')
@@ -63,12 +62,12 @@ function createInMemoryCronRepo(
   feeds: Map<number, Feed>
   articles: Article[]
   fetchRuns: FetchRun[]
-  saranRows: Saran[]
+  saranRows: SaranItemDto[]
 } {
   const feeds = new Map<number, Feed>(initialFeeds.map((f) => [f.id, { ...f }]))
   const articles: Article[] = initialArticles.map((a) => ({ ...a }))
   const fetchRuns: FetchRun[] = []
-  const saranRows: Saran[] = []
+  const saranRows: SaranItemDto[] = []
   let nextArticleId =
     articles.reduce((maxId, a) => Math.max(maxId, a.id), 0) + 1
   let nextFetchRunId = 1
@@ -166,7 +165,7 @@ function createInMemoryCronRepo(
           saranRows.splice(i, 1)
         }
       }
-      const inserted: Saran[] = items.map((item) => ({
+      const inserted: SaranItemDto[] = items.map((item) => ({
         id: nextSaranId++,
         articleId,
         masalah: item.masalah,

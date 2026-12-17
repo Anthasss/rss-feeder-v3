@@ -6,6 +6,7 @@ import {
   fetchRunStatusEnum,
   fetchRunTriggerEnum,
   fetchRuns,
+  generatedSaran,
   saran,
   saranStatusEnum,
   sintaAuthors,
@@ -120,26 +121,65 @@ describe('Database schema', () => {
     expect(config.foreignKeys[0]?.onDelete).toBe('cascade')
   })
 
-  it('defines saran table with article_id cascade delete FK and expected columns', () => {
+  it('defines saran table with only text and created_at plus a created_at index', () => {
     const config = getTableConfig(saran)
     expect(config.name).toBe('saran')
 
     const columnNames = config.columns.map((c) => c.name)
-    expect(columnNames).toEqual([
-      'id',
-      'article_id',
-      'masalah',
-      'saran',
-      'bukti_kutipan',
-      'persona',
-      'created_at',
-    ])
+    expect(columnNames).toEqual(['id', 'saran', 'created_at'])
 
-    expect(config.foreignKeys).toHaveLength(1)
-    expect(config.foreignKeys[0]?.onDelete).toBe('cascade')
+    const saranColumn = config.columns.find((c) => c.name === 'saran')
+    expect(saranColumn?.notNull).toBe(true)
+
+    const createdAt = config.columns.find((c) => c.name === 'created_at')
+    expect(createdAt?.notNull).toBe(true)
+    expect(createdAt?.hasDefault).toBe(true)
+
+    expect(config.foreignKeys).toHaveLength(0)
 
     const indexNames = config.indexes.map((idx) => idx.config.name)
-    expect(indexNames).toContain('saran_article_id_idx')
+    expect(indexNames).toContain('saran_created_at_idx')
+  })
+
+  it('defines generated_saran table with saran_id primary key, cascade FKs, and article_id index', () => {
+    const config = getTableConfig(generatedSaran)
+    expect(config.name).toBe('generated_saran')
+
+    const columnNames = config.columns.map((c) => c.name)
+    expect(columnNames).toEqual([
+      'saran_id',
+      'article_id',
+      'masalah',
+      'bukti_kutipan',
+      'persona',
+    ])
+
+    const notNullColumns = config.columns
+      .filter((c) => c.notNull)
+      .map((c) => c.name)
+    expect(notNullColumns).toEqual(columnNames)
+
+    const saranIdColumn = config.columns.find((c) => c.name === 'saran_id')
+    expect(saranIdColumn?.primary).toBe(true)
+
+    const foreignKeys = config.foreignKeys.map((fk) => ({
+      columns: fk.reference().columns.map((c) => c.name),
+      foreignColumns: fk.reference().foreignColumns.map((c) => c.name),
+      onDelete: fk.onDelete,
+    }))
+    expect(foreignKeys).toContainEqual({
+      columns: ['saran_id'],
+      foreignColumns: ['id'],
+      onDelete: 'cascade',
+    })
+    expect(foreignKeys).toContainEqual({
+      columns: ['article_id'],
+      foreignColumns: ['id'],
+      onDelete: 'cascade',
+    })
+
+    const indexNames = config.indexes.map((idx) => idx.config.name)
+    expect(indexNames).toContain('generated_saran_article_id_idx')
   })
 
   it('defines topic_runs table with run metadata and created_at index', () => {
