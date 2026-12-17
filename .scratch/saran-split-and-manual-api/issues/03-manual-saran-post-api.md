@@ -4,7 +4,7 @@
 
 **Blocked by:** 02
 
-**Status:** ready-for-agent
+**Status:** done
 
 - [ ] `POST /api/saran` accepts `{ "saran": string }`.
 - [ ] The text is trimmed; empty, non-string, or over 2000 characters returns 400.

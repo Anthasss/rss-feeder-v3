@@ -4,7 +4,7 @@
 
 **Blocked by:** 01
 
-**Status:** ready-for-agent
+**Status:** done
 
 - [ ] `saran` contains only id, text, and created_at, with a created_at index.
 - [ ] `generated_saran` contains saran_id (primary key), article_id, masalah, bukti_kutipan, persona; all NOT NULL; article_id indexed.

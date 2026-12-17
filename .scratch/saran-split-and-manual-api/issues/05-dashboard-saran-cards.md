@@ -4,7 +4,7 @@
 
 **Blocked by:** 02
 
-**Status:** ready-for-agent
+**Status:** done
 
 - [ ] The generated card shows the Generated Saran count and the Article status breakdown.
 - [ ] The manual card shows the Manual Saran count and "Added via kotak saran app".

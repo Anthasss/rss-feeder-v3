@@ -4,7 +4,7 @@
 
 **Blocked by:** 02, 03
 
-**Status:** ready-for-agent
+**Status:** done
 
 - [ ] The scope toggle defaults to generated and is reflected in the URL.
 - [ ] Generated mode behavior, filters, and columns are unchanged.

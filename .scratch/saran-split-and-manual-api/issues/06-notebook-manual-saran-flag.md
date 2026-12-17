@@ -4,7 +4,7 @@
 
 **Blocked by:** 02
 
-**Status:** ready-for-agent
+**Status:** done
 
 - [ ] `INCLUDE_MANUAL = False` loads only Saran that have generated metadata.
 - [ ] `INCLUDE_MANUAL = True` loads all Saran, including manual rows.

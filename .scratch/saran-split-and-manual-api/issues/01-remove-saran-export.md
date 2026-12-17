@@ -4,7 +4,7 @@
 
 **Blocked by:** None (can start immediately)
 
-**Status:** ready-for-agent
+**Status:** done
 
 - [ ] No Export CSV / Export JSONL controls remain on the Saran page.
 - [ ] No Export CSV / Export JSONL controls remain on the Articles page.
