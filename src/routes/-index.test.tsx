@@ -61,7 +61,8 @@ function makeDashboardData(
         },
       },
       saran: {
-        total: 245,
+        generated: 200,
+        manual: 45,
       },
     },
     feeds: [
@@ -179,17 +180,26 @@ describe('DashboardPage', () => {
     const articlesCard = screen.getByTestId('metric-card-articles')
     expect(within(articlesCard).getByText('128')).toBeInTheDocument()
 
-    const saranCard = screen.getByTestId('metric-card-saran')
-    expect(within(saranCard).getByText('245')).toBeInTheDocument()
-    expect(within(saranCard).getByText(/40 pending/i)).toBeInTheDocument()
-    expect(within(saranCard).getByText(/70 completed/i)).toBeInTheDocument()
-    expect(within(saranCard).getByText(/15 no_problem/i)).toBeInTheDocument()
-    expect(within(saranCard).getByText(/3 error/i)).toBeInTheDocument()
+    const generatedCard = screen.getByTestId('metric-card-generated-saran')
+    expect(within(generatedCard).getByText('200')).toBeInTheDocument()
+    expect(within(generatedCard).getByText(/40 pending/i)).toBeInTheDocument()
+    expect(within(generatedCard).getByText(/70 completed/i)).toBeInTheDocument()
+    expect(
+      within(generatedCard).getByText(/15 no_problem/i),
+    ).toBeInTheDocument()
+    expect(within(generatedCard).getByText(/3 error/i)).toBeInTheDocument()
 
-    const runsCard = screen.getByTestId('metric-card-fetch-runs')
-    expect(within(runsCard).getByText('2')).toBeInTheDocument()
-    expect(within(runsCard).getByText(/1 succeeded/i)).toBeInTheDocument()
-    expect(within(runsCard).getByText(/1 failed/i)).toBeInTheDocument()
+    const manualCard = screen.getByTestId('metric-card-manual-saran')
+    expect(within(manualCard).getByText('45')).toBeInTheDocument()
+    expect(
+      within(manualCard).getByText('Added via kotak saran app'),
+    ).toBeInTheDocument()
+
+    const quickFetchSection = screen.getByLabelText(/quick-fetch feeds/i)
+    expect(
+      within(quickFetchSection).getByText(/1 succeeded/i),
+    ).toBeInTheDocument()
+    expect(within(quickFetchSection).getByText(/1 failed/i)).toBeInTheDocument()
 
     const recentSection = screen.getByLabelText(/recent fetch runs/i)
     expect(
@@ -223,7 +233,7 @@ describe('DashboardPage', () => {
           total: 0,
           byStatus: { pending: 0, completed: 0, no_problem: 0, error: 0 },
         },
-        saran: { total: 0 },
+        saran: { generated: 0, manual: 0 },
       },
       feeds: [],
       recentFetchRuns: [],
@@ -236,6 +246,11 @@ describe('DashboardPage', () => {
     ).toBeDisabled()
     expect(screen.getByText(/no feeds configured yet/i)).toBeInTheDocument()
     expect(screen.getByText(/no fetch runs recorded yet/i)).toBeInTheDocument()
+    expect(
+      within(screen.getByLabelText(/quick-fetch feeds/i)).getByText(
+        /0 succeeded/i,
+      ),
+    ).toBeInTheDocument()
   })
 
   it('fans out Fetch All Active Feeds with live progress and refreshes metrics and recent Fetch Runs on completion', async () => {
@@ -247,7 +262,7 @@ describe('DashboardPage', () => {
           total: 135,
           byStatus: { pending: 47, completed: 70, no_problem: 15, error: 3 },
         },
-        saran: { total: 245 },
+        saran: { generated: 200, manual: 45 },
       },
       recentFetchRuns: [
         {
@@ -324,7 +339,7 @@ describe('DashboardPage', () => {
           total: 131,
           byStatus: { pending: 43, completed: 70, no_problem: 15, error: 3 },
         },
-        saran: { total: 245 },
+        saran: { generated: 200, manual: 45 },
       },
     })
 

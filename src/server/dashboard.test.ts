@@ -78,7 +78,7 @@ describe('getDashboardData', () => {
         no_problem: 5,
         error: 2,
       }),
-      getSaranCount: vi.fn().mockResolvedValue(87),
+      getSaranCounts: vi.fn().mockResolvedValue({ generated: 70, manual: 17 }),
       listFeeds: vi.fn().mockResolvedValue(feeds),
       listRecentFetchRuns: vi.fn().mockResolvedValue(recentFetchRuns),
     }
@@ -105,7 +105,8 @@ describe('getDashboardData', () => {
           },
         },
         saran: {
-          total: 87,
+          generated: 70,
+          manual: 17,
         },
       },
       feeds,
@@ -127,7 +128,7 @@ describe('getDashboardData', () => {
         no_problem: 0,
         error: 0,
       }),
-      getSaranCount: vi.fn().mockResolvedValue(0),
+      getSaranCounts: vi.fn().mockResolvedValue({ generated: 0, manual: 0 }),
       listFeeds: vi.fn().mockResolvedValue([]),
       listRecentFetchRuns: vi.fn().mockResolvedValue([]),
     }
@@ -151,7 +152,8 @@ describe('getDashboardData', () => {
           },
         },
         saran: {
-          total: 0,
+          generated: 0,
+          manual: 0,
         },
       },
       feeds: [],
@@ -173,7 +175,7 @@ describe('getDashboardData', () => {
         no_problem: 0,
         error: 0,
       }),
-      getSaranCount: vi.fn().mockResolvedValue(0),
+      getSaranCounts: vi.fn().mockResolvedValue({ generated: 0, manual: 0 }),
       listFeeds: vi.fn().mockResolvedValue([makeFeedItem()]),
       listRecentFetchRuns: vi.fn().mockResolvedValue([]),
     }

@@ -149,10 +149,7 @@ export function DashboardPage({ initialData }: DashboardPageProps) {
         </p>
       )}
 
-      <DashboardSummaryCards
-        metrics={data.metrics}
-        recentFetchRuns={data.recentFetchRuns}
-      />
+      <DashboardSummaryCards metrics={data.metrics} />
 
       {toastStackContainer
         ? createPortal(bulkFetchToast, toastStackContainer)
@@ -164,6 +161,7 @@ export function DashboardPage({ initialData }: DashboardPageProps) {
           progressByFeedId={progressByFeedId}
           isBulkFetching={isBulkFetching}
           onFetchFeed={(feed) => void handleFetchSingle(feed)}
+          recentFetchRuns={data.recentFetchRuns}
         />
 
         <RecentFetchRunsCard runs={data.recentFetchRuns} />

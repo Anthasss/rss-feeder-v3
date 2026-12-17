@@ -1,5 +1,13 @@
-import { asc, desc, sql } from 'drizzle-orm'
-import { articles, feeds, fetchRuns, getDb, saran, type SaranStatus } from '@/db'
+import { asc, desc, eq, isNull, sql } from 'drizzle-orm'
+import {
+  articles,
+  feeds,
+  fetchRuns,
+  generatedSaran,
+  getDb,
+  saran,
+  type SaranStatus,
+} from '@/db'
 import type { FetchRunHistoryItem } from './history-core'
 import { selectFetchRunsWithFeed } from './query-helpers'
 
@@ -24,7 +32,8 @@ interface DashboardMetrics {
     byStatus: Record<SaranStatus, number>
   }
   saran: {
-    total: number
+    generated: number
+    manual: number
   }
 }
 
@@ -42,7 +51,7 @@ export interface DashboardRepository {
   }>
   getArticleCount: () => Promise<number>
   getArticleSaranStatusCounts: () => Promise<Record<SaranStatus, number>>
-  getSaranCount: () => Promise<number>
+  getSaranCounts: () => Promise<{ generated: number; manual: number }>
   listFeeds: () => Promise<DashboardFeedItem[]>
   listRecentFetchRuns: (limit: number) => Promise<FetchRunHistoryItem[]>
 }
@@ -101,12 +110,22 @@ export function createDrizzleDashboardRepository(
       return counts
     },
 
-    async getSaranCount() {
-      const [row] = await db
-        .select({ total: sql<number>`count(*)::int` })
-        .from(saran)
+    async getSaranCounts() {
+      const [generatedRow, manualRow] = await Promise.all([
+        db
+          .select({ total: sql<number>`count(*)::int` })
+          .from(generatedSaran),
+        db
+          .select({ total: sql<number>`count(*)::int` })
+          .from(saran)
+          .leftJoin(generatedSaran, eq(saran.id, generatedSaran.saranId))
+          .where(isNull(generatedSaran.saranId)),
+      ])
 
-      return Number(row?.total ?? 0)
+      return {
+        generated: Number(generatedRow[0]?.total ?? 0),
+        manual: Number(manualRow[0]?.total ?? 0),
+      }
     },
 
     async listFeeds() {
@@ -143,14 +162,14 @@ export async function getDashboardData(
     feedCounts,
     articleCount,
     articleStatusCounts,
-    saranCount,
+    saranCounts,
     feedList,
     recentFetchRuns,
   ] = await Promise.all([
     deps.repo.getFeedCounts(),
     deps.repo.getArticleCount(),
     deps.repo.getArticleSaranStatusCounts(),
-    deps.repo.getSaranCount(),
+    deps.repo.getSaranCounts(),
     deps.repo.listFeeds(),
     deps.repo.listRecentFetchRuns(recentLimit),
   ])
@@ -162,9 +181,7 @@ export async function getDashboardData(
         total: articleCount,
         byStatus: articleStatusCounts,
       },
-      saran: {
-        total: saranCount,
-      },
+      saran: saranCounts,
     },
     feeds: feedList,
     recentFetchRuns,

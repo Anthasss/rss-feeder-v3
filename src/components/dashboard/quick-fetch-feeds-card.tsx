@@ -11,13 +11,14 @@ import {
 } from '@/components/ui/card'
 import { formatGmt8Timestamp } from '@/lib/date-time'
 import type { FeedFetchProgress } from '@/lib/fanout-fetch'
-import type { DashboardFeedItem } from '@/server/dashboard'
+import type { DashboardData, DashboardFeedItem } from '@/server/dashboard'
 
 interface QuickFetchFeedsCardProps {
   feeds: DashboardFeedItem[]
   progressByFeedId: Record<number, FeedFetchProgress>
   isBulkFetching: boolean
   onFetchFeed: (feed: DashboardFeedItem) => void
+  recentFetchRuns: DashboardData['recentFetchRuns']
 }
 
 /**
@@ -29,7 +30,15 @@ export function QuickFetchFeedsCard({
   progressByFeedId,
   isBulkFetching,
   onFetchFeed,
+  recentFetchRuns,
 }: QuickFetchFeedsCardProps) {
+  const succeededCount = recentFetchRuns.filter(
+    (run) => run.status === 'success',
+  ).length
+  const failedCount = recentFetchRuns.filter(
+    (run) => run.status === 'error',
+  ).length
+
   return (
     <Card aria-label="Quick-Fetch Feeds" className="flex flex-col min-h-0">
       <CardHeader className="flex shrink-0 flex-row items-center justify-between gap-2">
@@ -38,6 +47,13 @@ export function QuickFetchFeedsCard({
           <CardDescription>
             Pull updates from an individual Feed immediately.
           </CardDescription>
+          <div className="mt-1 flex items-center gap-2 text-xs text-muted-foreground">
+            <span className="font-mono text-foreground">
+              {succeededCount} succeeded
+            </span>
+            <span>·</span>
+            <span className="font-mono">{failedCount} failed</span>
+          </div>
         </div>
         <Button asChild variant="ghost" size="sm">
           <Link to="/feeds">

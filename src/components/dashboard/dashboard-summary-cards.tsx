@@ -1,4 +1,3 @@
-import * as React from 'react'
 import {
   Card,
   CardContent,
@@ -10,27 +9,15 @@ import type { DashboardData } from '@/server/dashboard'
 
 interface DashboardSummaryCardsProps {
   metrics: DashboardData['metrics']
-  recentFetchRuns: DashboardData['recentFetchRuns']
 }
 
 /**
- * Renders the four top-level Dashboard metric summary cards for Feeds,
- * Articles, Saran, and recent Fetch Runs.
+ * Renders the top-level Dashboard metric summary cards for Feeds, Articles,
+ * Generated Saran, and Manual Saran.
  */
 export function DashboardSummaryCards({
   metrics,
-  recentFetchRuns,
 }: DashboardSummaryCardsProps) {
-  const recentSuccessCount = React.useMemo(
-    () => recentFetchRuns.filter((run) => run.status === 'success').length,
-    [recentFetchRuns],
-  )
-
-  const recentErrorCount = React.useMemo(
-    () => recentFetchRuns.filter((run) => run.status === 'error').length,
-    [recentFetchRuns],
-  )
-
   return (
     <div className="grid shrink-0 gap-4 sm:grid-cols-2 lg:grid-cols-4">
       <Card data-testid="metric-card-feeds">
@@ -61,11 +48,11 @@ export function DashboardSummaryCards({
         </CardContent>
       </Card>
 
-      <Card data-testid="metric-card-saran">
+      <Card data-testid="metric-card-generated-saran">
         <CardHeader>
-          <CardDescription>Collected Saran</CardDescription>
+          <CardDescription>Generated Saran Collected</CardDescription>
           <CardTitle className="font-mono text-3xl">
-            {metrics.saran.total}
+            {metrics.saran.generated}
           </CardTitle>
         </CardHeader>
         <CardContent className="flex flex-wrap items-center gap-x-2 gap-y-1 text-xs text-muted-foreground">
@@ -87,25 +74,15 @@ export function DashboardSummaryCards({
         </CardContent>
       </Card>
 
-      <Card data-testid="metric-card-fetch-runs">
+      <Card data-testid="metric-card-manual-saran">
         <CardHeader>
-          <CardDescription>Recent Fetch Runs</CardDescription>
+          <CardDescription>Manual Saran Collected</CardDescription>
           <CardTitle className="font-mono text-3xl">
-            {recentFetchRuns.length}
+            {metrics.saran.manual}
           </CardTitle>
         </CardHeader>
-        <CardContent className="flex items-center gap-2 text-xs text-muted-foreground">
-          {recentFetchRuns.length === 0 ? (
-            <span>Manual and scheduled Fetch Run executions</span>
-          ) : (
-            <>
-              <span className="font-mono text-foreground">
-                {recentSuccessCount} succeeded
-              </span>
-              <span>·</span>
-              <span className="font-mono">{recentErrorCount} failed</span>
-            </>
-          )}
+        <CardContent className="text-xs text-muted-foreground">
+          Added via kotak saran app
         </CardContent>
       </Card>
     </div>
