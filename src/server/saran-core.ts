@@ -6,6 +6,7 @@ import {
   eq,
   gte,
   ilike,
+  isNull,
   lte,
   or,
   sql,
@@ -706,7 +707,10 @@ export async function generateSaranForArticle(
 
 export type SaranSortDirection = 'asc' | 'desc'
 
+export type SaranScope = 'generated' | 'manual'
+
 export interface ListSaranInput {
+  scope?: SaranScope | null
   query?: string | null
   feedId?: number | null
   persona?: string | null
@@ -730,15 +734,35 @@ export interface SaranListItem {
   createdAt: Date
 }
 
-export interface ListSaranResult {
-  items: SaranListItem[]
+export interface ManualSaranListItem {
+  id: number
+  saran: string
+  createdAt: Date
+}
+
+interface SaranListPage {
   totalCount: number
   page: number
   pageSize: number
   totalPages: number
 }
 
-export interface SaranListQuery {
+export interface GeneratedSaranListResult extends SaranListPage {
+  scope: 'generated'
+  items: SaranListItem[]
+}
+
+export interface ManualSaranListResult extends SaranListPage {
+  scope: 'manual'
+  items: ManualSaranListItem[]
+}
+
+export type ListSaranResult =
+  | GeneratedSaranListResult
+  | ManualSaranListResult
+
+export interface GeneratedSaranListQuery {
+  scope: 'generated'
   query?: string
   feedId?: number
   persona?: string
@@ -749,9 +773,25 @@ export interface SaranListQuery {
   offset: number
 }
 
+export interface ManualSaranListQuery {
+  scope: 'manual'
+  query?: string
+  from?: Date
+  to?: Date
+  sortOrder: SaranSortDirection
+  limit: number
+  offset: number
+}
+
+export type SaranListQuery = GeneratedSaranListQuery | ManualSaranListQuery
+
 export interface SaranListRepository {
-  listSaran: (query: SaranListQuery) => Promise<{
+  listSaran: (query: GeneratedSaranListQuery) => Promise<{
     items: SaranListItem[]
+    totalCount: number
+  }>
+  listManualSaran: (query: ManualSaranListQuery) => Promise<{
+    items: ManualSaranListItem[]
     totalCount: number
   }>
   listPersonas: () => Promise<string[]>
@@ -766,7 +806,10 @@ function escapeLikePattern(value: string): string {
 }
 
 export function buildSaranWhereClause(
-  query: Pick<SaranListQuery, 'query' | 'feedId' | 'persona' | 'from' | 'to'>,
+  query: Pick<
+    GeneratedSaranListQuery,
+    'query' | 'feedId' | 'persona' | 'from' | 'to'
+  >,
 ): SQL | undefined {
   const conditions: SQL[] = []
 
@@ -801,6 +844,26 @@ export function buildSaranWhereClause(
   return conditions.length > 0 ? and(...conditions) : undefined
 }
 
+export function buildManualSaranWhereClause(
+  query: Pick<ManualSaranListQuery, 'query' | 'from' | 'to'>,
+): SQL | undefined {
+  const conditions: SQL[] = [isNull(generatedSaran.saranId)]
+
+  if (query.query !== undefined) {
+    conditions.push(ilike(saran.saran, `%${escapeLikePattern(query.query)}%`))
+  }
+
+  if (query.from !== undefined) {
+    conditions.push(gte(saran.createdAt, query.from))
+  }
+
+  if (query.to !== undefined) {
+    conditions.push(lte(saran.createdAt, query.to))
+  }
+
+  return and(...conditions)
+}
+
 export function buildSaranOrderBy(sortOrder: SaranSortDirection) {
   return sortOrder === 'asc'
     ? [asc(saran.createdAt), asc(saran.id)]
@@ -820,6 +883,16 @@ export function createDrizzleSaranListRepository(
       .innerJoin(generatedSaran, eq(saran.id, generatedSaran.saranId))
       .innerJoin(articles, eq(generatedSaran.articleId, articles.id))
       .innerJoin(feeds, eq(articles.feedId, feeds.id))
+      .where(whereClause)
+
+  const queryManualSaran = (
+    selection: SelectedFields,
+    whereClause: SQL | undefined,
+  ) =>
+    db
+      .select(selection)
+      .from(saran)
+      .leftJoin(generatedSaran, eq(saran.id, generatedSaran.saranId))
       .where(whereClause)
 
   return {
@@ -854,6 +927,30 @@ export function createDrizzleSaranListRepository(
 
       return {
         items: items as unknown as SaranListItem[],
+        totalCount: Number(countRows[0]?.count ?? 0),
+      }
+    },
+
+    async listManualSaran(query) {
+      const whereClause = buildManualSaranWhereClause(query)
+      const orderByClauses = buildSaranOrderBy(query.sortOrder)
+      const [items, countRows] = await Promise.all([
+        queryManualSaran(
+          {
+            id: saran.id,
+            saran: saran.saran,
+            createdAt: saran.createdAt,
+          },
+          whereClause,
+        )
+          .orderBy(...orderByClauses)
+          .limit(query.limit)
+          .offset(query.offset),
+        queryManualSaran({ count: sql<number>`count(*)::int` }, whereClause),
+      ])
+
+      return {
+        items: items as unknown as ManualSaranListItem[],
         totalCount: Number(countRows[0]?.count ?? 0),
       }
     },
@@ -920,8 +1017,19 @@ function normalizeSaranSortOrder(
   return resolved
 }
 
+function normalizeSaranScope(
+  scope: SaranScope | null | undefined,
+): SaranScope {
+  const resolved = scope ?? 'generated'
+  if (resolved !== 'generated' && resolved !== 'manual') {
+    throw new SaranValidationError('scope must be "generated" or "manual".')
+  }
+  return resolved
+}
+
 /**
- * Validates and normalizes Saran list/export filter parameters.
+ * Validates and normalizes Saran list filter parameters for the requested scope.
+ * The manual scope supports only keyword and date-range filters.
  */
 export function normalizeSaranListQuery(
   input: ListSaranInput = {},
@@ -931,21 +1039,32 @@ export function normalizeSaranListQuery(
     (message) => new SaranValidationError(message),
   )
   const { from, to } = parseSaranDateRange(input.from, input.to)
-
-  return {
+  const scope = normalizeSaranScope(input.scope)
+  const common = {
     query: normalizeOptionalString(input.query),
-    feedId,
-    persona: normalizeOptionalString(input.persona),
     from,
     to,
     sortOrder: normalizeSaranSortOrder(input.sortOrder),
     limit: SARAN_PAGE_SIZE,
     offset: (page - 1) * SARAN_PAGE_SIZE,
   }
+
+  if (scope === 'manual') {
+    return { scope, ...common }
+  }
+
+  return {
+    scope,
+    ...common,
+    feedId,
+    persona: normalizeOptionalString(input.persona),
+  }
 }
 
 /**
- * Returns paginated Saran ordered newest-first with Feed and Article metadata.
+ * Returns one paginated scope of Saran ordered newest-first. Generated mode
+ * keeps Feed, Persona, and Article metadata; manual mode returns plain text and
+ * creation time.
  */
 export async function listSaran(
   input: ListSaranInput = {},
@@ -953,14 +1072,28 @@ export async function listSaran(
 ): Promise<ListSaranResult> {
   const normalized = normalizeSaranListQuery(input)
   const page = input.page ?? 1
-
-  const { items, totalCount } = await deps.repo.listSaran(normalized)
-
-  return {
-    items,
-    totalCount,
+  const pagination = {
     page,
     pageSize: SARAN_PAGE_SIZE,
+  }
+
+  if (normalized.scope === 'manual') {
+    const { items, totalCount } = await deps.repo.listManualSaran(normalized)
+    return {
+      scope: 'manual',
+      items,
+      totalCount,
+      ...pagination,
+      totalPages: Math.ceil(totalCount / SARAN_PAGE_SIZE),
+    }
+  }
+
+  const { items, totalCount } = await deps.repo.listSaran(normalized)
+  return {
+    scope: 'generated',
+    items,
+    totalCount,
+    ...pagination,
     totalPages: Math.ceil(totalCount / SARAN_PAGE_SIZE),
   }
 }

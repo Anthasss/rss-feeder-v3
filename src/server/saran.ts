@@ -27,6 +27,7 @@ export const listSaranFn = createServerFn({ method: 'GET' })
       throw new SaranValidationError('Invalid Saran query payload.')
     }
     return {
+      scope: data.scope,
       query: data.query,
       feedId: data.feedId,
       persona: data.persona,

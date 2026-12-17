@@ -15,9 +15,10 @@ import {
   listSaranPersonas,
   planSaranForArticle,
   type GenerateSaranFn,
+  type GeneratedSaranListQuery,
+  type ManualSaranListItem,
   type SaranItemDto,
   type SaranListItem,
-  type SaranListQuery,
   type SaranListRepository,
   type SaranRepository,
 } from './saran-core'
@@ -456,11 +457,54 @@ function makeSaranListItem(
   }
 }
 
+function makeManualSaranListItem(
+  overrides: Partial<ManualSaranListItem> = {},
+): ManualSaranListItem {
+  return {
+    id: 1000,
+    saran: 'Saran manual dari kotak saran.',
+    createdAt: new Date('2026-11-15T10:00:00.000Z'),
+    ...overrides,
+  }
+}
+
 function createInMemorySaranListRepo(
   initialItems: SaranListItem[] = [],
+  initialManualItems: ManualSaranListItem[] = [],
 ): SaranListRepository {
   return {
-    async listSaran(query: SaranListQuery) {
+    async listManualSaran(query) {
+      let filtered = [...initialManualItems]
+
+      if (query.query !== undefined) {
+        const needle = query.query.toLowerCase()
+        filtered = filtered.filter((item) =>
+          item.saran.toLowerCase().includes(needle),
+        )
+      }
+      if (query.from !== undefined) {
+        const fromMs = query.from.getTime()
+        filtered = filtered.filter((item) => item.createdAt.getTime() >= fromMs)
+      }
+      if (query.to !== undefined) {
+        const toMs = query.to.getTime()
+        filtered = filtered.filter((item) => item.createdAt.getTime() <= toMs)
+      }
+
+      const sorted = filtered.sort((a, b) => {
+        const timeDiff =
+          query.sortOrder === 'asc'
+            ? a.createdAt.getTime() - b.createdAt.getTime()
+            : b.createdAt.getTime() - a.createdAt.getTime()
+        if (timeDiff !== 0) return timeDiff
+        return query.sortOrder === 'asc' ? a.id - b.id : b.id - a.id
+      })
+      return {
+        items: sorted.slice(query.offset, query.offset + query.limit),
+        totalCount: sorted.length,
+      }
+    },
+    async listSaran(query: GeneratedSaranListQuery) {
       let filtered = [...initialItems]
 
       if (query.query !== undefined) {
@@ -518,6 +562,7 @@ describe('listSaran', () => {
     const result = await listSaran({}, { repo })
 
     expect(result).toEqual({
+      scope: 'generated',
       items: [],
       totalCount: 0,
       page: 1,
@@ -724,6 +769,99 @@ describe('listSaran', () => {
 
     await expect(
       listSaran({ sortOrder: 'invalid' as 'asc' }, { repo }),
+    ).rejects.toThrow(SaranValidationError)
+  })
+
+  it('defaults to the generated scope and tags the result with it', async () => {
+    const repo = createInMemorySaranListRepo([makeSaranListItem()])
+
+    const result = await listSaran({}, { repo })
+
+    expect(result.scope).toBe('generated')
+  })
+
+  it('lists only manual Saran for the manual scope, applying query and date range but no Feed or Persona filter', async () => {
+    const repo = createInMemorySaranListRepo(
+      [makeSaranListItem({ id: 1 })],
+      [
+        makeManualSaranListItem({
+          id: 10,
+          saran: 'Perlu air bersih di desa.',
+          createdAt: new Date('2026-11-15T02:00:00.000Z'),
+        }),
+        makeManualSaranListItem({
+          id: 11,
+          saran: 'Air bersih untuk sekolah rusak.',
+          createdAt: new Date('2026-11-15T03:00:00.000Z'),
+        }),
+        makeManualSaranListItem({
+          id: 12,
+          saran: 'Air bersih untuk sekolah.',
+          createdAt: new Date('2026-11-16T02:00:00.000Z'),
+        }),
+      ],
+    )
+
+    const result = await listSaran(
+      {
+        scope: 'manual',
+        query: '  air bersih  ',
+        from: '2026-11-15',
+        to: '2026-11-15',
+        feedId: 99,
+        persona: 'guru',
+      },
+      { repo },
+    )
+
+    expect(result.scope).toBe('manual')
+    expect(result.items.map((item) => item.id).sort()).toEqual([10, 11])
+    expect(result.items[0]).toEqual({
+      id: expect.any(Number),
+      saran: expect.any(String),
+      createdAt: expect.any(Date),
+    })
+  })
+
+  it('paginates manual Saran with the same page size, newest-first order', async () => {
+    const manualItems: ManualSaranListItem[] = Array.from(
+      { length: 30 },
+      (_, index) => {
+        const id = index + 1
+        return makeManualSaranListItem({
+          id,
+          saran: `Manual ${id}`,
+          createdAt: new Date(Date.UTC(2026, 10, 1, 0, index, 0)),
+        })
+      },
+    )
+    const repo = createInMemorySaranListRepo([], manualItems)
+
+    const page1 = await listSaran({ scope: 'manual', page: 1 }, { repo })
+    expect(page1.scope).toBe('manual')
+    expect(page1.pageSize).toBe(SARAN_PAGE_SIZE)
+    expect(page1.totalCount).toBe(30)
+    expect(page1.totalPages).toBe(2)
+    expect(page1.items).toHaveLength(SARAN_PAGE_SIZE)
+    expect(page1.items[0]?.id).toBe(30)
+
+    const page2 = await listSaran({ scope: 'manual', page: 2 }, { repo })
+    expect(page2.items).toHaveLength(5)
+    expect(page2.items[0]?.id).toBe(5)
+    expect(page2.items[4]?.id).toBe(1)
+  })
+
+  it('rejects an unknown scope and invalid manual date ranges', async () => {
+    const repo = createInMemorySaranListRepo()
+
+    await expect(
+      listSaran({ scope: 'other' as 'manual' }, { repo }),
+    ).rejects.toThrow(SaranValidationError)
+    await expect(
+      listSaran(
+        { scope: 'manual', from: '2026-11-16', to: '2026-11-15' },
+        { repo },
+      ),
     ).rejects.toThrow(SaranValidationError)
   })
 })

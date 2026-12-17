@@ -9,7 +9,11 @@ import {
 } from '@testing-library/react'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import type { Feed } from '@/db/schema'
-import type { ListSaranResult, SaranListItem } from '@/server/saran-core'
+import type {
+  ListSaranResult,
+  ManualSaranListItem,
+  SaranListItem,
+} from '@/server/saran-core'
 
 const mockListSaranFn = vi.fn()
 
@@ -26,7 +30,7 @@ vi.mock('@/server/saran', () => ({
   listSaranPersonasFn: () => Promise.resolve([]),
 }))
 
-import { SaranPage } from './saran'
+import { parseSaranSearch, SaranPage } from './saran'
 
 function makeFeed(overrides: Partial<Feed> = {}): Feed {
   return {
@@ -66,9 +70,36 @@ function makeSaranItem(
 
 function makeSaranResult(
   items: SaranListItem[],
-  overrides: Partial<ListSaranResult> = {},
+  overrides: Partial<Extract<ListSaranResult, { scope: 'generated' }>> = {},
 ): ListSaranResult {
   return {
+    scope: 'generated',
+    items,
+    totalCount: items.length,
+    page: 1,
+    pageSize: 25,
+    totalPages: items.length === 0 ? 0 : 1,
+    ...overrides,
+  }
+}
+
+function makeManualSaranItem(
+  overrides: Partial<ManualSaranListItem> = {},
+): ManualSaranListItem {
+  return {
+    id: 500,
+    saran: 'Warga minta penerangan jalan diperbaiki.',
+    createdAt: new Date('2026-11-15T10:30:00.000Z'),
+    ...overrides,
+  }
+}
+
+function makeManualSaranResult(
+  items: ManualSaranListItem[],
+  overrides: Partial<Extract<ListSaranResult, { scope: 'manual' }>> = {},
+): ListSaranResult {
+  return {
+    scope: 'manual',
     items,
     totalCount: items.length,
     page: 1,
@@ -243,7 +274,10 @@ describe('SaranPage', () => {
     fireEvent.click(nextButton)
 
     await waitFor(() => {
-      expect(mockListSaranFn).toHaveBeenCalledWith({ page: 2 })
+      expect(mockListSaranFn).toHaveBeenCalledWith({
+        scope: 'generated',
+        page: 2,
+      })
     })
     expect(
       await screen.findByText(/Showing 26–30 of 30 · Page 2 of 2/),
@@ -255,7 +289,10 @@ describe('SaranPage', () => {
     fireEvent.click(screen.getByRole('button', { name: /previous/i }))
 
     await waitFor(() => {
-      expect(mockListSaranFn).toHaveBeenCalledWith({ page: 1 })
+      expect(mockListSaranFn).toHaveBeenCalledWith({
+        scope: 'generated',
+        page: 1,
+      })
     })
     expect(
       await screen.findByText(/Showing 1–25 of 30 · Page 1 of 2/),
@@ -267,6 +304,135 @@ describe('SaranPage', () => {
 
     expect(screen.queryByRole('table')).not.toBeInTheDocument()
     expect(screen.getByText(/no saran records found/i)).toBeInTheDocument()
+  })
+
+  it('renders the generated/manual toggle with generated active by default and reports scope changes', () => {
+    const onScopeChange = vi.fn()
+    render(
+      <SaranPage
+        initialSaran={makeSaranResult([makeSaranItem()])}
+        onScopeChange={onScopeChange}
+      />,
+    )
+
+    const generated = screen.getByRole('button', { name: /^generated$/i })
+    const manual = screen.getByRole('button', { name: /^manual$/i })
+    expect(generated).toHaveAttribute('aria-pressed', 'true')
+    expect(manual).toHaveAttribute('aria-pressed', 'false')
+
+    fireEvent.click(manual)
+    expect(onScopeChange).toHaveBeenCalledWith('manual')
+  })
+
+  it('renders manual Saran text and creation time with a date range but without Feed or Persona filters', () => {
+    render(
+      <SaranPage
+        initialSaran={makeManualSaranResult([makeManualSaranItem()])}
+        scope="manual"
+        feeds={[makeFeed()]}
+        personas={['guru']}
+      />,
+    )
+
+    const table = screen.getByRole('table')
+    expect(
+      within(table)
+        .getAllByRole('columnheader')
+        .map((th) => th.textContent?.trim()),
+    ).toEqual(['Saran', 'Created'])
+    expect(
+      screen.getByText('Warga minta penerangan jalan diperbaiki.'),
+    ).toBeInTheDocument()
+    expect(screen.getByText('2026-11-15 18:30 GMT+8')).toBeInTheDocument()
+
+    expect(screen.queryByLabelText(/^feed$/i)).not.toBeInTheDocument()
+    expect(screen.queryByLabelText(/^persona$/i)).not.toBeInTheDocument()
+    expect(screen.getByLabelText(/from date/i)).toBeInTheDocument()
+    expect(screen.getByLabelText(/to date/i)).toBeInTheDocument()
+  })
+
+  it('renders a manual empty state when no manual Saran match', () => {
+    render(<SaranPage initialSaran={makeManualSaranResult([])} scope="manual" />)
+
+    expect(screen.queryByRole('table')).not.toBeInTheDocument()
+    expect(
+      screen.getByText(/no manual saran records found/i),
+    ).toBeInTheDocument()
+  })
+
+  it('searches manual Saran by keyword and date range and paginates while preserving them', async () => {
+    const page1 = makeManualSaranResult([makeManualSaranItem({ id: 1 })], {
+      totalCount: 30,
+      page: 1,
+      totalPages: 2,
+    })
+    mockListSaranFn.mockResolvedValue(page1)
+
+    render(<SaranPage initialSaran={page1} scope="manual" />)
+
+    fireEvent.change(screen.getByLabelText(/search saran/i), {
+      target: { value: '  air  ' },
+    })
+    fireEvent.click(screen.getByRole('button', { name: /^search$/i }))
+
+    await waitFor(() => {
+      expect(mockListSaranFn).toHaveBeenCalledWith({
+        scope: 'manual',
+        query: 'air',
+        page: 1,
+      })
+    })
+
+    fireEvent.change(screen.getByLabelText(/from date/i), {
+      target: { value: '2026-11-15' },
+    })
+    await waitFor(() => {
+      expect(mockListSaranFn).toHaveBeenCalledWith({
+        scope: 'manual',
+        query: 'air',
+        from: '2026-11-15',
+        page: 1,
+      })
+    })
+
+    fireEvent.change(screen.getByLabelText(/to date/i), {
+      target: { value: '2026-11-16' },
+    })
+    await waitFor(() => {
+      expect(mockListSaranFn).toHaveBeenCalledWith({
+        scope: 'manual',
+        query: 'air',
+        from: '2026-11-15',
+        to: '2026-11-16',
+        page: 1,
+      })
+    })
+
+    fireEvent.click(screen.getByRole('button', { name: /next/i }))
+    await waitFor(() => {
+      expect(mockListSaranFn).toHaveBeenCalledWith({
+        scope: 'manual',
+        query: 'air',
+        from: '2026-11-15',
+        to: '2026-11-16',
+        page: 2,
+      })
+    })
+  })
+
+  it('shows a Saran created through the POST API in manual mode', () => {
+    const created = makeManualSaranItem({
+      id: 900,
+      saran: 'Saran dari kotak saran app.',
+      createdAt: new Date('2026-12-17T01:00:00.000Z'),
+    })
+
+    render(
+      <SaranPage initialSaran={makeManualSaranResult([created])} scope="manual" />,
+    )
+
+    expect(screen.getByText('Saran dari kotak saran app.')).toBeInTheDocument()
+    expect(screen.getByText('2026-12-17 09:00 GMT+8')).toBeInTheDocument()
   })
 
   it('renders searchbar, Feed, and Persona controls without From/To dates, Sort Order, or Clear filters by default', () => {
@@ -348,6 +514,7 @@ describe('SaranPage', () => {
 
     await waitFor(() => {
       expect(mockListSaranFn).toHaveBeenCalledWith({
+        scope: 'generated',
         query: 'air bersih',
         page: 1,
       })
@@ -362,6 +529,7 @@ describe('SaranPage', () => {
     })
     await waitFor(() => {
       expect(mockListSaranFn).toHaveBeenCalledWith({
+        scope: 'generated',
         query: 'air bersih',
         feedId: 2,
         page: 1,
@@ -374,6 +542,7 @@ describe('SaranPage', () => {
     })
     await waitFor(() => {
       expect(mockListSaranFn).toHaveBeenCalledWith({
+        scope: 'generated',
         query: 'air bersih',
         feedId: 2,
         persona: 'nelayan',
@@ -385,6 +554,7 @@ describe('SaranPage', () => {
     fireEvent.click(screen.getByRole('button', { name: /next/i }))
     await waitFor(() => {
       expect(mockListSaranFn).toHaveBeenCalledWith({
+        scope: 'generated',
         query: 'air bersih',
         feedId: 2,
         persona: 'nelayan',
@@ -422,7 +592,11 @@ describe('SaranPage', () => {
     // Selecting Feed shows Clear filters, and Clear filters resets it
     fireEvent.change(feedSelect, { target: { value: '1' } })
     await waitFor(() => {
-      expect(mockListSaranFn).toHaveBeenCalledWith({ feedId: 1, page: 1 })
+      expect(mockListSaranFn).toHaveBeenCalledWith({
+        scope: 'generated',
+        feedId: 1,
+        page: 1,
+      })
     })
     expect(
       screen.getByRole('button', { name: /clear filters/i }),
@@ -433,6 +607,7 @@ describe('SaranPage', () => {
     fireEvent.change(personaSelect, { target: { value: 'guru' } })
     await waitFor(() => {
       expect(mockListSaranFn).toHaveBeenCalledWith({
+        scope: 'generated',
         feedId: 1,
         persona: 'guru',
         page: 1,
@@ -442,7 +617,10 @@ describe('SaranPage', () => {
     fireEvent.click(screen.getByRole('button', { name: /clear filters/i }))
 
     await waitFor(() => {
-      expect(mockListSaranFn).toHaveBeenLastCalledWith({ page: 1 })
+      expect(mockListSaranFn).toHaveBeenLastCalledWith({
+        scope: 'generated',
+        page: 1,
+      })
     })
     expect(
       screen.queryByRole('button', { name: /clear filters/i }),
@@ -474,5 +652,14 @@ describe('SaranPage', () => {
 
     const alert = await screen.findByRole('alert')
     expect(alert).toHaveTextContent('Database timeout')
+  })
+})
+
+describe('parseSaranSearch', () => {
+  it('defaults to generated and keeps only the manual scope in URL state', () => {
+    expect(parseSaranSearch({})).toEqual({})
+    expect(parseSaranSearch({ scope: 'generated' })).toEqual({})
+    expect(parseSaranSearch({ scope: 'manual' })).toEqual({ scope: 'manual' })
+    expect(parseSaranSearch({ scope: 'unknown' })).toEqual({})
   })
 })

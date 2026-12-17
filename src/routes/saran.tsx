@@ -14,32 +14,63 @@ import { getErrorMessage } from '@/lib/error'
 import { SARAN_PAGE_SIZE } from '@/lib/page-sizes'
 import { listFeedsFn } from '@/server/feeds'
 import { listSaranFn, listSaranPersonasFn } from '@/server/saran'
-import type { ListSaranInput, ListSaranResult } from '@/server/saran-core'
+import type {
+  ListSaranInput,
+  ListSaranResult,
+  SaranScope,
+} from '@/server/saran-core'
+
+export interface SaranSearch {
+  scope?: SaranScope
+}
+
+/**
+ * Normalizes the Saran page URL search params. Generated is the default, so it
+ * is represented by an absent `scope` param.
+ */
+export function parseSaranSearch(
+  search: Record<string, unknown>,
+): SaranSearch {
+  return search.scope === 'manual' ? { scope: 'manual' } : {}
+}
 
 export const Route = createFileRoute('/saran')({
-  loader: async () => {
+  validateSearch: (search: Record<string, unknown>) => parseSaranSearch(search),
+  loaderDeps: ({ search }) => ({ scope: search.scope ?? 'generated' }),
+  loader: async ({ deps }) => {
+    const scope = deps.scope
     const [initialSaran, feeds, personas] = await Promise.all([
-      listSaranFn({ data: { page: 1 } }),
+      listSaranFn({ data: { scope, page: 1 } }),
       listFeedsFn(),
       listSaranPersonasFn(),
     ])
-    return { initialSaran, feeds, personas }
+    return { initialSaran, feeds, personas, scope }
   },
   component: SaranRouteComponent,
 })
 
 function SaranRouteComponent() {
-  const { initialSaran, feeds, personas } = Route.useLoaderData()
+  const { initialSaran, feeds, personas, scope } = Route.useLoaderData()
+  const navigate = Route.useNavigate()
+
   return (
     <SaranPage
+      key={scope}
       initialSaran={initialSaran}
       feeds={feeds}
       personas={personas}
+      scope={scope}
+      onScopeChange={(next) => {
+        void navigate({
+          search: next === 'manual' ? { scope: 'manual' } : {},
+        })
+      }}
     />
   )
 }
 
 const EMPTY_SARAN: ListSaranResult = {
+  scope: 'generated',
   items: [],
   totalCount: 0,
   page: 1,
@@ -51,12 +82,16 @@ interface SaranPageProps {
   initialSaran?: ListSaranResult
   feeds?: Feed[]
   personas?: string[]
+  scope?: SaranScope
+  onScopeChange?: (scope: SaranScope) => void
 }
 
 export function SaranPage({
   initialSaran = EMPTY_SARAN,
   feeds = [],
   personas = [],
+  scope = 'generated',
+  onScopeChange,
 }: SaranPageProps) {
   const [saranData, setSaranData] =
     React.useState<ListSaranResult>(initialSaran)
@@ -68,19 +103,39 @@ export function SaranPage({
   const [loadError, setLoadError] = React.useState<string | null>(null)
   const requestSeqRef = React.useRef(0)
 
+  React.useEffect(() => {
+    setSaranData(initialSaran)
+  }, [initialSaran])
+
+  React.useEffect(() => {
+    setSearchInput('')
+    setFilters(DEFAULT_SARAN_FILTERS)
+  }, [scope])
+
   const hasActiveFilters =
     searchInput.trim().length > 0 ||
     filters.query.trim().length > 0 ||
-    filters.feedId !== '' ||
-    filters.persona !== ''
+    (scope === 'manual'
+      ? filters.from !== '' || filters.to !== ''
+      : filters.feedId !== '' || filters.persona !== '')
 
   async function loadPage(nextFilters: SaranFilterState, page: number) {
+    if (
+      nextFilters.from &&
+      nextFilters.to &&
+      nextFilters.from > nextFilters.to
+    ) {
+      setLoadError('From date must be on or before To date.')
+      return
+    }
+
     const requestId = ++requestSeqRef.current
     setIsLoading(true)
     setLoadError(null)
 
     const payload: ListSaranInput = {
-      ...buildSaranFilterParams(nextFilters),
+      scope,
+      ...buildSaranFilterParams(nextFilters, scope),
       page,
     }
 
@@ -122,6 +177,14 @@ export function SaranPage({
     void loadPage(DEFAULT_SARAN_FILTERS, 1)
   }
 
+  function handleScopeChange(next: SaranScope) {
+    if (next === scope) return
+    setSearchInput('')
+    setFilters(DEFAULT_SARAN_FILTERS)
+    setLoadError(null)
+    onScopeChange?.(next)
+  }
+
   return (
     <div className="space-y-6">
       <SaranHeader totalCount={saranData.totalCount} isLoading={isLoading} />
@@ -137,12 +200,14 @@ export function SaranPage({
 
       <Card>
         <SaranFilterBar
+          scope={scope}
           searchInput={searchInput}
           filters={filters}
           feeds={feeds}
           personas={personas}
           isLoading={isLoading}
           hasActiveFilters={hasActiveFilters}
+          onScopeChange={handleScopeChange}
           onSearchInputChange={setSearchInput}
           onSearchSubmit={handleSearchSubmit}
           onFilterChange={updateFilter}
