@@ -30,7 +30,10 @@ import {
   isRateLimitError,
   isServiceUnavailableError,
 } from '@/lib/rate-limit'
+import type { ManualSaranRecord } from './manual-saran-core'
 import { parsePageAndFeedId } from './query-helpers'
+
+export type { ManualSaranRecord } from './manual-saran-core'
 
 export { isRateLimitError, isServiceUnavailableError }
 
@@ -449,40 +452,10 @@ export function createDrizzleSaranRepository(db = getDb()): SaranRepository {
     async saveCompletedSaran({ articleId, items, processedAt }) {
       // The AFTER DELETE trigger on generated_saran removes each parent Saran,
       // so this only clears the Article's Generated Saran and never Manual Saran.
-      await db
+      const clearGeneratedSaran = db
         .delete(generatedSaran)
         .where(eq(generatedSaran.articleId, articleId))
-
-      const inserted: SaranItemDto[] = []
-      for (const item of items) {
-        const [parent] = await db
-          .insert(saran)
-          .values({ saran: item.saran, createdAt: processedAt })
-          .returning({ id: saran.id, createdAt: saran.createdAt })
-        if (!parent) {
-          throw new Error('Failed to insert Saran.')
-        }
-
-        await db.insert(generatedSaran).values({
-          saranId: parent.id,
-          articleId,
-          masalah: item.masalah,
-          buktiKutipan: item.buktiKutipan,
-          persona: item.persona,
-        })
-
-        inserted.push({
-          id: parent.id,
-          articleId,
-          masalah: item.masalah,
-          saran: item.saran,
-          buktiKutipan: item.buktiKutipan,
-          persona: item.persona,
-          createdAt: parent.createdAt,
-        })
-      }
-
-      await db
+      const markArticleCompleted = db
         .update(articles)
         .set({
           saranStatus: 'completed',
@@ -491,7 +464,53 @@ export function createDrizzleSaranRepository(db = getDb()): SaranRepository {
         })
         .where(eq(articles.id, articleId))
 
-      return inserted
+      if (items.length === 0) {
+        // neon-http has no interactive transactions; batch runs every write in
+        // one server-side transaction.
+        await db.batch([clearGeneratedSaran, markArticleCompleted])
+        return []
+      }
+
+      // Reserve the parent ids up front so both inserts stay bulk statements:
+      // db.batch cannot feed one statement's RETURNING rows into the next.
+      const idRows = await db.execute(sql`
+        SELECT nextval(pg_get_serial_sequence('saran', 'id')) AS id
+        FROM generate_series(1, ${items.length})
+      `)
+      const ids = (idRows.rows as Array<{ id: number }>).map((row) =>
+        Number(row.id),
+      )
+
+      await db.batch([
+        clearGeneratedSaran,
+        db.insert(saran).values(
+          items.map((item, index) => ({
+            id: ids[index]!,
+            saran: item.saran,
+            createdAt: processedAt,
+          })),
+        ),
+        db.insert(generatedSaran).values(
+          items.map((item, index) => ({
+            saranId: ids[index]!,
+            articleId,
+            masalah: item.masalah,
+            buktiKutipan: item.buktiKutipan,
+            persona: item.persona,
+          })),
+        ),
+        markArticleCompleted,
+      ])
+
+      return items.map((item, index) => ({
+        id: ids[index]!,
+        articleId,
+        masalah: item.masalah,
+        saran: item.saran,
+        buktiKutipan: item.buktiKutipan,
+        persona: item.persona,
+        createdAt: processedAt,
+      }))
     },
 
     async markArticleSaranStatus({ articleId, status, error, processedAt }) {
@@ -734,12 +753,6 @@ export interface SaranListItem {
   createdAt: Date
 }
 
-export interface ManualSaranListItem {
-  id: number
-  saran: string
-  createdAt: Date
-}
-
 interface SaranListPage {
   totalCount: number
   page: number
@@ -754,7 +767,7 @@ export interface GeneratedSaranListResult extends SaranListPage {
 
 export interface ManualSaranListResult extends SaranListPage {
   scope: 'manual'
-  items: ManualSaranListItem[]
+  items: ManualSaranRecord[]
 }
 
 export type ListSaranResult =
@@ -791,7 +804,7 @@ export interface SaranListRepository {
     totalCount: number
   }>
   listManualSaran: (query: ManualSaranListQuery) => Promise<{
-    items: ManualSaranListItem[]
+    items: ManualSaranRecord[]
     totalCount: number
   }>
   listPersonas: () => Promise<string[]>
@@ -950,7 +963,7 @@ export function createDrizzleSaranListRepository(
       ])
 
       return {
-        items: items as unknown as ManualSaranListItem[],
+        items: items as unknown as ManualSaranRecord[],
         totalCount: Number(countRows[0]?.count ?? 0),
       }
     },
@@ -1061,6 +1074,15 @@ export function normalizeSaranListQuery(
   }
 }
 
+function toSaranListPage(totalCount: number, page: number): SaranListPage {
+  return {
+    totalCount,
+    page,
+    pageSize: SARAN_PAGE_SIZE,
+    totalPages: Math.ceil(totalCount / SARAN_PAGE_SIZE),
+  }
+}
+
 /**
  * Returns one paginated scope of Saran ordered newest-first. Generated mode
  * keeps Feed, Persona, and Article metadata; manual mode returns plain text and
@@ -1072,19 +1094,13 @@ export async function listSaran(
 ): Promise<ListSaranResult> {
   const normalized = normalizeSaranListQuery(input)
   const page = input.page ?? 1
-  const pagination = {
-    page,
-    pageSize: SARAN_PAGE_SIZE,
-  }
 
   if (normalized.scope === 'manual') {
     const { items, totalCount } = await deps.repo.listManualSaran(normalized)
     return {
       scope: 'manual',
       items,
-      totalCount,
-      ...pagination,
-      totalPages: Math.ceil(totalCount / SARAN_PAGE_SIZE),
+      ...toSaranListPage(totalCount, page),
     }
   }
 
@@ -1092,8 +1108,6 @@ export async function listSaran(
   return {
     scope: 'generated',
     items,
-    totalCount,
-    ...pagination,
-    totalPages: Math.ceil(totalCount / SARAN_PAGE_SIZE),
+    ...toSaranListPage(totalCount, page),
   }
 }

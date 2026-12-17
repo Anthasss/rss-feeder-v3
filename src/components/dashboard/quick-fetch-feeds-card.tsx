@@ -47,13 +47,19 @@ export function QuickFetchFeedsCard({
           <CardDescription>
             Pull updates from an individual Feed immediately.
           </CardDescription>
-          <div className="mt-1 flex items-center gap-2 text-xs text-muted-foreground">
-            <span className="font-mono text-foreground">
-              {succeededCount} succeeded
-            </span>
-            <span>·</span>
-            <span className="font-mono">{failedCount} failed</span>
-          </div>
+          {recentFetchRuns.length > 0 ? (
+            <div className="mt-1 flex items-center gap-2 text-xs text-muted-foreground">
+              <span className="font-mono text-foreground">
+                {succeededCount} succeeded
+              </span>
+              <span>·</span>
+              <span className="font-mono">{failedCount} failed</span>
+            </div>
+          ) : (
+            <div className="mt-1 text-xs text-muted-foreground">
+              No recent Fetch Runs yet.
+            </div>
+          )}
         </div>
         <Button asChild variant="ghost" size="sm">
           <Link to="/feeds">

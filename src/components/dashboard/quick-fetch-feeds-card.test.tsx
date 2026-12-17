@@ -79,6 +79,23 @@ describe('QuickFetchFeedsCard', () => {
     expect(within(card).getByText(/1 failed/i)).toBeInTheDocument()
   })
 
+  it('shows a no-runs message instead of a zero succeeded/failed summary', () => {
+    render(
+      <QuickFetchFeedsCard
+        feeds={[makeFeed()]}
+        progressByFeedId={{}}
+        isBulkFetching={false}
+        onFetchFeed={vi.fn()}
+        recentFetchRuns={[]}
+      />,
+    )
+
+    const card = screen.getByLabelText(/quick-fetch feeds/i)
+    expect(within(card).getByText(/no recent fetch runs/i)).toBeInTheDocument()
+    expect(within(card).queryByText(/0 succeeded/i)).not.toBeInTheDocument()
+    expect(within(card).queryByText(/0 failed/i)).not.toBeInTheDocument()
+  })
+
   it('keeps the Feed rows and Manage Feeds link', () => {
     render(
       <QuickFetchFeedsCard

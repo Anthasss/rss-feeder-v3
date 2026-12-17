@@ -39,10 +39,11 @@ export const Route = createFileRoute('/saran')({
   loaderDeps: ({ search }) => ({ scope: search.scope ?? 'generated' }),
   loader: async ({ deps }) => {
     const scope = deps.scope
+    const isManual = scope === 'manual'
     const [initialSaran, feeds, personas] = await Promise.all([
       listSaranFn({ data: { scope, page: 1 } }),
-      listFeedsFn(),
-      listSaranPersonasFn(),
+      isManual ? Promise.resolve([] as Feed[]) : listFeedsFn(),
+      isManual ? Promise.resolve([]) : listSaranPersonasFn(),
     ])
     return { initialSaran, feeds, personas, scope }
   },
@@ -106,11 +107,6 @@ export function SaranPage({
   React.useEffect(() => {
     setSaranData(initialSaran)
   }, [initialSaran])
-
-  React.useEffect(() => {
-    setSearchInput('')
-    setFilters(DEFAULT_SARAN_FILTERS)
-  }, [scope])
 
   const hasActiveFilters =
     searchInput.trim().length > 0 ||
@@ -179,9 +175,8 @@ export function SaranPage({
 
   function handleScopeChange(next: SaranScope) {
     if (next === scope) return
-    setSearchInput('')
-    setFilters(DEFAULT_SARAN_FILTERS)
-    setLoadError(null)
+    // The route remounts SaranPage with key={scope}, so filter state resets
+    // there instead of being cleared here.
     onScopeChange?.(next)
   }
 

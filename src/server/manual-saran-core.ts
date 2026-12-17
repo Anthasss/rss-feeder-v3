@@ -80,14 +80,6 @@ function buildCorsHeaders(request: Request, allowedOrigin: string): Headers {
   return headers
 }
 
-function jsonResponse(
-  body: unknown,
-  status: number,
-  corsHeaders: Headers,
-): Response {
-  return Response.json(body, { status, headers: corsHeaders })
-}
-
 export async function handleManualSaranRequest(
   request: Request,
   deps: ManualSaranHandlerDeps = {},
@@ -116,19 +108,28 @@ export async function handleManualSaranRequest(
   if (
     !verifyBearerSecret(request.headers.get('authorization'), expectedSecret)
   ) {
-    return jsonResponse({ error: 'Unauthorized' }, 401, corsHeaders)
+    return Response.json(
+      { error: 'Unauthorized' },
+      { status: 401, headers: corsHeaders },
+    )
   }
 
   let payload: unknown
   try {
     payload = await request.json()
   } catch {
-    return jsonResponse({ error: INVALID_SARAN_MESSAGE }, 400, corsHeaders)
+    return Response.json(
+      { error: INVALID_SARAN_MESSAGE },
+      { status: 400, headers: corsHeaders },
+    )
   }
 
   const text = parseSaranText(payload)
   if (text === null) {
-    return jsonResponse({ error: INVALID_SARAN_MESSAGE }, 400, corsHeaders)
+    return Response.json(
+      { error: INVALID_SARAN_MESSAGE },
+      { status: 400, headers: corsHeaders },
+    )
   }
 
   const now = deps.now ?? (() => new Date())
@@ -139,9 +140,8 @@ export async function handleManualSaranRequest(
     createdAt: now(),
   })
 
-  return jsonResponse(
+  return Response.json(
     { id: created.id, saran: created.saran, createdAt: created.createdAt },
-    201,
-    corsHeaders,
+    { status: 201, headers: corsHeaders },
   )
 }

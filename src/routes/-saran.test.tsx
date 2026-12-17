@@ -11,7 +11,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import type { Feed } from '@/db/schema'
 import type {
   ListSaranResult,
-  ManualSaranListItem,
+  ManualSaranRecord,
   SaranListItem,
 } from '@/server/saran-core'
 
@@ -84,8 +84,8 @@ function makeSaranResult(
 }
 
 function makeManualSaranItem(
-  overrides: Partial<ManualSaranListItem> = {},
-): ManualSaranListItem {
+  overrides: Partial<ManualSaranRecord> = {},
+): ManualSaranRecord {
   return {
     id: 500,
     saran: 'Warga minta penerangan jalan diperbaiki.',
@@ -95,7 +95,7 @@ function makeManualSaranItem(
 }
 
 function makeManualSaranResult(
-  items: ManualSaranListItem[],
+  items: ManualSaranRecord[],
   overrides: Partial<Extract<ListSaranResult, { scope: 'manual' }>> = {},
 ): ListSaranResult {
   return {

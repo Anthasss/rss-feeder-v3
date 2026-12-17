@@ -1,5 +1,12 @@
 import { describe, expect, it, vi } from 'vitest'
-import type { Article, Saran, SaranStatus } from '@/db/schema'
+import {
+  articles,
+  generatedSaran,
+  saran,
+  type Article,
+  type Saran,
+  type SaranStatus,
+} from '@/db/schema'
 import { SARAN_PAGE_SIZE } from '@/lib/page-sizes'
 import {
   SARAN_PERSONAS,
@@ -8,6 +15,7 @@ import {
   SaranRateLimitError,
   SaranServiceUnavailableError,
   SaranValidationError,
+  createDrizzleSaranRepository,
   filterAndValidateSaran,
   generateSaranForArticle,
   isQuoteVerified,
@@ -16,7 +24,7 @@ import {
   planSaranForArticle,
   type GenerateSaranFn,
   type GeneratedSaranListQuery,
-  type ManualSaranListItem,
+  type ManualSaranRecord,
   type SaranItemDto,
   type SaranListItem,
   type SaranListRepository,
@@ -420,6 +428,40 @@ describe('generateSaranForArticle', () => {
       generateSaranForArticle({ articleId: 999 }, { repo }),
     ).rejects.toThrow(SaranNotFoundError)
   })
+
+  it('keeps Manual Saran when regenerating an Article', async () => {
+    const article = makeArticle({ id: 50, url: null })
+    const { repo, manualSaran, saranRows } = createInMemorySaranRepo([article])
+    const manualRecord: Saran = {
+      id: 900,
+      saran: 'Saran manual dari kotak saran.',
+      createdAt: new Date('2026-11-01T00:00:00Z'),
+    }
+    manualSaran.push(manualRecord)
+
+    const generateSaran: GenerateSaranFn = vi.fn(async () => ({
+      saran_list: [
+        {
+          masalah: 'Warga kesulitan air bersih.',
+          saran: 'Segera bangun jaringan pipa air bersih.',
+          bukti_kutipan: 'sulitnya akses air bersih sejak bulan Agustus',
+        },
+      ],
+    }))
+
+    const result = await generateSaranForArticle(
+      { articleId: 50 },
+      {
+        repo,
+        generateSaran,
+        now: () => new Date('2026-12-01T00:00:00Z'),
+      },
+    )
+
+    expect(result.status).toBe('completed')
+    expect(manualSaran).toEqual([manualRecord])
+    expect(saranRows.every((row) => row.articleId === 50)).toBe(true)
+  })
 })
 
 describe('listPendingArticleIds', () => {
@@ -457,9 +499,9 @@ function makeSaranListItem(
   }
 }
 
-function makeManualSaranListItem(
-  overrides: Partial<ManualSaranListItem> = {},
-): ManualSaranListItem {
+function makeManualSaranRecord(
+  overrides: Partial<ManualSaranRecord> = {},
+): ManualSaranRecord {
   return {
     id: 1000,
     saran: 'Saran manual dari kotak saran.',
@@ -470,7 +512,7 @@ function makeManualSaranListItem(
 
 function createInMemorySaranListRepo(
   initialItems: SaranListItem[] = [],
-  initialManualItems: ManualSaranListItem[] = [],
+  initialManualItems: ManualSaranRecord[] = [],
 ): SaranListRepository {
   return {
     async listManualSaran(query) {
@@ -784,17 +826,17 @@ describe('listSaran', () => {
     const repo = createInMemorySaranListRepo(
       [makeSaranListItem({ id: 1 })],
       [
-        makeManualSaranListItem({
+        makeManualSaranRecord({
           id: 10,
           saran: 'Perlu air bersih di desa.',
           createdAt: new Date('2026-11-15T02:00:00.000Z'),
         }),
-        makeManualSaranListItem({
+        makeManualSaranRecord({
           id: 11,
           saran: 'Air bersih untuk sekolah rusak.',
           createdAt: new Date('2026-11-15T03:00:00.000Z'),
         }),
-        makeManualSaranListItem({
+        makeManualSaranRecord({
           id: 12,
           saran: 'Air bersih untuk sekolah.',
           createdAt: new Date('2026-11-16T02:00:00.000Z'),
@@ -824,11 +866,11 @@ describe('listSaran', () => {
   })
 
   it('paginates manual Saran with the same page size, newest-first order', async () => {
-    const manualItems: ManualSaranListItem[] = Array.from(
+    const manualItems: ManualSaranRecord[] = Array.from(
       { length: 30 },
       (_, index) => {
         const id = index + 1
-        return makeManualSaranListItem({
+        return makeManualSaranRecord({
           id,
           saran: `Manual ${id}`,
           createdAt: new Date(Date.UTC(2026, 10, 1, 0, index, 0)),
@@ -863,5 +905,120 @@ describe('listSaran', () => {
         { repo },
       ),
     ).rejects.toThrow(SaranValidationError)
+  })
+})
+
+describe('createDrizzleSaranRepository', () => {
+  it('replaces Generated Saran in one batched transaction with bulk parent and child inserts', async () => {
+    const processedAt = new Date('2026-12-01T00:00:00Z')
+    const execute = vi.fn().mockResolvedValue({
+      rows: [{ id: 101 }, { id: 102 }],
+    })
+    const batch = vi.fn().mockResolvedValue([])
+
+    const clearQuery = { name: 'clearGeneratedSaran' }
+    const deleteWhere = vi.fn().mockReturnValue(clearQuery)
+    const deleteRows = vi.fn().mockReturnValue({ where: deleteWhere })
+
+    const parentQuery = { name: 'parentInsert' }
+    const parentValues = vi.fn().mockReturnValue(parentQuery)
+    const childQuery = { name: 'childInsert' }
+    const childValues = vi.fn().mockReturnValue(childQuery)
+    const insert = vi
+      .fn()
+      .mockReturnValueOnce({ values: parentValues })
+      .mockReturnValueOnce({ values: childValues })
+
+    const markQuery = { name: 'markArticleCompleted' }
+    const updateWhere = vi.fn().mockReturnValue(markQuery)
+    const updateSet = vi.fn().mockReturnValue({ where: updateWhere })
+    const updateRows = vi.fn().mockReturnValue({ set: updateSet })
+
+    const db = {
+      execute,
+      batch,
+      delete: deleteRows,
+      insert,
+      update: updateRows,
+    } as unknown as Parameters<typeof createDrizzleSaranRepository>[0]
+
+    const repo = createDrizzleSaranRepository(db)
+    const result = await repo.saveCompletedSaran({
+      articleId: 7,
+      items: [
+        { masalah: 'M1', saran: 'S1', buktiKutipan: 'K1', persona: 'P1' },
+        { masalah: 'M2', saran: 'S2', buktiKutipan: 'K2', persona: 'P2' },
+      ],
+      processedAt,
+    })
+
+    // Parent ids are reserved once, before the batched writes.
+    expect(execute).toHaveBeenCalledTimes(1)
+
+    // Only Generated Saran are cleared; the parent Manual Saran rows stay.
+    expect(deleteRows).toHaveBeenCalledTimes(1)
+    expect(deleteRows).toHaveBeenCalledWith(generatedSaran)
+    expect(deleteWhere).toHaveBeenCalledTimes(1)
+
+    expect(insert).toHaveBeenNthCalledWith(1, saran)
+    expect(parentValues).toHaveBeenCalledWith([
+      { id: 101, saran: 'S1', createdAt: processedAt },
+      { id: 102, saran: 'S2', createdAt: processedAt },
+    ])
+
+    expect(insert).toHaveBeenNthCalledWith(2, generatedSaran)
+    expect(childValues).toHaveBeenCalledWith([
+      {
+        saranId: 101,
+        articleId: 7,
+        masalah: 'M1',
+        buktiKutipan: 'K1',
+        persona: 'P1',
+      },
+      {
+        saranId: 102,
+        articleId: 7,
+        masalah: 'M2',
+        buktiKutipan: 'K2',
+        persona: 'P2',
+      },
+    ])
+
+    expect(updateRows).toHaveBeenCalledWith(articles)
+    expect(updateSet).toHaveBeenCalledWith({
+      saranStatus: 'completed',
+      saranError: null,
+      saranProcessedAt: processedAt,
+    })
+
+    // All four writes go through one batched transaction.
+    expect(batch).toHaveBeenCalledTimes(1)
+    expect(batch).toHaveBeenCalledWith([
+      clearQuery,
+      parentQuery,
+      childQuery,
+      markQuery,
+    ])
+
+    expect(result).toEqual([
+      {
+        id: 101,
+        articleId: 7,
+        masalah: 'M1',
+        saran: 'S1',
+        buktiKutipan: 'K1',
+        persona: 'P1',
+        createdAt: processedAt,
+      },
+      {
+        id: 102,
+        articleId: 7,
+        masalah: 'M2',
+        saran: 'S2',
+        buktiKutipan: 'K2',
+        persona: 'P2',
+        createdAt: processedAt,
+      },
+    ])
   })
 })

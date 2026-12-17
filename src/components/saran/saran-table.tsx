@@ -1,3 +1,4 @@
+import type * as React from 'react'
 import { ExternalLink } from 'lucide-react'
 import {
   DataTableShell,
@@ -27,6 +28,19 @@ interface SaranTableProps {
   onPageChange: (page: number) => void
 }
 
+function SaranTextCell({ text }: { text: string }) {
+  return (
+    <td className="min-w-[16rem] whitespace-normal break-words px-4 py-3 text-foreground">
+      {text}
+    </td>
+  )
+}
+
+interface SaranRowModel {
+  id: number
+  cells: React.ReactNode
+}
+
 /**
  * Read-only Saran table for either scope, with empty state and server-side
  * pagination footer.
@@ -37,6 +51,57 @@ export function SaranTable({
   onPageChange,
 }: SaranTableProps) {
   const isManual = saranData.scope === 'manual'
+
+  const rows: SaranRowModel[] =
+    saranData.scope === 'manual'
+      ? saranData.items.map((item) => ({
+          id: item.id,
+          cells: (
+            <>
+              <SaranTextCell text={item.saran} />
+              <td className="whitespace-nowrap px-4 py-3 font-mono text-xs text-muted-foreground">
+                {formatGmt8Timestamp(item.createdAt)}
+              </td>
+            </>
+          ),
+        }))
+      : saranData.items.map((item) => ({
+          id: item.id,
+          cells: (
+            <>
+              <SaranTextCell text={item.saran} />
+              <td className="min-w-[14rem] whitespace-normal break-words px-4 py-3 text-foreground">
+                {item.masalah}
+              </td>
+              <td className="min-w-[14rem] whitespace-normal break-words px-4 py-3 text-muted-foreground italic">
+                {item.articleUrl ? (
+                  <a
+                    href={item.articleUrl}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    className="inline-flex items-start gap-1 text-primary underline-offset-4 hover:underline"
+                  >
+                    <span>{item.buktiKutipan}</span>
+                    <ExternalLink
+                      className="mt-0.5 h-3.5 w-3.5 shrink-0"
+                      aria-hidden="true"
+                    />
+                  </a>
+                ) : (
+                  <span>{item.buktiKutipan}</span>
+                )}
+              </td>
+              <td className="px-4 py-3">
+                <Badge variant="outline" className="whitespace-normal">
+                  {item.persona}
+                </Badge>
+              </td>
+              <td className="px-4 py-3 font-medium text-foreground">
+                {item.feedTitle}
+              </td>
+            </>
+          ),
+        }))
 
   return (
     <>
@@ -49,59 +114,14 @@ export function SaranTable({
         }
         columns={isManual ? MANUAL_SARAN_COLUMNS : GENERATED_SARAN_COLUMNS}
       >
-        {saranData.scope === 'manual'
-          ? saranData.items.map((saran) => (
-              <tr
-                key={saran.id}
-                className="border-b border-border align-top last:border-b-0 hover:bg-muted/30"
-              >
-                <td className="min-w-[16rem] whitespace-normal break-words px-4 py-3 text-foreground">
-                  {saran.saran}
-                </td>
-                <td className="whitespace-nowrap px-4 py-3 font-mono text-xs text-muted-foreground">
-                  {formatGmt8Timestamp(saran.createdAt)}
-                </td>
-              </tr>
-            ))
-          : saranData.items.map((saran) => (
-              <tr
-                key={saran.id}
-                className="border-b border-border align-top last:border-b-0 hover:bg-muted/30"
-              >
-                <td className="min-w-[16rem] whitespace-normal break-words px-4 py-3 text-foreground">
-                  {saran.saran}
-                </td>
-                <td className="min-w-[14rem] whitespace-normal break-words px-4 py-3 text-foreground">
-                  {saran.masalah}
-                </td>
-                <td className="min-w-[14rem] whitespace-normal break-words px-4 py-3 text-muted-foreground italic">
-                  {saran.articleUrl ? (
-                    <a
-                      href={saran.articleUrl}
-                      target="_blank"
-                      rel="noopener noreferrer"
-                      className="inline-flex items-start gap-1 text-primary underline-offset-4 hover:underline"
-                    >
-                      <span>{saran.buktiKutipan}</span>
-                      <ExternalLink
-                        className="mt-0.5 h-3.5 w-3.5 shrink-0"
-                        aria-hidden="true"
-                      />
-                    </a>
-                  ) : (
-                    <span>{saran.buktiKutipan}</span>
-                  )}
-                </td>
-                <td className="px-4 py-3">
-                  <Badge variant="outline" className="whitespace-normal">
-                    {saran.persona}
-                  </Badge>
-                </td>
-                <td className="px-4 py-3 font-medium text-foreground">
-                  {saran.feedTitle}
-                </td>
-              </tr>
-            ))}
+        {rows.map((row) => (
+          <tr
+            key={row.id}
+            className="border-b border-border align-top last:border-b-0 hover:bg-muted/30"
+          >
+            {row.cells}
+          </tr>
+        ))}
       </DataTableShell>
       <PaginationFooter
         page={saranData.page}

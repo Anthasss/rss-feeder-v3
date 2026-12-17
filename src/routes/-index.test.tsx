@@ -248,7 +248,7 @@ describe('DashboardPage', () => {
     expect(screen.getByText(/no fetch runs recorded yet/i)).toBeInTheDocument()
     expect(
       within(screen.getByLabelText(/quick-fetch feeds/i)).getByText(
-        /0 succeeded/i,
+        /no recent fetch runs/i,
       ),
     ).toBeInTheDocument()
   })
