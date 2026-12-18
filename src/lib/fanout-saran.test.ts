@@ -360,54 +360,79 @@ describe('fanoutGenerateSaran', () => {
     })
   })
 
-  it('returns paused without re-listing again when the retry pass hits a rate limit', async () => {
-    const listPendingArticleIds = vi.fn().mockResolvedValue([1])
-    let calls = 0
-    const generate = vi.fn(async () => {
-      calls += 1
-      if (calls === 1) {
+  it('pauses with the rate-limit message when the retry pass hits a rate limit, preserving earlier counts', async () => {
+    const listPendingArticleIds = vi.fn().mockResolvedValue([3])
+    const order: number[] = []
+    const generate = vi.fn(async (articleId: number) => {
+      order.push(articleId)
+      if (articleId === 1) return makeSaranResult(1, 'completed')
+      if (articleId === 2) return makeSaranResult(2, 'no_problem')
+      if (order.filter((id) => id === 3).length === 1) {
         throw new Error('503 UNAVAILABLE: model overloaded')
       }
       throw new Error('429 RESOURCE_EXHAUSTED: Quota exceeded')
     })
 
-    const final = await fanoutGenerateSaran([1], generate, {
+    const final = await fanoutGenerateSaran([1, 2, 3], generate, {
       sleep: async () => {},
       listPendingArticleIds,
     })
 
+    expect(order).toEqual([1, 2, 3, 3])
     expect(listPendingArticleIds).toHaveBeenCalledTimes(1)
-    expect(final.status).toBe('paused_rate_limit')
-    expect(final.total).toBe(1)
-    expect(final.processed).toBe(0)
-    expect(final.remainingCount).toBe(1)
+    expect(final).toEqual({
+      status: 'paused_rate_limit',
+      total: 3,
+      processed: 2,
+      completedCount: 1,
+      noProblemCount: 1,
+      errorCount: 0,
+      remainingCount: 1,
+      currentArticleId: null,
+      rateLimitMessage:
+        'Rate limit reached (429 RESOURCE_EXHAUSTED). Batch generation paused; already-saved Saran are preserved and remaining Articles remain pending.',
+    })
   })
 
-  it('stops without finishing remaining retries when aborted during the retry pass', async () => {
+  it('stops without generating remaining retries when aborted during the retry pass, preserving earlier counts', async () => {
     const controller = new AbortController()
-    const listPendingArticleIds = vi.fn().mockResolvedValue([2])
-    let calls = 0
+    const listPendingArticleIds = vi.fn().mockResolvedValue([3, 4])
+    const order: number[] = []
     const generate = vi.fn(async (articleId: number) => {
-      calls += 1
-      if (calls === 2) {
+      order.push(articleId)
+      if (articleId === 1) return makeSaranResult(1, 'completed')
+      if (articleId === 2) return makeSaranResult(2, 'no_problem')
+      if (order.filter((id) => id === articleId).length === 1) {
         throw new Error('503 UNAVAILABLE: model overloaded')
       }
-      if (calls === 3) {
+      if (articleId === 3) {
         controller.abort()
+        return makeSaranResult(3, 'no_problem')
       }
       return makeSaranResult(articleId, 'completed')
     })
 
-    const final = await fanoutGenerateSaran([1, 2], generate, {
+    const final = await fanoutGenerateSaran([1, 2, 3, 4], generate, {
       sleep: async () => {},
       signal: controller.signal,
       listPendingArticleIds,
     })
 
-    expect(calls).toBe(3)
+    // Article 4 is never retried after the abort.
+    expect(order).toEqual([1, 2, 3, 4, 3])
+    expect(generate).toHaveBeenCalledTimes(5)
     expect(listPendingArticleIds).toHaveBeenCalledTimes(1)
-    expect(final.status).toBe('stopped')
-    expect(final.total).toBe(2)
+    expect(final).toEqual({
+      status: 'stopped',
+      total: 4,
+      processed: 3,
+      completedCount: 1,
+      noProblemCount: 2,
+      errorCount: 0,
+      remainingCount: 1,
+      currentArticleId: null,
+      rateLimitMessage: null,
+    })
   })
 
   it('ends normally when the re-list returns no pending Articles', async () => {
