@@ -28,7 +28,7 @@ interface SaranTableProps {
   saranData: ListSaranResult
   isLoading: boolean
   onPageChange: (page: number) => void
-  onDeleteSaran?: (item: ManualSaranRecord) => void
+  onDeleteSaran: (item: ManualSaranRecord) => void
 }
 
 function SaranTextCell({ text }: { text: string }) {
@@ -73,7 +73,7 @@ export function SaranTable({
                   size="sm"
                   aria-label={`Delete Saran: ${item.saran}`}
                   className="hover:border-destructive hover:text-destructive"
-                  onClick={() => onDeleteSaran?.(item)}
+                  onClick={() => onDeleteSaran(item)}
                 >
                   <Trash2 className="h-3.5 w-3.5" />
                   Delete

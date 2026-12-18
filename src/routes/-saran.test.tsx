@@ -493,6 +493,61 @@ describe('SaranPage', () => {
     expect(mockDeleteSaranFn).not.toHaveBeenCalled()
   })
 
+  it('focuses Cancel when the dialog opens and closes it on Escape without deleting', () => {
+    render(
+      <SaranPage
+        initialSaran={makeManualSaranResult([makeManualSaranItem({ id: 500 })])}
+        scope="manual"
+      />,
+    )
+
+    fireEvent.click(screen.getByRole('button', { name: /^delete saran:/i }))
+    const dialog = screen.getByRole('dialog', { name: /delete saran/i })
+    expect(within(dialog).getByRole('button', { name: /cancel/i })).toHaveFocus()
+
+    fireEvent.keyDown(document, { key: 'Escape' })
+
+    expect(
+      screen.queryByRole('dialog', { name: /delete saran/i }),
+    ).not.toBeInTheDocument()
+    expect(mockDeleteSaranFn).not.toHaveBeenCalled()
+  })
+
+  it('does not close on Escape while a delete is in flight', async () => {
+    let resolveDelete: (value: unknown) => void = () => {}
+    mockDeleteSaranFn.mockReturnValue(
+      new Promise((resolve) => {
+        resolveDelete = resolve
+      }),
+    )
+    mockListSaranFn.mockResolvedValue(makeManualSaranResult([]))
+
+    render(
+      <SaranPage
+        initialSaran={makeManualSaranResult([makeManualSaranItem({ id: 500 })])}
+        scope="manual"
+      />,
+    )
+
+    fireEvent.click(screen.getByRole('button', { name: /^delete saran:/i }))
+    const dialog = screen.getByRole('dialog', { name: /delete saran/i })
+    fireEvent.click(
+      within(dialog).getByRole('button', { name: /delete saran/i }),
+    )
+    await within(dialog).findByRole('button', { name: /deleting/i })
+
+    fireEvent.keyDown(document, { key: 'Escape' })
+
+    expect(screen.getByRole('dialog', { name: /delete saran/i })).toBeInTheDocument()
+
+    resolveDelete({ ok: true, id: 500 })
+    await waitFor(() => {
+      expect(
+        screen.queryByRole('dialog', { name: /delete saran/i }),
+      ).not.toBeInTheDocument()
+    })
+  })
+
   it('deletes the selected Saran and reloads the list with the active filters and updated header count', async () => {
     const initial = makeManualSaranResult(
       [makeManualSaranItem({ id: 500 })],

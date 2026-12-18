@@ -10,10 +10,10 @@ import {
 import { SARAN_PAGE_SIZE } from '@/lib/page-sizes'
 import {
   SARAN_PERSONAS,
+  ManualSaranNotFoundError,
   SaranAlreadyProcessedError,
   SaranNotFoundError,
   SaranRateLimitError,
-  SaranRecordNotFoundError,
   SaranServiceUnavailableError,
   SaranValidationError,
   createDrizzleSaranRepository,
@@ -947,17 +947,17 @@ describe('deleteManualSaran', () => {
     ])
 
     await expect(deleteManualSaran(6, { repo })).rejects.toMatchObject({
-      name: 'SaranRecordNotFoundError',
+      name: 'ManualSaranNotFoundError',
       status: 404,
     })
     expect(rows.has(6)).toBe(true)
   })
 
-  it('throws SaranRecordNotFoundError for an unknown id', async () => {
+  it('throws ManualSaranNotFoundError for an unknown id', async () => {
     const { repo } = createInMemorySaranDeleteRepo([])
 
     await expect(deleteManualSaran(999, { repo })).rejects.toBeInstanceOf(
-      SaranRecordNotFoundError,
+      ManualSaranNotFoundError,
     )
   })
 
