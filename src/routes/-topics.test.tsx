@@ -358,12 +358,12 @@ describe('TopicsPage', () => {
 
     const methodHeadings = screen.getAllByRole('heading', {
       level: 2,
-      name: /^(LDA|LDA \+ GA|Full LLM)$/,
+      name: /^(LDA|LDA \+ GA|Full LLM) \d+ topics?$/,
     })
     expect(methodHeadings.map((heading) => heading.textContent)).toEqual([
-      'LDA',
-      'LDA + GA',
-      'Full LLM',
+      'LDA 2 topics',
+      'LDA + GA 1 topic',
+      'Full LLM 1 topic',
     ])
 
     const ldaSection = screen.getByRole('region', { name: 'LDA topics' })
