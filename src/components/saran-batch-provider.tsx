@@ -113,6 +113,7 @@ export function SaranBatchProvider({
             pacingMs: overrideOptions?.pacingMs ?? pacingMs,
             sleep: sleepRef.current,
             signal: controller.signal,
+            listPendingArticleIds: () => listPendingRef.current(),
             onProgress: (next) => {
               setProgress(next)
             },

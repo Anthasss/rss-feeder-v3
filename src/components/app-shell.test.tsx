@@ -1095,4 +1095,101 @@ describe('ThemeProvider & AppShell', () => {
       screen.queryByRole('region', { name: /saran batch progress/i }),
     ).not.toBeInTheDocument()
   })
+
+  it('retries a 503-failing pending Article after the batch drains and shows full counts', async () => {
+    const listPendingArticleIds = vi.fn().mockResolvedValue([701])
+    const generateArticleSaran = vi
+      .fn()
+      .mockRejectedValueOnce(new Error('503 UNAVAILABLE: model overloaded'))
+      .mockResolvedValueOnce({
+        articleId: 701,
+        status: 'completed',
+        error: null,
+        processedAt: new Date('2026-12-02T00:00:00.000Z'),
+        saran: [],
+      })
+
+    function BatchTrigger() {
+      const { startBatchGeneration } = useSaranBatch()
+      return (
+        <button type="button" onClick={() => void startBatchGeneration()}>
+          Start Batch
+        </button>
+      )
+    }
+
+    render(
+      <ThemeProvider>
+        <SaranBatchProvider
+          pacingMs={0}
+          listPendingArticleIds={listPendingArticleIds}
+          generateArticleSaran={generateArticleSaran}
+        >
+          <AppShell>
+            <BatchTrigger />
+          </AppShell>
+        </SaranBatchProvider>
+      </ThemeProvider>,
+    )
+
+    fireEvent.click(screen.getByRole('button', { name: /start batch/i }))
+
+    await waitFor(() => {
+      const toast = screen.getByRole('region', {
+        name: /saran batch progress/i,
+      })
+      expect(toast).toHaveTextContent(/1\s*\/\s*1/)
+      expect(toast).toHaveTextContent(/1 completed/i)
+      expect(toast).toHaveTextContent(/0 error/i)
+    })
+
+    expect(listPendingArticleIds).toHaveBeenCalledTimes(2)
+    expect(generateArticleSaran).toHaveBeenCalledTimes(2)
+    expect(generateArticleSaran).toHaveBeenNthCalledWith(1, 701)
+    expect(generateArticleSaran).toHaveBeenNthCalledWith(2, 701)
+  })
+
+  it('counts an Article that exhausts its retry in the error segment while the pending list is unchanged', async () => {
+    const listPendingArticleIds = vi.fn().mockResolvedValue([801])
+    const generateArticleSaran = vi
+      .fn()
+      .mockRejectedValue(new Error('503 UNAVAILABLE: model overloaded'))
+
+    function BatchTrigger() {
+      const { startBatchGeneration } = useSaranBatch()
+      return (
+        <button type="button" onClick={() => void startBatchGeneration()}>
+          Start Batch
+        </button>
+      )
+    }
+
+    render(
+      <ThemeProvider>
+        <SaranBatchProvider
+          pacingMs={0}
+          listPendingArticleIds={listPendingArticleIds}
+          generateArticleSaran={generateArticleSaran}
+        >
+          <AppShell>
+            <BatchTrigger />
+          </AppShell>
+        </SaranBatchProvider>
+      </ThemeProvider>,
+    )
+
+    fireEvent.click(screen.getByRole('button', { name: /start batch/i }))
+
+    await waitFor(() => {
+      const toast = screen.getByRole('region', {
+        name: /saran batch progress/i,
+      })
+      expect(toast).toHaveTextContent(/1\s*\/\s*1/)
+      expect(toast).toHaveTextContent(/0 completed/i)
+      expect(toast).toHaveTextContent(/1 error/i)
+    })
+
+    expect(listPendingArticleIds).toHaveBeenCalledTimes(2)
+    expect(generateArticleSaran).toHaveBeenCalledTimes(2)
+  })
 })

@@ -6,6 +6,11 @@ import { isRateLimitError, isServiceUnavailableError } from './rate-limit'
  */
 export const DEFAULT_SARAN_PACING_MS = 4300
 
+/**
+ * One initial attempt plus one retry after the batch drains its first queue.
+ */
+export const MAX_SARAN_ATTEMPTS_PER_ARTICLE = 2
+
 type SaranBatchStatus =
   | 'idle'
   | 'running'
@@ -33,6 +38,12 @@ interface FanoutSaranOptions {
   pacingMs?: number
   sleep?: (ms: number, signal?: AbortSignal) => Promise<void>
   signal?: AbortSignal
+  /**
+   * Re-lists still-pending Article IDs once the initial queue drains. Retries
+   * are limited to IDs from the original run that still have attempts left.
+   * Omit to disable the retry pass (for example in bounded cron runs).
+   */
+  listPendingArticleIds?: () => Promise<number[]>
   onProgress?: (progress: SaranBatchProgress) => void
   onArticleDone?: (
     articleId: number,
@@ -109,12 +120,15 @@ function stopIfAborted(
   return { ...progress }
 }
 
+type ArticleOutcome = 'counted' | 'still_pending' | 'paused_rate_limit'
+
 async function processFanoutArticle(
   articleId: number,
   progress: SaranBatchProgress,
   generateArticleSaran: GenerateSaranInvoker,
   options: FanoutSaranOptions,
-): Promise<'continue' | 'paused_rate_limit'> {
+  isLastAttempt: boolean,
+): Promise<ArticleOutcome> {
   try {
     const result = await generateArticleSaran(articleId)
     if (result.status === 'no_problem') {
@@ -126,7 +140,7 @@ async function processFanoutArticle(
     progress.remainingCount = progress.total - progress.processed
     options.onArticleDone?.(articleId, result)
     emitProgress(progress, options.onProgress)
-    return 'continue'
+    return 'counted'
   } catch (error) {
     if (isRateLimitError(error)) {
       progress.status = 'paused_rate_limit'
@@ -136,34 +150,86 @@ async function processFanoutArticle(
       return 'paused_rate_limit'
     }
 
-    if (!isServiceUnavailableError(error)) {
-      progress.errorCount += 1
-      progress.processed += 1
-      progress.remainingCount = progress.total - progress.processed
+    if (isServiceUnavailableError(error) && !isLastAttempt) {
+      // The Article stays pending in the database; it may be retried once the
+      // initial queue drains, but it is not counted yet.
+      emitProgress(progress, options.onProgress)
+      return 'still_pending'
     }
+
+    // Non-503 errors, and a 503 on the final attempt, close this run's segment
+    // for the Article. The 503 case is display-only: no status is written, so
+    // the Article stays pending for the next run.
+    progress.errorCount += 1
+    progress.processed += 1
+    progress.remainingCount = progress.total - progress.processed
     emitProgress(progress, options.onProgress)
-    return 'continue'
+    return 'counted'
   }
 }
 
-async function waitForPacingAndCheckAbort(
-  idx: number,
-  total: number,
-  pacingMs: number,
-  sleep: (ms: number, signal?: AbortSignal) => Promise<void>,
-  progress: SaranBatchProgress,
-  options: FanoutSaranOptions,
-): Promise<SaranBatchProgress | null> {
-  if (idx >= total - 1 || pacingMs <= 0) {
-    return null
+interface FanoutRunState {
+  progress: SaranBatchProgress
+  options: FanoutSaranOptions
+  generateArticleSaran: GenerateSaranInvoker
+  pacingMs: number
+  sleep: (ms: number, signal?: AbortSignal) => Promise<void>
+  attemptsById: Map<number, number>
+  resolvedIds: Set<number>
+  hasRequested: boolean
+}
+
+type AttemptOutcome = 'continue' | 'stopped' | 'paused_rate_limit'
+
+/**
+ * Runs one paced request for an Article, sharing pacing and attempt bookkeeping
+ * across the initial pass and the retry pass.
+ */
+async function runArticleAttempt(
+  articleId: number,
+  state: FanoutRunState,
+): Promise<AttemptOutcome> {
+  if (stopIfAborted(state.progress, state.options)) {
+    return 'stopped'
   }
-  await sleep(pacingMs, options.signal)
-  return stopIfAborted(progress, options)
+
+  if (state.hasRequested && state.pacingMs > 0) {
+    await state.sleep(state.pacingMs, state.options.signal)
+    if (stopIfAborted(state.progress, state.options)) {
+      return 'stopped'
+    }
+  }
+
+  state.progress.currentArticleId = articleId
+  emitProgress(state.progress, state.options.onProgress)
+
+  const attempt = (state.attemptsById.get(articleId) ?? 0) + 1
+  state.attemptsById.set(articleId, attempt)
+
+  const outcome = await processFanoutArticle(
+    articleId,
+    state.progress,
+    state.generateArticleSaran,
+    state.options,
+    attempt >= MAX_SARAN_ATTEMPTS_PER_ARTICLE,
+  )
+  state.hasRequested = true
+
+  if (outcome === 'paused_rate_limit') {
+    return 'paused_rate_limit'
+  }
+  if (outcome === 'counted') {
+    state.resolvedIds.add(articleId)
+  }
+
+  return stopIfAborted(state.progress, state.options) ? 'stopped' : 'continue'
 }
 
 /**
  * Sequentially processes pending Article IDs one at a time with rate-limit pacing,
- * stopping immediately if Gemini returns 429 / RESOURCE_EXHAUSTED.
+ * stopping immediately if Gemini returns 429 / RESOURCE_EXHAUSTED. When the
+ * initial queue drains, re-listed pending Articles from the same run are retried
+ * once, keeping the displayed total fixed at the initial count.
  */
 export async function fanoutGenerateSaran(
   articleIds: number[],
@@ -180,52 +246,60 @@ export async function fanoutGenerateSaran(
     return empty
   }
 
-  const pacingMs = Math.max(0, options.pacingMs ?? DEFAULT_SARAN_PACING_MS)
-  const sleep = options.sleep ?? defaultSleep
-  const progress = createRunningProgress(articleIds)
+  const state: FanoutRunState = {
+    progress: createRunningProgress(articleIds),
+    options,
+    generateArticleSaran,
+    pacingMs: Math.max(0, options.pacingMs ?? DEFAULT_SARAN_PACING_MS),
+    sleep: options.sleep ?? defaultSleep,
+    attemptsById: new Map(),
+    resolvedIds: new Set(),
+    hasRequested: false,
+  }
 
-  emitProgress(progress, options.onProgress)
+  emitProgress(state.progress, options.onProgress)
 
-  for (let idx = 0; idx < total; idx += 1) {
-    const stoppedBeforeArticle = stopIfAborted(progress, options)
-    if (stoppedBeforeArticle) {
-      return stoppedBeforeArticle
-    }
-
-    const articleId = articleIds[idx]
-    progress.currentArticleId = articleId
-    emitProgress(progress, options.onProgress)
-
-    const outcome = await processFanoutArticle(
-      articleId,
-      progress,
-      generateArticleSaran,
-      options,
-    )
-    if (outcome === 'paused_rate_limit') {
-      return { ...progress }
-    }
-
-    const stoppedAfterArticle = stopIfAborted(progress, options)
-    if (stoppedAfterArticle) {
-      return stoppedAfterArticle
-    }
-
-    const stoppedAfterSleep = await waitForPacingAndCheckAbort(
-      idx,
-      total,
-      pacingMs,
-      sleep,
-      progress,
-      options,
-    )
-    if (stoppedAfterSleep) {
-      return stoppedAfterSleep
+  for (const articleId of articleIds) {
+    const outcome = await runArticleAttempt(articleId, state)
+    if (outcome === 'paused_rate_limit' || outcome === 'stopped') {
+      return { ...state.progress }
     }
   }
 
-  progress.status = 'completed'
-  progress.currentArticleId = null
-  emitProgress(progress, options.onProgress)
-  return { ...progress }
+  if (options.listPendingArticleIds) {
+    const stoppedBeforeRelist = stopIfAborted(state.progress, options)
+    if (stoppedBeforeRelist) {
+      return stoppedBeforeRelist
+    }
+
+    let pendingIds: number[]
+    try {
+      pendingIds = await options.listPendingArticleIds()
+    } catch {
+      pendingIds = []
+    }
+
+    const stoppedAfterRelist = stopIfAborted(state.progress, options)
+    if (stoppedAfterRelist) {
+      return stoppedAfterRelist
+    }
+
+    const initialIds = new Set(articleIds)
+    for (const articleId of pendingIds) {
+      if (!initialIds.has(articleId)) continue
+      if (state.resolvedIds.has(articleId)) continue
+      const attempts = state.attemptsById.get(articleId) ?? 0
+      if (attempts >= MAX_SARAN_ATTEMPTS_PER_ARTICLE) continue
+
+      const outcome = await runArticleAttempt(articleId, state)
+      if (outcome === 'paused_rate_limit' || outcome === 'stopped') {
+        return { ...state.progress }
+      }
+    }
+  }
+
+  state.progress.status = 'completed'
+  state.progress.currentArticleId = null
+  emitProgress(state.progress, options.onProgress)
+  return { ...state.progress }
 }
