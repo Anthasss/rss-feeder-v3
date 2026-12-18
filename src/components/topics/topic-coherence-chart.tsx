@@ -1,4 +1,4 @@
-import { Bar, BarChart, CartesianGrid, XAxis } from 'recharts'
+import { Bar, BarChart, CartesianGrid, XAxis, YAxis } from 'recharts'
 import {
   ChartContainer,
   ChartLegend,
@@ -14,8 +14,8 @@ const chartConfig = {
     label: 'LDA',
     color: 'var(--chart-1)',
   },
-  lda_ga: {
-    label: 'LDA + GA',
+  gain: {
+    label: 'GA gain',
     color: 'var(--chart-2)',
   },
 } satisfies ChartConfig
@@ -23,17 +23,24 @@ const chartConfig = {
 export interface TopicCoherenceRow {
   topic: string
   lda: number | null
+  gain: number | null
+}
+
+interface RawCoherenceRow {
+  topic: string
+  lda: number | null
   lda_ga: number | null
 }
 
 /**
- * Builds one row per topic index with the LDA and LDA + GA coherence (CV)
- * scores. Topic methods other than LDA and LDA + GA are ignored.
+ * Builds one row per topic index with the LDA coherence (CV) score and the
+ * gain from GA over it, so the stacked bar totals the LDA + GA score. Topic
+ * methods other than LDA and LDA + GA are ignored.
  */
 export function buildTopicCoherenceData(
   topics: Topic[],
 ): TopicCoherenceRow[] {
-  const rowsByIndex = new Map<number, TopicCoherenceRow>()
+  const rowsByIndex = new Map<number, RawCoherenceRow>()
 
   for (const topic of topics) {
     if (topic.method !== 'lda' && topic.method !== 'lda_ga') {
@@ -45,13 +52,24 @@ export function buildTopicCoherenceData(
       lda: null,
       lda_ga: null,
     }
-    row[topic.method] = topic.coherenceScore
+    if (topic.method === 'lda') {
+      row.lda = topic.coherenceScore
+    } else {
+      row.lda_ga = topic.coherenceScore
+    }
     rowsByIndex.set(topic.topicIndex, row)
   }
 
   return [...rowsByIndex.entries()]
     .sort(([a], [b]) => a - b)
-    .map(([, row]) => row)
+    .map(([, row]) => ({
+      topic: row.topic,
+      lda: row.lda,
+      gain:
+        row.lda_ga === null
+          ? null
+          : row.lda_ga - (row.lda ?? 0),
+    }))
 }
 
 function formatCoherence(value: unknown): string {
@@ -61,7 +79,7 @@ function formatCoherence(value: unknown): string {
 export function TopicCoherenceChart({ topics }: { topics: Topic[] }) {
   const rows = buildTopicCoherenceData(topics)
   const hasScores = rows.some(
-    (row) => row.lda !== null || row.lda_ga !== null,
+    (row) => row.lda !== null || row.gain !== null,
   )
 
   return (
@@ -83,12 +101,13 @@ export function TopicCoherenceChart({ topics }: { topics: Topic[] }) {
       ) : (
         <ChartContainer
           config={chartConfig}
-          aria-label="Stacked bar chart comparing LDA and LDA + GA coherence per topic"
+          aria-label="Stacked bar chart of LDA coherence with the GA gain on top per topic"
           className="aspect-auto h-[240px] w-full"
         >
           <BarChart
             accessibilityLayer
             data={rows}
+            stackOffset="sign"
             margin={{ top: 8, right: 4, left: 4 }}
           >
             <CartesianGrid vertical={false} />
@@ -99,29 +118,57 @@ export function TopicCoherenceChart({ topics }: { topics: Topic[] }) {
               tickMargin={8}
               interval="preserveStartEnd"
             />
+            <YAxis
+              tickLine={false}
+              axisLine={false}
+              tickMargin={8}
+              width={40}
+            />
             <ChartTooltip
               content={
                 <ChartTooltipContent
-                  formatter={(value, name) => (
-                    <div className="flex w-full items-center justify-between gap-2">
-                      <span className="text-muted-foreground">
-                        {chartConfig[name as keyof typeof chartConfig]
-                          ?.label ?? name}
-                      </span>
-                      <span className="font-mono font-medium tabular-nums text-foreground">
-                        {formatCoherence(value)}
-                      </span>
-                    </div>
-                  )}
+                  formatter={(value, name, item) => {
+                    const row = item?.payload as
+                      | TopicCoherenceRow
+                      | undefined
+                    const total =
+                      name === 'gain' && typeof value === 'number'
+                        ? (row?.lda ?? 0) + value
+                        : null
+
+                    return (
+                      <div className="grid gap-1">
+                        <div className="flex w-full items-center justify-between gap-2">
+                          <span className="text-muted-foreground">
+                            {chartConfig[name as keyof typeof chartConfig]
+                              ?.label ?? name}
+                          </span>
+                          <span className="font-mono font-medium tabular-nums text-foreground">
+                            {formatCoherence(value)}
+                          </span>
+                        </div>
+                        {total !== null && (
+                          <div className="flex w-full items-center justify-between gap-2">
+                            <span className="text-muted-foreground">
+                              LDA + GA
+                            </span>
+                            <span className="font-mono font-medium tabular-nums text-foreground">
+                              {formatCoherence(total)}
+                            </span>
+                          </div>
+                        )}
+                      </div>
+                    )
+                  }}
                 />
               }
             />
             <ChartLegend content={<ChartLegendContent />} />
             <Bar dataKey="lda" stackId="cv" fill="var(--color-lda)" />
             <Bar
-              dataKey="lda_ga"
+              dataKey="gain"
               stackId="cv"
-              fill="var(--color-lda_ga)"
+              fill="var(--color-gain)"
               radius={[2, 2, 0, 0]}
             />
           </BarChart>

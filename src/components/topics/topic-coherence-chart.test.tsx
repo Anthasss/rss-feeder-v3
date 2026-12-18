@@ -18,7 +18,7 @@ function makeTopic(overrides: Partial<Topic> = {}): Topic {
 }
 
 describe('buildTopicCoherenceData', () => {
-  it('groups LDA and LDA + GA scores by topic index in ascending order', () => {
+  it('groups LDA scores and GA gains by topic index in ascending order', () => {
     const rows = buildTopicCoherenceData([
       makeTopic({ id: 1, method: 'lda', topicIndex: 2, coherenceScore: 0.2 }),
       makeTopic({ id: 2, method: 'lda_ga', topicIndex: 1, coherenceScore: 0.6 }),
@@ -26,8 +26,8 @@ describe('buildTopicCoherenceData', () => {
     ])
 
     expect(rows).toEqual([
-      { topic: 'T1', lda: 0.4, lda_ga: 0.6 },
-      { topic: 'T2', lda: 0.2, lda_ga: null },
+      { topic: 'T1', lda: 0.4, gain: expect.closeTo(0.2) },
+      { topic: 'T2', lda: 0.2, gain: null },
     ])
   })
 
@@ -42,7 +42,24 @@ describe('buildTopicCoherenceData', () => {
       makeTopic({ id: 2, method: 'lda', topicIndex: 1, coherenceScore: null }),
     ])
 
-    expect(rows).toEqual([{ topic: 'T1', lda: null, lda_ga: null }])
+    expect(rows).toEqual([{ topic: 'T1', lda: null, gain: null }])
+  })
+
+  it('uses the LDA + GA score as the gain when LDA is missing', () => {
+    const rows = buildTopicCoherenceData([
+      makeTopic({ method: 'lda_ga', topicIndex: 1, coherenceScore: 0.6 }),
+    ])
+
+    expect(rows).toEqual([{ topic: 'T1', lda: null, gain: 0.6 }])
+  })
+
+  it('keeps a negative gain when LDA + GA scores lower than LDA', () => {
+    const rows = buildTopicCoherenceData([
+      makeTopic({ id: 1, method: 'lda', topicIndex: 1, coherenceScore: 0.5 }),
+      makeTopic({ id: 2, method: 'lda_ga', topicIndex: 1, coherenceScore: 0.4 }),
+    ])
+
+    expect(rows[0].gain).toBeCloseTo(-0.1)
   })
 
   it('returns an empty list when no LDA or LDA + GA topics exist', () => {
