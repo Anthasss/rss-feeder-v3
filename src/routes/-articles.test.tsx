@@ -819,7 +819,9 @@ describe('ArticlesPage', () => {
     fireEvent.click(screen.getByRole('button', { name: /generate saran/i }))
 
     await waitFor(() => {
-      expect(mockListPendingSaranArticleIdsFn).toHaveBeenCalledTimes(1)
+      // Once for the initial queue, once when it drains to look for retryable
+      // still-pending Articles.
+      expect(mockListPendingSaranArticleIdsFn).toHaveBeenCalledTimes(2)
       expect(mockGenerateArticleSaranFn).toHaveBeenCalledTimes(3)
     })
 
