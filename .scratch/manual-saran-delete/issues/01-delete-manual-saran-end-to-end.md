@@ -4,7 +4,7 @@
 
 **Blocked by:** None (can start immediately)
 
-**Status:** ready-for-agent
+**Status:** done
 
 - [ ] Manual scope rows show a Delete action; Generated scope rows do not.
 - [ ] Delete opens a confirmation dialog showing the Saran text and a permanent-deletion warning; Cancel closes it without changes.

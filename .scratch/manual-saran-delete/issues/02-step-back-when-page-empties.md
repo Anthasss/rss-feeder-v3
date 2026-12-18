@@ -4,7 +4,7 @@
 
 **Blocked by:** 01
 
-**Status:** ready-for-agent
+**Status:** done
 
 - [ ] Deleting the only row on a page greater than 1 loads the previous page.
 - [ ] Deleting a row while other rows remain on the page reloads the same page.
