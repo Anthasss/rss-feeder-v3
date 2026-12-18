@@ -120,17 +120,70 @@ function stopIfAborted(
   return { ...progress }
 }
 
-type ArticleOutcome = 'counted' | 'still_pending' | 'paused_rate_limit'
+/** Per-Article bookkeeping for one run: attempts made and whether it is closed out. */
+interface ArticleRunRecord {
+  attempts: number
+  /** True once the Article has exactly one counted outcome for this run. */
+  settled: boolean
+}
+
+interface FanoutRunState {
+  progress: SaranBatchProgress
+  options: FanoutSaranOptions
+  generateArticleSaran: GenerateSaranInvoker
+  pacingMs: number
+  sleep: (ms: number, signal?: AbortSignal) => Promise<void>
+  articles: Map<number, ArticleRunRecord>
+  hasRequested: boolean
+}
+
+/** What one paced attempt means for the pass that is running it. */
+type AttemptOutcome = 'continue' | 'stopped' | 'paused_rate_limit'
+
+function recordFor(
+  state: FanoutRunState,
+  articleId: number,
+): ArticleRunRecord {
+  let record = state.articles.get(articleId)
+  if (!record) {
+    record = { attempts: 0, settled: false }
+    state.articles.set(articleId, record)
+  }
+  return record
+}
+
+function hasAttemptLeft(state: FanoutRunState, articleId: number): boolean {
+  return (
+    recordFor(state, articleId).attempts < MAX_SARAN_ATTEMPTS_PER_ARTICLE
+  )
+}
+
+/**
+ * Closes one segment for an Article that has no counted outcome yet. The error
+ * segment is display-only: no database status is written, so a still-pending
+ * Article stays pending for the next run.
+ */
+function settleArticle(state: FanoutRunState, articleId: number): boolean {
+  const record = recordFor(state, articleId)
+  if (record.settled) {
+    return false
+  }
+  record.settled = true
+  state.progress.errorCount += 1
+  state.progress.processed += 1
+  state.progress.remainingCount =
+    state.progress.total - state.progress.processed
+  return true
+}
 
 async function processFanoutArticle(
   articleId: number,
-  progress: SaranBatchProgress,
-  generateArticleSaran: GenerateSaranInvoker,
-  options: FanoutSaranOptions,
+  state: FanoutRunState,
   isLastAttempt: boolean,
-): Promise<ArticleOutcome> {
+): Promise<AttemptOutcome> {
+  const { progress, options } = state
   try {
-    const result = await generateArticleSaran(articleId)
+    const result = await state.generateArticleSaran(articleId)
     if (result.status === 'no_problem') {
       progress.noProblemCount += 1
     } else {
@@ -138,9 +191,10 @@ async function processFanoutArticle(
     }
     progress.processed += 1
     progress.remainingCount = progress.total - progress.processed
+    recordFor(state, articleId).settled = true
     options.onArticleDone?.(articleId, result)
     emitProgress(progress, options.onProgress)
-    return 'counted'
+    return 'continue'
   } catch (error) {
     if (isRateLimitError(error)) {
       progress.status = 'paused_rate_limit'
@@ -154,32 +208,17 @@ async function processFanoutArticle(
       // The Article stays pending in the database; it may be retried once the
       // initial queue drains, but it is not counted yet.
       emitProgress(progress, options.onProgress)
-      return 'still_pending'
+      return 'continue'
     }
 
     // Non-503 errors, and a 503 on the final attempt, close this run's segment
     // for the Article. The 503 case is display-only: no status is written, so
     // the Article stays pending for the next run.
-    progress.errorCount += 1
-    progress.processed += 1
-    progress.remainingCount = progress.total - progress.processed
+    settleArticle(state, articleId)
     emitProgress(progress, options.onProgress)
-    return 'counted'
+    return 'continue'
   }
 }
-
-interface FanoutRunState {
-  progress: SaranBatchProgress
-  options: FanoutSaranOptions
-  generateArticleSaran: GenerateSaranInvoker
-  pacingMs: number
-  sleep: (ms: number, signal?: AbortSignal) => Promise<void>
-  attemptsById: Map<number, number>
-  resolvedIds: Set<number>
-  hasRequested: boolean
-}
-
-type AttemptOutcome = 'continue' | 'stopped' | 'paused_rate_limit'
 
 /**
  * Runs one paced request for an Article, sharing pacing and attempt bookkeeping
@@ -203,26 +242,58 @@ async function runArticleAttempt(
   state.progress.currentArticleId = articleId
   emitProgress(state.progress, state.options.onProgress)
 
-  const attempt = (state.attemptsById.get(articleId) ?? 0) + 1
-  state.attemptsById.set(articleId, attempt)
+  recordFor(state, articleId).attempts += 1
+  const isLastAttempt = !hasAttemptLeft(state, articleId)
 
-  const outcome = await processFanoutArticle(
-    articleId,
-    state.progress,
-    state.generateArticleSaran,
-    state.options,
-    attempt >= MAX_SARAN_ATTEMPTS_PER_ARTICLE,
-  )
+  const outcome = await processFanoutArticle(articleId, state, isLastAttempt)
   state.hasRequested = true
 
   if (outcome === 'paused_rate_limit') {
     return 'paused_rate_limit'
   }
-  if (outcome === 'counted') {
-    state.resolvedIds.add(articleId)
-  }
 
   return stopIfAborted(state.progress, state.options) ? 'stopped' : 'continue'
+}
+
+/**
+ * Drains an ordered list of IDs with the shared attempt runner. Returns the
+ * progress snapshot when the pass is stopped or paused, or null when it drains.
+ */
+async function runAttempts(
+  articleIds: Iterable<number>,
+  state: FanoutRunState,
+  shouldAttempt: (articleId: number) => boolean = () => true,
+): Promise<SaranBatchProgress | null> {
+  for (const articleId of articleIds) {
+    if (!shouldAttempt(articleId)) {
+      continue
+    }
+    const outcome = await runArticleAttempt(articleId, state)
+    if (outcome === 'paused_rate_limit' || outcome === 'stopped') {
+      return { ...state.progress }
+    }
+  }
+  return null
+}
+
+/**
+ * Closes out any original Article that never received a counted outcome, so a
+ * completed run always has segment counts that sum to the fixed total. This is
+ * display-only; the database status is untouched.
+ */
+function settleRunRemainder(
+  state: FanoutRunState,
+  articleIds: number[],
+): void {
+  let changed = false
+  for (const articleId of articleIds) {
+    if (settleArticle(state, articleId)) {
+      changed = true
+    }
+  }
+  if (changed) {
+    emitProgress(state.progress, state.options.onProgress)
+  }
 }
 
 /**
@@ -252,18 +323,15 @@ export async function fanoutGenerateSaran(
     generateArticleSaran,
     pacingMs: Math.max(0, options.pacingMs ?? DEFAULT_SARAN_PACING_MS),
     sleep: options.sleep ?? defaultSleep,
-    attemptsById: new Map(),
-    resolvedIds: new Set(),
+    articles: new Map(),
     hasRequested: false,
   }
 
   emitProgress(state.progress, options.onProgress)
 
-  for (const articleId of articleIds) {
-    const outcome = await runArticleAttempt(articleId, state)
-    if (outcome === 'paused_rate_limit' || outcome === 'stopped') {
-      return { ...state.progress }
-    }
+  const haltedInInitialPass = await runAttempts(articleIds, state)
+  if (haltedInInitialPass) {
+    return haltedInInitialPass
   }
 
   if (options.listPendingArticleIds) {
@@ -285,17 +353,19 @@ export async function fanoutGenerateSaran(
     }
 
     const initialIds = new Set(articleIds)
-    for (const articleId of pendingIds) {
-      if (!initialIds.has(articleId)) continue
-      if (state.resolvedIds.has(articleId)) continue
-      const attempts = state.attemptsById.get(articleId) ?? 0
-      if (attempts >= MAX_SARAN_ATTEMPTS_PER_ARTICLE) continue
-
-      const outcome = await runArticleAttempt(articleId, state)
-      if (outcome === 'paused_rate_limit' || outcome === 'stopped') {
-        return { ...state.progress }
-      }
+    const haltedInRetryPass = await runAttempts(
+      pendingIds,
+      state,
+      (articleId) =>
+        initialIds.has(articleId) &&
+        !recordFor(state, articleId).settled &&
+        hasAttemptLeft(state, articleId),
+    )
+    if (haltedInRetryPass) {
+      return haltedInRetryPass
     }
+
+    settleRunRemainder(state, articleIds)
   }
 
   state.progress.status = 'completed'

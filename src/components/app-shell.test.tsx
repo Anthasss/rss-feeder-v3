@@ -97,6 +97,32 @@ function DashboardToastHarness({
   )
 }
 
+function BatchTrigger() {
+  const { startBatchGeneration } = useSaranBatch()
+  return (
+    <button type="button" onClick={() => void startBatchGeneration()}>
+      Start Batch
+    </button>
+  )
+}
+
+type SaranBatchProviderProps = Omit<
+  React.ComponentProps<typeof SaranBatchProvider>,
+  'children'
+>
+
+function renderBatch(props: SaranBatchProviderProps) {
+  return render(
+    <ThemeProvider>
+      <SaranBatchProvider pacingMs={0} {...props}>
+        <AppShell>
+          <BatchTrigger />
+        </AppShell>
+      </SaranBatchProvider>
+    </ThemeProvider>,
+  )
+}
+
 describe('ThemeProvider & AppShell', () => {
   beforeEach(() => {
     mockRouterState = {
@@ -1109,28 +1135,7 @@ describe('ThemeProvider & AppShell', () => {
         saran: [],
       })
 
-    function BatchTrigger() {
-      const { startBatchGeneration } = useSaranBatch()
-      return (
-        <button type="button" onClick={() => void startBatchGeneration()}>
-          Start Batch
-        </button>
-      )
-    }
-
-    render(
-      <ThemeProvider>
-        <SaranBatchProvider
-          pacingMs={0}
-          listPendingArticleIds={listPendingArticleIds}
-          generateArticleSaran={generateArticleSaran}
-        >
-          <AppShell>
-            <BatchTrigger />
-          </AppShell>
-        </SaranBatchProvider>
-      </ThemeProvider>,
-    )
+    renderBatch({ listPendingArticleIds, generateArticleSaran })
 
     fireEvent.click(screen.getByRole('button', { name: /start batch/i }))
 
@@ -1155,28 +1160,7 @@ describe('ThemeProvider & AppShell', () => {
       .fn()
       .mockRejectedValue(new Error('503 UNAVAILABLE: model overloaded'))
 
-    function BatchTrigger() {
-      const { startBatchGeneration } = useSaranBatch()
-      return (
-        <button type="button" onClick={() => void startBatchGeneration()}>
-          Start Batch
-        </button>
-      )
-    }
-
-    render(
-      <ThemeProvider>
-        <SaranBatchProvider
-          pacingMs={0}
-          listPendingArticleIds={listPendingArticleIds}
-          generateArticleSaran={generateArticleSaran}
-        >
-          <AppShell>
-            <BatchTrigger />
-          </AppShell>
-        </SaranBatchProvider>
-      </ThemeProvider>,
-    )
+    renderBatch({ listPendingArticleIds, generateArticleSaran })
 
     fireEvent.click(screen.getByRole('button', { name: /start batch/i }))
 
