@@ -23,6 +23,11 @@
   --border: #d6d3d1;
   --input: #d6d3d1;
   --ring: #eab308;
+  --chart-1: #eab308;
+  --chart-2: #78716c;
+  --chart-3: #d97706;
+  --chart-4: #a8a29e;
+  --chart-5: #44403c;
 }
 
 .dark {
@@ -46,6 +51,11 @@
   --border: #292524;
   --input: #44403c;
   --ring: #facc15;
+  --chart-1: #facc15;
+  --chart-2: #a8a29e;
+  --chart-3: #fbbf24;
+  --chart-4: #d6d3d1;
+  --chart-5: #78716c;
 }
 
 @theme inline {
@@ -72,6 +82,11 @@
   --color-border: var(--border);
   --color-input: var(--input);
   --color-ring: var(--ring);
+  --color-chart-1: var(--chart-1);
+  --color-chart-2: var(--chart-2);
+  --color-chart-3: var(--chart-3);
+  --color-chart-4: var(--chart-4);
+  --color-chart-5: var(--chart-5);
 }
 
 @layer base {
