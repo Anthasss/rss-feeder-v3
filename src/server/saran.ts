@@ -2,8 +2,10 @@ import { createServerFn } from '@tanstack/react-start'
 import { authMiddleware } from './auth'
 import {
   SaranValidationError,
+  createDrizzleSaranDeleteRepository,
   createDrizzleSaranListRepository,
   createDrizzleSaranRepository,
+  deleteManualSaran,
   generateSaranForArticle,
   listSaran,
   listSaranPersonas,
@@ -82,5 +84,30 @@ export const generateArticleSaranFn = createServerFn({ method: 'POST' })
   .handler(async ({ data }) => {
     return generateSaranForArticle(data, {
       repo: createDrizzleSaranRepository(),
+    })
+  })
+
+interface DeleteSaranInput {
+  id: number
+}
+
+export const deleteSaranFn = createServerFn({ method: 'POST' })
+  .middleware([authMiddleware])
+  .validator((data: DeleteSaranInput) => {
+    if (!data || typeof data !== 'object') {
+      throw new SaranValidationError('Invalid Saran delete payload.')
+    }
+    if (
+      typeof data.id !== 'number' ||
+      !Number.isInteger(data.id) ||
+      data.id <= 0
+    ) {
+      throw new SaranValidationError('Saran id must be a positive integer.')
+    }
+    return { id: data.id }
+  })
+  .handler(async ({ data }) => {
+    return deleteManualSaran(data.id, {
+      repo: createDrizzleSaranDeleteRepository(),
     })
   })
