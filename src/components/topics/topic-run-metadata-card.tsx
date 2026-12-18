@@ -4,6 +4,7 @@ import {
   CardHeader,
   CardTitle,
 } from '@/components/ui/card'
+import { TopicCoherenceChart } from '@/components/topics/topic-coherence-chart'
 import { formatGmt8Timestamp } from '@/lib/date-time'
 import { cn } from '@/lib/utils'
 import type { TopicRunDetail } from '@/server/topic-runs-core'
@@ -99,6 +100,8 @@ export function TopicRunMetadataCard({ run, hideHeader = false }: TopicRunMetada
           <MetadataItem label="Top words" value={String(run.nTopWords)} />
           <MetadataItem label="LLM model" value={run.llmModel} />
         </dl>
+
+        <TopicCoherenceChart topics={run.topics} />
 
         <section
           aria-labelledby="topic-run-hyperparameters"
