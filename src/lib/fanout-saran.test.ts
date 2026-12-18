@@ -316,6 +316,7 @@ describe('fanoutGenerateSaran', () => {
     })
 
     expect(generate).toHaveBeenCalledTimes(3)
+    expect(generate.mock.calls.filter(([id]) => id === 2)).toHaveLength(2)
     expect(final).toEqual({
       status: 'completed',
       total: 2,
@@ -327,6 +328,102 @@ describe('fanoutGenerateSaran', () => {
       currentArticleId: null,
       rateLimitMessage: null,
     })
+    // The capped Article closes exactly one segment, so the segments still add
+    // up to the fixed total instead of leaving the bar short.
+    expect(
+      final.completedCount + final.noProblemCount + final.errorCount,
+    ).toBe(final.total)
+    expect(final.processed).toBe(final.total)
+    expect(final.remainingCount).toBe(0)
+  })
+
+  it('counts a capped Article once even when the re-list repeats it', async () => {
+    const listPendingArticleIds = vi.fn().mockResolvedValue([2, 2])
+    const generate = vi.fn(async (articleId: number) => {
+      if (articleId === 2) {
+        throw new Error('503 UNAVAILABLE: model overloaded')
+      }
+      return makeSaranResult(articleId, 'completed')
+    })
+
+    const final = await fanoutGenerateSaran([2], generate, {
+      sleep: async () => {},
+      listPendingArticleIds,
+    })
+
+    expect(generate).toHaveBeenCalledTimes(2)
+    expect(final).toEqual({
+      status: 'completed',
+      total: 1,
+      processed: 1,
+      completedCount: 0,
+      noProblemCount: 0,
+      errorCount: 1,
+      remainingCount: 0,
+      currentArticleId: null,
+      rateLimitMessage: null,
+    })
+  })
+
+  it('closes every segment when several Articles exhaust their retry', async () => {
+    const listPendingArticleIds = vi.fn().mockResolvedValue([2, 3])
+    const generate = vi.fn(async (articleId: number) => {
+      if (articleId === 2 || articleId === 3) {
+        throw new Error('503 UNAVAILABLE: model overloaded')
+      }
+      return makeSaranResult(articleId, 'completed')
+    })
+
+    const final = await fanoutGenerateSaran([1, 2, 3], generate, {
+      sleep: async () => {},
+      listPendingArticleIds,
+    })
+
+    expect(final).toEqual({
+      status: 'completed',
+      total: 3,
+      processed: 3,
+      completedCount: 1,
+      noProblemCount: 0,
+      errorCount: 2,
+      remainingCount: 0,
+      currentArticleId: null,
+      rateLimitMessage: null,
+    })
+    expect(
+      final.completedCount + final.noProblemCount + final.errorCount,
+    ).toBe(final.total)
+  })
+
+  it('leaves a capped Article pending so a later run still picks it up', async () => {
+    // Mirrors the database contract: a 503 never removes the Article from the
+    // pending set, while a success does.
+    const pending = new Set<number>([2])
+    const listPendingArticleIds = vi.fn(async () => [...pending])
+    const generate = vi.fn(async () => {
+      throw new Error('503 UNAVAILABLE: model overloaded')
+    })
+
+    const first = await fanoutGenerateSaran([2], generate, {
+      sleep: async () => {},
+      listPendingArticleIds,
+    })
+
+    expect(first.errorCount).toBe(1)
+    expect(pending.has(2)).toBe(true)
+
+    const second = await fanoutGenerateSaran(
+      await listPendingArticleIds(),
+      generate,
+      {
+        sleep: async () => {},
+        listPendingArticleIds,
+      },
+    )
+
+    expect(second.total).toBe(1)
+    expect(second.errorCount).toBe(1)
+    expect(generate).toHaveBeenCalledTimes(4)
   })
 
   it('ignores re-listed pending Articles outside the original set', async () => {

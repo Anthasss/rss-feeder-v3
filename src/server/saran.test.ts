@@ -398,6 +398,28 @@ describe('generateSaranForArticle', () => {
     expect(articles.get(43)?.saranProcessedAt).toBeNull()
   })
 
+  it('writes no status across two 503 attempts on a pending Article, keeping it pending and listed', async () => {
+    const article = makeArticle({ id: 45, url: null })
+    const { repo, articles } = createInMemorySaranRepo([article])
+    const markStatus = vi.spyOn(repo, 'markArticleSaranStatus')
+    const generateSaran = vi.fn(async () => {
+      throw new Error('503 UNAVAILABLE: model overloaded')
+    })
+
+    for (let attempt = 0; attempt < 2; attempt += 1) {
+      await expect(
+        generateSaranForArticle({ articleId: 45 }, { repo, generateSaran }),
+      ).rejects.toThrow(SaranServiceUnavailableError)
+    }
+
+    expect(generateSaran).toHaveBeenCalledTimes(2)
+    expect(markStatus).not.toHaveBeenCalled()
+    expect(articles.get(45)?.saranStatus).toBe('pending')
+    expect(articles.get(45)?.saranError).toBeNull()
+    expect(articles.get(45)?.saranProcessedAt).toBeNull()
+    await expect(repo.listPendingArticleIds()).resolves.toContain(45)
+  })
+
   it('resets a retried error Article to pending with cleared error metadata when hitting 503', async () => {
     const errored = makeArticle({
       id: 44,
