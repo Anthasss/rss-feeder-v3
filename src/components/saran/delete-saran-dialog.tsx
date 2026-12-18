@@ -22,11 +22,25 @@ export function DeleteSaranDialog({
 }: DeleteSaranDialogProps) {
   const [error, setError] = React.useState<string | null>(null)
   const [isDeleting, setIsDeleting] = React.useState(false)
+  const cancelButtonRef = React.useRef<HTMLButtonElement>(null)
 
   React.useEffect(() => {
     if (!saran) return
     setError(null)
+    cancelButtonRef.current?.focus()
   }, [saran])
+
+  React.useEffect(() => {
+    if (!saran) return
+    function handleKeyDown(event: KeyboardEvent) {
+      if (event.key !== 'Escape' || isDeleting) return
+      event.preventDefault()
+      setError(null)
+      onClose()
+    }
+    document.addEventListener('keydown', handleKeyDown)
+    return () => document.removeEventListener('keydown', handleKeyDown)
+  }, [saran, isDeleting, onClose])
 
   function handleClose() {
     if (isDeleting) return
@@ -87,6 +101,7 @@ export function DeleteSaranDialog({
 
         <div className="flex items-center justify-end gap-2 border-t border-border pt-4">
           <Button
+            ref={cancelButtonRef}
             type="button"
             variant="outline"
             onClick={handleClose}

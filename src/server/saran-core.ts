@@ -212,12 +212,12 @@ export class SaranAlreadyProcessedError extends Error {
   }
 }
 
-export class SaranRecordNotFoundError extends Error {
+export class ManualSaranNotFoundError extends Error {
   readonly status = 404
 
   constructor(id: number) {
-    super(`Saran ${id} was not found.`)
-    this.name = 'SaranRecordNotFoundError'
+    super(`Manual Saran ${id} was not found.`)
+    this.name = 'ManualSaranNotFoundError'
   }
 }
 
@@ -1173,7 +1173,7 @@ export async function deleteManualSaran(
 
   const deleted = await deps.repo.deleteManualSaran(id)
   if (!deleted) {
-    throw new SaranRecordNotFoundError(id)
+    throw new ManualSaranNotFoundError(id)
   }
 
   return { ok: true, id }
