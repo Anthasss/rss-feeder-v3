@@ -4,7 +4,7 @@
 
 **Blocked by:** 01: Retry still-pending Articles after the batch drains
 
-**Status:** ready-for-agent
+**Status:** done
 
 - [ ] Two consecutive 503s on the same Article produce exactly one error segment entry, never a duplicate.
 - [ ] The segment counts sum to the fixed total at the end of the run.

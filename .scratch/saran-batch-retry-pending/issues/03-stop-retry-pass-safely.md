@@ -4,7 +4,7 @@
 
 **Blocked by:** 01: Retry still-pending Articles after the batch drains
 
-**Status:** ready-for-agent
+**Status:** done
 
 - [ ] Rate limit during retry sets the paused state and shows the existing rate-limit message.
 - [ ] Abort during retry sets the stopped state and sends no further generation calls.

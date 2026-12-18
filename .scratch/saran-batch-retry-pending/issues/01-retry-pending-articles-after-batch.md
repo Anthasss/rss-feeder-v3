@@ -4,7 +4,7 @@
 
 **Blocked by:** None (can start immediately)
 
-**Status:** ready-for-agent
+**Status:** done
 
 - [ ] A transient 503 on an Article is retried once after re-listing and can complete successfully.
 - [ ] The progress total never changes during the run.
