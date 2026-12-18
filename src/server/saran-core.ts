@@ -8,6 +8,7 @@ import {
   ilike,
   isNull,
   lte,
+  notExists,
   or,
   sql,
   type SQL,
@@ -208,6 +209,15 @@ export class SaranAlreadyProcessedError extends Error {
   constructor(articleId: number, status: SaranStatus) {
     super(`Article ${articleId} has already been processed (${status}).`)
     this.name = 'SaranAlreadyProcessedError'
+  }
+}
+
+export class SaranRecordNotFoundError extends Error {
+  readonly status = 404
+
+  constructor(id: number) {
+    super(`Saran ${id} was not found.`)
+    this.name = 'SaranRecordNotFoundError'
   }
 }
 
@@ -1110,4 +1120,61 @@ export async function listSaran(
     items,
     ...toSaranListPage(totalCount, page),
   }
+}
+
+export interface SaranDeleteRepository {
+  deleteManualSaran: (id: number) => Promise<boolean>
+}
+
+interface SaranDeleteDeps {
+  repo: SaranDeleteRepository
+}
+
+/**
+ * Deletes a Saran only when it has no Generated Saran metadata. The manual-only
+ * guard lives in the DELETE statement itself, so a Generated Saran can never be
+ * removed even if the id is submitted directly.
+ */
+export function createDrizzleSaranDeleteRepository(
+  db = getDb(),
+): SaranDeleteRepository {
+  return {
+    async deleteManualSaran(id) {
+      const deleted = await db
+        .delete(saran)
+        .where(
+          and(
+            eq(saran.id, id),
+            notExists(
+              db
+                .select({ saranId: generatedSaran.saranId })
+                .from(generatedSaran)
+                .where(eq(generatedSaran.saranId, id)),
+            ),
+          ),
+        )
+        .returning({ id: saran.id })
+      return deleted.length > 0
+    },
+  }
+}
+
+/**
+ * Permanently deletes a Manual Saran, rejecting invalid ids with a validation
+ * error and unknown or Generated Saran ids with a not-found error.
+ */
+export async function deleteManualSaran(
+  id: number,
+  deps: SaranDeleteDeps,
+): Promise<{ ok: true; id: number }> {
+  if (!Number.isInteger(id) || id <= 0) {
+    throw new SaranValidationError('Saran id must be a positive integer.')
+  }
+
+  const deleted = await deps.repo.deleteManualSaran(id)
+  if (!deleted) {
+    throw new SaranRecordNotFoundError(id)
+  }
+
+  return { ok: true, id }
 }

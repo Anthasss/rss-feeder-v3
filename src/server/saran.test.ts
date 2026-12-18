@@ -13,9 +13,11 @@ import {
   SaranAlreadyProcessedError,
   SaranNotFoundError,
   SaranRateLimitError,
+  SaranRecordNotFoundError,
   SaranServiceUnavailableError,
   SaranValidationError,
   createDrizzleSaranRepository,
+  deleteManualSaran,
   filterAndValidateSaran,
   generateSaranForArticle,
   isQuoteVerified,
@@ -25,6 +27,7 @@ import {
   type GenerateSaranFn,
   type GeneratedSaranListQuery,
   type ManualSaranRecord,
+  type SaranDeleteRepository,
   type SaranItemDto,
   type SaranListItem,
   type SaranListRepository,
@@ -905,6 +908,70 @@ describe('listSaran', () => {
         { repo },
       ),
     ).rejects.toThrow(SaranValidationError)
+  })
+})
+
+describe('deleteManualSaran', () => {
+  function createInMemorySaranDeleteRepo(
+    records: Array<{ id: number; generated?: boolean }>,
+  ) {
+    const rows = new Map(
+      records.map((record) => [
+        record.id,
+        { generated: record.generated ?? false },
+      ]),
+    )
+    const repo: SaranDeleteRepository = {
+      async deleteManualSaran(id) {
+        const row = rows.get(id)
+        if (!row || row.generated) return false
+        rows.delete(id)
+        return true
+      },
+    }
+    return { repo, rows }
+  }
+
+  it('deletes a Manual Saran and returns the deleted id', async () => {
+    const { repo, rows } = createInMemorySaranDeleteRepo([{ id: 5 }])
+
+    const result = await deleteManualSaran(5, { repo })
+
+    expect(result).toEqual({ ok: true, id: 5 })
+    expect(rows.has(5)).toBe(false)
+  })
+
+  it('refuses a Generated Saran id with a 404 and keeps the row', async () => {
+    const { repo, rows } = createInMemorySaranDeleteRepo([
+      { id: 6, generated: true },
+    ])
+
+    await expect(deleteManualSaran(6, { repo })).rejects.toMatchObject({
+      name: 'SaranRecordNotFoundError',
+      status: 404,
+    })
+    expect(rows.has(6)).toBe(true)
+  })
+
+  it('throws SaranRecordNotFoundError for an unknown id', async () => {
+    const { repo } = createInMemorySaranDeleteRepo([])
+
+    await expect(deleteManualSaran(999, { repo })).rejects.toBeInstanceOf(
+      SaranRecordNotFoundError,
+    )
+  })
+
+  it('rejects zero, negative, and non-integer ids with SaranValidationError without touching the repo', async () => {
+    const { repo } = createInMemorySaranDeleteRepo([{ id: 1 }])
+    const deleteSpy = vi.spyOn(repo, 'deleteManualSaran')
+
+    for (const id of [0, -3, 1.5, Number.NaN]) {
+      await expect(deleteManualSaran(id, { repo })).rejects.toBeInstanceOf(
+        SaranValidationError,
+      )
+    }
+
+    expect(deleteSpy).not.toHaveBeenCalled()
   })
 })
 

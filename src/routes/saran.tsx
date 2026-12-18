@@ -1,5 +1,6 @@
 import * as React from 'react'
 import { createFileRoute } from '@tanstack/react-router'
+import { DeleteSaranDialog } from '@/components/saran/delete-saran-dialog'
 import { SaranFilterBar } from '@/components/saran/saran-filter-bar'
 import {
   buildSaranFilterParams,
@@ -17,6 +18,7 @@ import { listSaranFn, listSaranPersonasFn } from '@/server/saran'
 import type {
   ListSaranInput,
   ListSaranResult,
+  ManualSaranRecord,
   SaranScope,
 } from '@/server/saran-core'
 
@@ -102,6 +104,8 @@ export function SaranPage({
   )
   const [isLoading, setIsLoading] = React.useState(false)
   const [loadError, setLoadError] = React.useState<string | null>(null)
+  const [deletingSaran, setDeletingSaran] =
+    React.useState<ManualSaranRecord | null>(null)
   const requestSeqRef = React.useRef(0)
 
   React.useEffect(() => {
@@ -180,6 +184,18 @@ export function SaranPage({
     onScopeChange?.(next)
   }
 
+  function handleSaranDeleted(deletedId: number) {
+    // Deleting the last row of a page would leave it empty, so step back one
+    // page instead of reloading the same one.
+    const isLastItemOnPage =
+      saranData.items.length === 1 && saranData.items[0]?.id === deletedId
+    const nextPage =
+      isLastItemOnPage && saranData.page > 1
+        ? saranData.page - 1
+        : saranData.page
+    void loadPage(filters, nextPage)
+  }
+
   return (
     <div className="space-y-6">
       <SaranHeader totalCount={saranData.totalCount} isLoading={isLoading} />
@@ -212,8 +228,15 @@ export function SaranPage({
           saranData={saranData}
           isLoading={isLoading}
           onPageChange={(page) => void loadPage(filters, page)}
+          onDeleteSaran={setDeletingSaran}
         />
       </Card>
+
+      <DeleteSaranDialog
+        saran={deletingSaran}
+        onClose={() => setDeletingSaran(null)}
+        onDeleted={handleSaranDeleted}
+      />
     </div>
   )
 }

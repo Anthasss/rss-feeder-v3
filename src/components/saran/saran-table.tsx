@@ -1,13 +1,14 @@
 import type * as React from 'react'
-import { ExternalLink } from 'lucide-react'
+import { ExternalLink, Trash2 } from 'lucide-react'
 import {
   DataTableShell,
   type DataTableColumn,
 } from '@/components/data-table-shell'
 import { PaginationFooter } from '@/components/pagination-footer'
 import { Badge } from '@/components/ui/badge'
+import { Button } from '@/components/ui/button'
 import { formatGmt8Timestamp } from '@/lib/date-time'
-import type { ListSaranResult } from '@/server/saran-core'
+import type { ListSaranResult, ManualSaranRecord } from '@/server/saran-core'
 
 const GENERATED_SARAN_COLUMNS: readonly DataTableColumn[] = [
   { label: 'Saran' },
@@ -20,12 +21,14 @@ const GENERATED_SARAN_COLUMNS: readonly DataTableColumn[] = [
 const MANUAL_SARAN_COLUMNS: readonly DataTableColumn[] = [
   { label: 'Saran' },
   { label: 'Created' },
+  { label: 'Actions' },
 ]
 
 interface SaranTableProps {
   saranData: ListSaranResult
   isLoading: boolean
   onPageChange: (page: number) => void
+  onDeleteSaran?: (item: ManualSaranRecord) => void
 }
 
 function SaranTextCell({ text }: { text: string }) {
@@ -42,13 +45,14 @@ interface SaranRowModel {
 }
 
 /**
- * Read-only Saran table for either scope, with empty state and server-side
- * pagination footer.
+ * Saran table for either scope, with empty state, server-side pagination
+ * footer, and a per-row Delete action in the manual scope.
  */
 export function SaranTable({
   saranData,
   isLoading,
   onPageChange,
+  onDeleteSaran,
 }: SaranTableProps) {
   const isManual = saranData.scope === 'manual'
 
@@ -61,6 +65,19 @@ export function SaranTable({
               <SaranTextCell text={item.saran} />
               <td className="whitespace-nowrap px-4 py-3 font-mono text-xs text-muted-foreground">
                 {formatGmt8Timestamp(item.createdAt)}
+              </td>
+              <td className="px-4 py-3">
+                <Button
+                  type="button"
+                  variant="outline"
+                  size="sm"
+                  aria-label={`Delete Saran: ${item.saran}`}
+                  className="hover:border-destructive hover:text-destructive"
+                  onClick={() => onDeleteSaran?.(item)}
+                >
+                  <Trash2 className="h-3.5 w-3.5" />
+                  Delete
+                </Button>
               </td>
             </>
           ),

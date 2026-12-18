@@ -16,6 +16,7 @@ import type {
 } from '@/server/saran-core'
 
 const mockListSaranFn = vi.fn()
+const mockDeleteSaranFn = vi.fn()
 
 vi.mock('@tanstack/react-router', () => ({
   createFileRoute: () => (opts: Record<string, unknown>) => opts,
@@ -28,6 +29,7 @@ vi.mock('@/server/feeds', () => ({
 vi.mock('@/server/saran', () => ({
   listSaranFn: (opts?: { data?: unknown }) => mockListSaranFn(opts?.data),
   listSaranPersonasFn: () => Promise.resolve([]),
+  deleteSaranFn: (args: unknown) => mockDeleteSaranFn(args),
 }))
 
 import { parseSaranSearch, SaranPage } from './saran'
@@ -112,6 +114,7 @@ function makeManualSaranResult(
 describe('SaranPage', () => {
   beforeEach(() => {
     mockListSaranFn.mockReset()
+    mockDeleteSaranFn.mockReset()
   })
 
   afterEach(() => {
@@ -339,7 +342,7 @@ describe('SaranPage', () => {
       within(table)
         .getAllByRole('columnheader')
         .map((th) => th.textContent?.trim()),
-    ).toEqual(['Saran', 'Created'])
+    ).toEqual(['Saran', 'Created', 'Actions'])
     expect(
       screen.getByText('Warga minta penerangan jalan diperbaiki.'),
     ).toBeInTheDocument()
@@ -433,6 +436,214 @@ describe('SaranPage', () => {
 
     expect(screen.getByText('Saran dari kotak saran app.')).toBeInTheDocument()
     expect(screen.getByText('2026-12-17 09:00 GMT+8')).toBeInTheDocument()
+  })
+
+  it('renders a Delete action with an accessible label only in the Manual scope', () => {
+    const { unmount } = render(
+      <SaranPage initialSaran={makeSaranResult([makeSaranItem()])} />,
+    )
+    expect(
+      screen.queryByRole('button', { name: /^delete saran:/i }),
+    ).not.toBeInTheDocument()
+    unmount()
+
+    render(
+      <SaranPage
+        initialSaran={makeManualSaranResult([
+          makeManualSaranItem({
+            id: 500,
+            saran: 'Warga minta penerangan jalan diperbaiki.',
+          }),
+        ])}
+        scope="manual"
+      />,
+    )
+
+    expect(
+      screen.getByRole('button', {
+        name: /^delete saran: warga minta penerangan jalan diperbaiki\.$/i,
+      }),
+    ).toBeInTheDocument()
+  })
+
+  it('opens a confirmation dialog with the Saran text and permanent-deletion warning, and cancels without deleting', () => {
+    render(
+      <SaranPage
+        initialSaran={makeManualSaranResult([
+          makeManualSaranItem({
+            id: 500,
+            saran: 'Warga minta lampu jalan diperbaiki.',
+          }),
+        ])}
+        scope="manual"
+      />,
+    )
+
+    fireEvent.click(screen.getByRole('button', { name: /^delete saran:/i }))
+
+    const dialog = screen.getByRole('dialog', { name: /delete saran/i })
+    expect(dialog).toHaveTextContent('Warga minta lampu jalan diperbaiki.')
+    expect(dialog).toHaveTextContent(/cannot be undone/i)
+
+    fireEvent.click(within(dialog).getByRole('button', { name: /cancel/i }))
+
+    expect(
+      screen.queryByRole('dialog', { name: /delete saran/i }),
+    ).not.toBeInTheDocument()
+    expect(mockDeleteSaranFn).not.toHaveBeenCalled()
+  })
+
+  it('deletes the selected Saran and reloads the list with the active filters and updated header count', async () => {
+    const initial = makeManualSaranResult(
+      [makeManualSaranItem({ id: 500 })],
+      { totalCount: 4 },
+    )
+    mockListSaranFn
+      .mockResolvedValueOnce(
+        makeManualSaranResult([makeManualSaranItem({ id: 500 })], {
+          totalCount: 4,
+        }),
+      )
+      .mockResolvedValueOnce(
+        makeManualSaranResult([makeManualSaranItem({ id: 501 })], {
+          totalCount: 3,
+        }),
+      )
+    mockDeleteSaranFn.mockResolvedValue({ ok: true, id: 500 })
+
+    render(<SaranPage initialSaran={initial} scope="manual" />)
+
+    fireEvent.change(screen.getByLabelText(/search saran/i), {
+      target: { value: 'air' },
+    })
+    fireEvent.click(screen.getByRole('button', { name: /^search$/i }))
+    await waitFor(() => {
+      expect(mockListSaranFn).toHaveBeenCalledWith({
+        scope: 'manual',
+        query: 'air',
+        page: 1,
+      })
+    })
+
+    fireEvent.click(screen.getByRole('button', { name: /^delete saran:/i }))
+    fireEvent.click(
+      within(screen.getByRole('dialog', { name: /delete saran/i })).getByRole(
+        'button',
+        { name: /delete saran/i },
+      ),
+    )
+
+    await waitFor(() => {
+      expect(mockDeleteSaranFn).toHaveBeenCalledWith({ data: { id: 500 } })
+    })
+    await waitFor(() => {
+      expect(mockListSaranFn).toHaveBeenLastCalledWith({
+        scope: 'manual',
+        query: 'air',
+        page: 1,
+      })
+    })
+    expect(await screen.findByText(/3 saran recorded/i)).toBeInTheDocument()
+    await waitFor(() => {
+      expect(
+        screen.queryByRole('dialog', { name: /delete saran/i }),
+      ).not.toBeInTheDocument()
+    })
+  })
+
+  it('steps back to the previous page when deleting the only row on page 2', async () => {
+    const page2 = makeManualSaranResult([makeManualSaranItem({ id: 500 })], {
+      totalCount: 26,
+      page: 2,
+      totalPages: 2,
+    })
+    mockListSaranFn.mockResolvedValue(
+      makeManualSaranResult([makeManualSaranItem({ id: 501 })], {
+        totalCount: 25,
+        page: 1,
+        totalPages: 1,
+      }),
+    )
+    mockDeleteSaranFn.mockResolvedValue({ ok: true, id: 500 })
+
+    render(<SaranPage initialSaran={page2} scope="manual" />)
+
+    fireEvent.click(screen.getByRole('button', { name: /^delete saran:/i }))
+    fireEvent.click(
+      within(screen.getByRole('dialog', { name: /delete saran/i })).getByRole(
+        'button',
+        { name: /delete saran/i },
+      ),
+    )
+
+    await waitFor(() => {
+      expect(mockListSaranFn).toHaveBeenCalledWith({
+        scope: 'manual',
+        page: 1,
+      })
+    })
+  })
+
+  it('shows a failed delete inside the dialog and keeps it open', async () => {
+    mockDeleteSaranFn.mockRejectedValue(new Error('Saran deletion failed'))
+
+    render(
+      <SaranPage
+        initialSaran={makeManualSaranResult([makeManualSaranItem({ id: 500 })])}
+        scope="manual"
+      />,
+    )
+
+    fireEvent.click(screen.getByRole('button', { name: /^delete saran:/i }))
+    const dialog = screen.getByRole('dialog', { name: /delete saran/i })
+    fireEvent.click(
+      within(dialog).getByRole('button', { name: /delete saran/i }),
+    )
+
+    expect(await within(dialog).findByRole('alert')).toHaveTextContent(
+      'Saran deletion failed',
+    )
+    expect(screen.getByRole('dialog', { name: /delete saran/i })).toBeInTheDocument()
+    expect(mockListSaranFn).not.toHaveBeenCalled()
+  })
+
+  it('disables the dialog buttons and shows a deleting state while the delete is in flight', async () => {
+    let resolveDelete: (value: unknown) => void = () => {}
+    mockDeleteSaranFn.mockReturnValue(
+      new Promise((resolve) => {
+        resolveDelete = resolve
+      }),
+    )
+    mockListSaranFn.mockResolvedValue(
+      makeManualSaranResult([makeManualSaranItem({ id: 501 })]),
+    )
+
+    render(
+      <SaranPage
+        initialSaran={makeManualSaranResult([makeManualSaranItem({ id: 500 })])}
+        scope="manual"
+      />,
+    )
+
+    fireEvent.click(screen.getByRole('button', { name: /^delete saran:/i }))
+    const dialog = screen.getByRole('dialog', { name: /delete saran/i })
+    fireEvent.click(
+      within(dialog).getByRole('button', { name: /delete saran/i }),
+    )
+
+    const deletingButton = await within(dialog).findByRole('button', {
+      name: /deleting/i,
+    })
+    expect(deletingButton).toBeDisabled()
+    expect(within(dialog).getByRole('button', { name: /cancel/i })).toBeDisabled()
+    expect(mockDeleteSaranFn).toHaveBeenCalledTimes(1)
+
+    resolveDelete({ ok: true, id: 500 })
+    await waitFor(() => {
+      expect(
+        screen.queryByRole('dialog', { name: /delete saran/i }),
+      ).not.toBeInTheDocument()
+    })
   })
 
   it('renders searchbar, Feed, and Persona controls without From/To dates, Sort Order, or Clear filters by default', () => {
