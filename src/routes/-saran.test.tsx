@@ -584,6 +584,165 @@ describe('SaranPage', () => {
     })
   })
 
+  it('reloads the same page with the active filters when other rows remain after a delete', async () => {
+    const page1 = makeManualSaranResult(
+      Array.from({ length: 25 }, (_, index) =>
+        makeManualSaranItem({ id: index + 1 }),
+      ),
+      { totalCount: 27, page: 1, totalPages: 2 },
+    )
+    const page2 = makeManualSaranResult(
+      [
+        makeManualSaranItem({ id: 500, saran: 'Saran pertama.' }),
+        makeManualSaranItem({ id: 501, saran: 'Saran kedua.' }),
+      ],
+      { totalCount: 27, page: 2, totalPages: 2 },
+    )
+    const page2AfterDelete = makeManualSaranResult(
+      [makeManualSaranItem({ id: 501, saran: 'Saran kedua.' })],
+      { totalCount: 26, page: 2, totalPages: 2 },
+    )
+
+    mockListSaranFn
+      .mockResolvedValueOnce(page1)
+      .mockResolvedValueOnce(page1)
+      .mockResolvedValueOnce(page1)
+      .mockResolvedValueOnce(page2)
+      .mockResolvedValueOnce(page2AfterDelete)
+    mockDeleteSaranFn.mockResolvedValue({ ok: true, id: 500 })
+
+    render(<SaranPage initialSaran={page1} scope="manual" />)
+
+    fireEvent.change(screen.getByLabelText(/search saran/i), {
+      target: { value: 'air' },
+    })
+    fireEvent.click(screen.getByRole('button', { name: /^search$/i }))
+    fireEvent.change(screen.getByLabelText(/from date/i), {
+      target: { value: '2026-11-01' },
+    })
+    fireEvent.change(screen.getByLabelText(/to date/i), {
+      target: { value: '2026-11-30' },
+    })
+
+    await waitFor(() => {
+      expect(mockListSaranFn).toHaveBeenLastCalledWith({
+        scope: 'manual',
+        query: 'air',
+        from: '2026-11-01',
+        to: '2026-11-30',
+        page: 1,
+      })
+    })
+
+    fireEvent.click(screen.getByRole('button', { name: /next/i }))
+    expect(
+      await screen.findByText(/Showing 26–27 of 27 · Page 2 of 2/),
+    ).toBeInTheDocument()
+
+    fireEvent.click(
+      screen.getByRole('button', { name: /^delete saran: saran pertama\.$/i }),
+    )
+    fireEvent.click(
+      within(screen.getByRole('dialog', { name: /delete saran/i })).getByRole(
+        'button',
+        { name: /delete saran/i },
+      ),
+    )
+
+    await waitFor(() => {
+      expect(mockListSaranFn).toHaveBeenLastCalledWith({
+        scope: 'manual',
+        query: 'air',
+        from: '2026-11-01',
+        to: '2026-11-30',
+        page: 2,
+      })
+    })
+    expect(await screen.findByText(/26 saran recorded/i)).toBeInTheDocument()
+    expect(
+      screen.getByText(/Showing 26–26 of 26 · Page 2 of 2/),
+    ).toBeInTheDocument()
+    expect(screen.getByText('Saran kedua.')).toBeInTheDocument()
+  })
+
+  it('steps back to the previous page with the active filters and refreshes the header and footer when the page empties', async () => {
+    const page1 = makeManualSaranResult(
+      Array.from({ length: 25 }, (_, index) =>
+        makeManualSaranItem({ id: index + 1 }),
+      ),
+      { totalCount: 26, page: 1, totalPages: 2 },
+    )
+    const page2 = makeManualSaranResult(
+      [makeManualSaranItem({ id: 500, saran: 'Satu-satunya saran.' })],
+      { totalCount: 26, page: 2, totalPages: 2 },
+    )
+    const page1AfterDelete = makeManualSaranResult(
+      Array.from({ length: 25 }, (_, index) =>
+        makeManualSaranItem({ id: index + 1 }),
+      ),
+      { totalCount: 25, page: 1, totalPages: 1 },
+    )
+
+    mockListSaranFn
+      .mockResolvedValueOnce(page1)
+      .mockResolvedValueOnce(page1)
+      .mockResolvedValueOnce(page1)
+      .mockResolvedValueOnce(page2)
+      .mockResolvedValueOnce(page1AfterDelete)
+    mockDeleteSaranFn.mockResolvedValue({ ok: true, id: 500 })
+
+    render(<SaranPage initialSaran={page1} scope="manual" />)
+
+    fireEvent.change(screen.getByLabelText(/search saran/i), {
+      target: { value: 'air' },
+    })
+    fireEvent.click(screen.getByRole('button', { name: /^search$/i }))
+    fireEvent.change(screen.getByLabelText(/from date/i), {
+      target: { value: '2026-11-01' },
+    })
+    fireEvent.change(screen.getByLabelText(/to date/i), {
+      target: { value: '2026-11-30' },
+    })
+
+    await waitFor(() => {
+      expect(mockListSaranFn).toHaveBeenLastCalledWith({
+        scope: 'manual',
+        query: 'air',
+        from: '2026-11-01',
+        to: '2026-11-30',
+        page: 1,
+      })
+    })
+
+    fireEvent.click(screen.getByRole('button', { name: /next/i }))
+    expect(
+      await screen.findByText(/Showing 26–26 of 26 · Page 2 of 2/),
+    ).toBeInTheDocument()
+
+    fireEvent.click(screen.getByRole('button', { name: /^delete saran:/i }))
+    fireEvent.click(
+      within(screen.getByRole('dialog', { name: /delete saran/i })).getByRole(
+        'button',
+        { name: /delete saran/i },
+      ),
+    )
+
+    await waitFor(() => {
+      expect(mockListSaranFn).toHaveBeenLastCalledWith({
+        scope: 'manual',
+        query: 'air',
+        from: '2026-11-01',
+        to: '2026-11-30',
+        page: 1,
+      })
+    })
+    expect(await screen.findByText(/25 saran recorded/i)).toBeInTheDocument()
+    expect(
+      screen.getByText(/Showing 1–25 of 25 · Page 1 of 1/),
+    ).toBeInTheDocument()
+    expect(screen.getByRole('button', { name: /previous/i })).toBeDisabled()
+  })
+
   it('shows a failed delete inside the dialog and keeps it open', async () => {
     mockDeleteSaranFn.mockRejectedValue(new Error('Saran deletion failed'))
 
