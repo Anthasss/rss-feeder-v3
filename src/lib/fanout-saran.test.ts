@@ -19,6 +19,23 @@ function makeSaranResult(
   }
 }
 
+function makeProgress(
+  overrides: Partial<SaranBatchProgress> = {},
+): SaranBatchProgress {
+  return {
+    status: 'completed',
+    total: 0,
+    processed: 0,
+    completedCount: 0,
+    noProblemCount: 0,
+    errorCount: 0,
+    remainingCount: 0,
+    currentArticleId: null,
+    rateLimitMessage: null,
+    ...overrides,
+  }
+}
+
 describe('fanoutGenerateSaran', () => {
   it('uses ~4.3s default pacing to stay under 14 RPM', () => {
     expect(DEFAULT_SARAN_PACING_MS).toBeGreaterThanOrEqual(4200)
@@ -48,17 +65,15 @@ describe('fanoutGenerateSaran', () => {
 
     expect(order).toEqual([10, 20, 30])
     expect(sleepCalls).toEqual([DEFAULT_SARAN_PACING_MS, DEFAULT_SARAN_PACING_MS])
-    expect(final).toEqual({
-      status: 'completed',
-      total: 3,
-      processed: 3,
-      completedCount: 1,
-      noProblemCount: 1,
-      errorCount: 1,
-      remainingCount: 0,
-      currentArticleId: null,
-      rateLimitMessage: null,
-    })
+    expect(final).toEqual(
+      makeProgress({
+        total: 3,
+        processed: 3,
+        completedCount: 1,
+        noProblemCount: 1,
+        errorCount: 1,
+      }),
+    )
 
     expect(snapshots[0]).toMatchObject({
       status: 'running',
@@ -114,17 +129,15 @@ describe('fanoutGenerateSaran', () => {
 
     expect(order).toEqual([1, 2, 3])
     expect(sleep).toHaveBeenCalledTimes(2)
-    expect(final).toEqual({
-      status: 'completed',
-      total: 3,
-      processed: 2,
-      completedCount: 1,
-      noProblemCount: 1,
-      errorCount: 0,
-      remainingCount: 1,
-      currentArticleId: null,
-      rateLimitMessage: null,
-    })
+    expect(final).toEqual(
+      makeProgress({
+        total: 3,
+        processed: 2,
+        completedCount: 1,
+        noProblemCount: 1,
+        remainingCount: 1,
+      }),
+    )
   })
 
   it('handles empty articleIds without sleeping or invoking generator', async () => {
@@ -135,17 +148,7 @@ describe('fanoutGenerateSaran', () => {
 
     expect(generate).not.toHaveBeenCalled()
     expect(sleep).not.toHaveBeenCalled()
-    expect(final).toEqual({
-      status: 'completed',
-      total: 0,
-      processed: 0,
-      completedCount: 0,
-      noProblemCount: 0,
-      errorCount: 0,
-      remainingCount: 0,
-      currentArticleId: null,
-      rateLimitMessage: null,
-    })
+    expect(final).toEqual(makeProgress())
   })
 
   it('finishes an in-flight Article request cleanly when aborted, then stops without sleeping or processing remaining Articles', async () => {
@@ -180,17 +183,15 @@ describe('fanoutGenerateSaran', () => {
     expect(order).toEqual([10])
     expect(sleep).not.toHaveBeenCalled()
     expect(onArticleDone).toHaveBeenCalledTimes(1)
-    expect(final).toEqual({
-      status: 'stopped',
-      total: 3,
-      processed: 1,
-      completedCount: 1,
-      noProblemCount: 0,
-      errorCount: 0,
-      remainingCount: 2,
-      currentArticleId: null,
-      rateLimitMessage: null,
-    })
+    expect(final).toEqual(
+      makeProgress({
+        status: 'stopped',
+        total: 3,
+        processed: 1,
+        completedCount: 1,
+        remainingCount: 2,
+      }),
+    )
   })
 
   it('cancels the between-request pacing delay immediately when aborted', async () => {
@@ -219,17 +220,15 @@ describe('fanoutGenerateSaran', () => {
       const final = await runPromise
 
       expect(order).toEqual([10])
-      expect(final).toEqual({
-        status: 'stopped',
-        total: 3,
-        processed: 1,
-        completedCount: 0,
-        noProblemCount: 1,
-        errorCount: 0,
-        remainingCount: 2,
-        currentArticleId: null,
-        rateLimitMessage: null,
-      })
+      expect(final).toEqual(
+        makeProgress({
+          status: 'stopped',
+          total: 3,
+          processed: 1,
+          noProblemCount: 1,
+          remainingCount: 2,
+        }),
+      )
     } finally {
       vi.useRealTimers()
     }
@@ -249,17 +248,13 @@ describe('fanoutGenerateSaran', () => {
 
     expect(generate).not.toHaveBeenCalled()
     expect(sleep).not.toHaveBeenCalled()
-    expect(final).toEqual({
-      status: 'stopped',
-      total: 2,
-      processed: 0,
-      completedCount: 0,
-      noProblemCount: 0,
-      errorCount: 0,
-      remainingCount: 2,
-      currentArticleId: null,
-      rateLimitMessage: null,
-    })
+    expect(final).toEqual(
+      makeProgress({
+        status: 'stopped',
+        total: 2,
+        remainingCount: 2,
+      }),
+    )
   })
 
   it('retries a 503-failing Article after re-listing and counts the successful retry', async () => {
@@ -288,17 +283,9 @@ describe('fanoutGenerateSaran', () => {
       DEFAULT_SARAN_PACING_MS,
       DEFAULT_SARAN_PACING_MS,
     ])
-    expect(final).toEqual({
-      status: 'completed',
-      total: 2,
-      processed: 2,
-      completedCount: 2,
-      noProblemCount: 0,
-      errorCount: 0,
-      remainingCount: 0,
-      currentArticleId: null,
-      rateLimitMessage: null,
-    })
+    expect(final).toEqual(
+      makeProgress({ total: 2, processed: 2, completedCount: 2 }),
+    )
   })
 
   it('counts an Article that keeps returning 503 in error exactly once and keeps the total fixed', async () => {
@@ -317,17 +304,9 @@ describe('fanoutGenerateSaran', () => {
 
     expect(generate).toHaveBeenCalledTimes(3)
     expect(generate.mock.calls.filter(([id]) => id === 2)).toHaveLength(2)
-    expect(final).toEqual({
-      status: 'completed',
-      total: 2,
-      processed: 2,
-      completedCount: 1,
-      noProblemCount: 0,
-      errorCount: 1,
-      remainingCount: 0,
-      currentArticleId: null,
-      rateLimitMessage: null,
-    })
+    expect(final).toEqual(
+      makeProgress({ total: 2, processed: 2, completedCount: 1, errorCount: 1 }),
+    )
     // The capped Article closes exactly one segment, so the segments still add
     // up to the fixed total instead of leaving the bar short.
     expect(
@@ -352,17 +331,9 @@ describe('fanoutGenerateSaran', () => {
     })
 
     expect(generate).toHaveBeenCalledTimes(2)
-    expect(final).toEqual({
-      status: 'completed',
-      total: 1,
-      processed: 1,
-      completedCount: 0,
-      noProblemCount: 0,
-      errorCount: 1,
-      remainingCount: 0,
-      currentArticleId: null,
-      rateLimitMessage: null,
-    })
+    expect(final).toEqual(
+      makeProgress({ total: 1, processed: 1, errorCount: 1 }),
+    )
   })
 
   it('closes every segment when several Articles exhaust their retry', async () => {
@@ -379,17 +350,9 @@ describe('fanoutGenerateSaran', () => {
       listPendingArticleIds,
     })
 
-    expect(final).toEqual({
-      status: 'completed',
-      total: 3,
-      processed: 3,
-      completedCount: 1,
-      noProblemCount: 0,
-      errorCount: 2,
-      remainingCount: 0,
-      currentArticleId: null,
-      rateLimitMessage: null,
-    })
+    expect(final).toEqual(
+      makeProgress({ total: 3, processed: 3, completedCount: 1, errorCount: 2 }),
+    )
     expect(
       final.completedCount + final.noProblemCount + final.errorCount,
     ).toBe(final.total)
@@ -444,17 +407,9 @@ describe('fanoutGenerateSaran', () => {
     })
 
     expect(order).toEqual([1, 1])
-    expect(final).toEqual({
-      status: 'completed',
-      total: 1,
-      processed: 1,
-      completedCount: 1,
-      noProblemCount: 0,
-      errorCount: 0,
-      remainingCount: 0,
-      currentArticleId: null,
-      rateLimitMessage: null,
-    })
+    expect(final).toEqual(
+      makeProgress({ total: 1, processed: 1, completedCount: 1 }),
+    )
   })
 
   it('pauses with the rate-limit message when the retry pass hits a rate limit, preserving earlier counts', async () => {
@@ -477,18 +432,18 @@ describe('fanoutGenerateSaran', () => {
 
     expect(order).toEqual([1, 2, 3, 3])
     expect(listPendingArticleIds).toHaveBeenCalledTimes(1)
-    expect(final).toEqual({
-      status: 'paused_rate_limit',
-      total: 3,
-      processed: 2,
-      completedCount: 1,
-      noProblemCount: 1,
-      errorCount: 0,
-      remainingCount: 1,
-      currentArticleId: null,
-      rateLimitMessage:
-        'Rate limit reached (429 RESOURCE_EXHAUSTED). Batch generation paused; already-saved Saran are preserved and remaining Articles remain pending.',
-    })
+    expect(final).toEqual(
+      makeProgress({
+        status: 'paused_rate_limit',
+        total: 3,
+        processed: 2,
+        completedCount: 1,
+        noProblemCount: 1,
+        remainingCount: 1,
+        rateLimitMessage:
+          'Rate limit reached (429 RESOURCE_EXHAUSTED). Batch generation paused; already-saved Saran are preserved and remaining Articles remain pending.',
+      }),
+    )
   })
 
   it('stops without generating remaining retries when aborted during the retry pass, preserving earlier counts', async () => {
@@ -519,17 +474,69 @@ describe('fanoutGenerateSaran', () => {
     expect(order).toEqual([1, 2, 3, 4, 3])
     expect(generate).toHaveBeenCalledTimes(5)
     expect(listPendingArticleIds).toHaveBeenCalledTimes(1)
-    expect(final).toEqual({
-      status: 'stopped',
-      total: 4,
-      processed: 3,
-      completedCount: 1,
-      noProblemCount: 2,
-      errorCount: 0,
-      remainingCount: 1,
-      currentArticleId: null,
-      rateLimitMessage: null,
+    expect(final).toEqual(
+      makeProgress({
+        status: 'stopped',
+        total: 4,
+        processed: 3,
+        completedCount: 1,
+        noProblemCount: 2,
+        remainingCount: 1,
+      }),
+    )
+  })
+
+  it('settles an uncounted Article into error when the re-list throws', async () => {
+    const listPendingArticleIds = vi
+      .fn()
+      .mockRejectedValue(new Error('pending list unavailable'))
+    const generate = vi.fn(async (articleId: number) => {
+      if (articleId === 2) {
+        throw new Error('503 UNAVAILABLE: model overloaded')
+      }
+      return makeSaranResult(articleId, 'completed')
     })
+
+    const final = await fanoutGenerateSaran([1, 2], generate, {
+      sleep: async () => {},
+      listPendingArticleIds,
+    })
+
+    // No retry is possible without the re-list, so the Article is closed out
+    // for this run instead of leaving the bar short while reporting completed.
+    expect(generate).toHaveBeenCalledTimes(2)
+    expect(final.status).toBe('completed')
+    expect(final.total).toBe(2)
+    expect(final.processed).toBe(2)
+    expect(final.completedCount).toBe(1)
+    expect(final.errorCount).toBe(1)
+    expect(final.remainingCount).toBe(0)
+    expect(
+      final.completedCount + final.noProblemCount + final.errorCount,
+    ).toBe(final.total)
+  })
+
+  it('settles an uncounted Article into error when the re-list omits it', async () => {
+    const listPendingArticleIds = vi.fn().mockResolvedValue([])
+    const generate = vi.fn(async (articleId: number) => {
+      if (articleId === 2) {
+        throw new Error('503 UNAVAILABLE: model overloaded')
+      }
+      return makeSaranResult(articleId, 'completed')
+    })
+
+    const final = await fanoutGenerateSaran([1, 2], generate, {
+      sleep: async () => {},
+      listPendingArticleIds,
+    })
+
+    expect(generate).toHaveBeenCalledTimes(2)
+    expect(final.status).toBe('completed')
+    expect(final.errorCount).toBe(1)
+    expect(final.processed).toBe(final.total)
+    expect(
+      final.completedCount + final.noProblemCount + final.errorCount,
+    ).toBe(final.total)
   })
 
   it('ends normally when the re-list returns no pending Articles', async () => {
@@ -544,17 +551,9 @@ describe('fanoutGenerateSaran', () => {
     })
 
     expect(generate).toHaveBeenCalledTimes(1)
-    expect(final).toEqual({
-      status: 'completed',
-      total: 1,
-      processed: 1,
-      completedCount: 1,
-      noProblemCount: 0,
-      errorCount: 0,
-      remainingCount: 0,
-      currentArticleId: null,
-      rateLimitMessage: null,
-    })
+    expect(final).toEqual(
+      makeProgress({ total: 1, processed: 1, completedCount: 1 }),
+    )
   })
 
   it('does not re-list after a rate-limit pause in the first pass', async () => {
