@@ -135,14 +135,17 @@ export function SaranPage({
       ? filters.from !== '' || filters.to !== ''
       : filters.feedId !== '' || filters.persona !== '')
 
-  async function loadPage(nextFilters: SaranFilterState, page: number) {
+  async function loadPage(
+    nextFilters: SaranFilterState,
+    page: number,
+  ): Promise<ListSaranResult | null> {
     if (
       nextFilters.from &&
       nextFilters.to &&
       nextFilters.from > nextFilters.to
     ) {
       setLoadError('From date must be on or before To date.')
-      return
+      return null
     }
 
     const requestId = ++requestSeqRef.current
@@ -159,13 +162,14 @@ export function SaranPage({
 
     try {
       const result = await listSaranFn({ data: payload })
-      if (requestId === requestSeqRef.current) {
-        setSaranData(result)
-      }
+      if (requestId !== requestSeqRef.current) return null
+      setSaranData(result)
+      return result
     } catch (error) {
       if (requestId === requestSeqRef.current) {
         setLoadError(getErrorMessage(error, 'Failed to load Saran.'))
       }
+      return null
     } finally {
       if (requestId === requestSeqRef.current) {
         setIsLoading(false)
@@ -215,17 +219,13 @@ export function SaranPage({
     setDeleteResult(result)
     setIsRefreshingAfterDelete(true)
     try {
-      // Deleting every row of a page would leave it empty, so step back one
-      // page instead of reloading the same one.
-      const deletedIds = new Set(result.deletedIds)
-      const remainingOnPage = saranData.items.filter(
-        (item) => !deletedIds.has(item.id),
-      )
-      const nextPage =
-        remainingOnPage.length === 0 && saranData.page > 1
-          ? saranData.page - 1
-          : saranData.page
-      await loadPage(filters, nextPage)
+      // Reload first, then decide from the actual page instead of predicting
+      // from stale rows: ids reported missing (or deleted concurrently) also
+      // empty a page. An emptied page steps back one page.
+      const reloaded = await loadPage(filters, saranData.page)
+      if (reloaded && reloaded.items.length === 0 && reloaded.page > 1) {
+        await loadPage(filters, reloaded.page - 1)
+      }
     } finally {
       setIsRefreshingAfterDelete(false)
     }

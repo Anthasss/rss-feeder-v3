@@ -55,6 +55,13 @@ const generatedSaran: ListSaranResult = {
   totalPages: 1,
 }
 
+const selectionProps = {
+  selectedIds: new Set<number>(),
+  onSelectedIdsChange: () => {},
+  onClearSelection: () => {},
+  onDeleteSelected: () => {},
+}
+
 describe('SaranTable', () => {
   afterEach(() => {
     cleanup()
@@ -65,6 +72,7 @@ describe('SaranTable', () => {
 
     render(
       <SaranTable
+        {...selectionProps}
         saranData={manualSaran}
         isLoading={false}
         isDeleting={false}
@@ -81,6 +89,7 @@ describe('SaranTable', () => {
   it('disables the manual Delete action while a deletion is pending', () => {
     render(
       <SaranTable
+        {...selectionProps}
         saranData={manualSaran}
         isLoading={false}
         isDeleting
@@ -99,6 +108,7 @@ describe('SaranTable', () => {
     const renderWithoutHandler = () => (
       // @ts-expect-error onDeleteSaran is required
       <SaranTable
+        {...selectionProps}
         saranData={manualSaran}
         isLoading={false}
         isDeleting={false}
@@ -112,6 +122,7 @@ describe('SaranTable', () => {
   it('renders a labelled row checkbox only in the Manual scope', () => {
     const { unmount } = render(
       <SaranTable
+        {...selectionProps}
         saranData={generatedSaran}
         isLoading={false}
         isDeleting={false}
@@ -125,6 +136,7 @@ describe('SaranTable', () => {
 
     render(
       <SaranTable
+        {...selectionProps}
         saranData={manualSaranPage}
         isLoading={false}
         isDeleting={false}
@@ -150,6 +162,7 @@ describe('SaranTable', () => {
 
     render(
       <SaranTable
+        {...selectionProps}
         saranData={manualSaranPage}
         isLoading={false}
         isDeleting={false}
@@ -180,6 +193,7 @@ describe('SaranTable', () => {
 
     render(
       <SaranTable
+        {...selectionProps}
         saranData={manualSaranPage}
         isLoading={false}
         isDeleting={false}
@@ -202,6 +216,7 @@ describe('SaranTable', () => {
 
     render(
       <SaranTable
+        {...selectionProps}
         saranData={manualSaranPage}
         isLoading={false}
         isDeleting={false}
@@ -221,10 +236,10 @@ describe('SaranTable', () => {
 
   it('shows the header checkbox unchecked, indeterminate, and checked as selection changes', () => {
     const baseProps = {
+      ...selectionProps,
       saranData: manualSaranPage,
       isLoading: false,
       isDeleting: false,
-      onSelectedIdsChange: () => {},
       onPageChange: () => {},
       onDeleteSaran: () => {},
     }
@@ -252,6 +267,7 @@ describe('SaranTable', () => {
   it('disables the header checkbox while deletion is pending', () => {
     render(
       <SaranTable
+        {...selectionProps}
         saranData={manualSaranPage}
         isLoading={false}
         isDeleting
@@ -270,6 +286,7 @@ describe('SaranTable', () => {
     const onDeleteSelected = vi.fn()
     const { rerender } = render(
       <SaranTable
+        {...selectionProps}
         saranData={manualSaranPage}
         isLoading={false}
         isDeleting={false}
@@ -285,6 +302,7 @@ describe('SaranTable', () => {
 
     rerender(
       <SaranTable
+        {...selectionProps}
         saranData={manualSaranPage}
         isLoading={false}
         isDeleting={false}
@@ -306,6 +324,7 @@ describe('SaranTable', () => {
   it('disables checkboxes, row Delete, Clear, and Delete selected while deletion is pending', () => {
     render(
       <SaranTable
+        {...selectionProps}
         saranData={manualSaranPage}
         isLoading={false}
         isDeleting
@@ -330,6 +349,7 @@ describe('SaranTable', () => {
   it('puts select-all in the leading Manual column and leaves Generated columns unchanged', () => {
     const { unmount } = render(
       <SaranTable
+        {...selectionProps}
         saranData={manualSaran}
         isLoading={false}
         isDeleting={false}
@@ -351,6 +371,7 @@ describe('SaranTable', () => {
 
     render(
       <SaranTable
+        {...selectionProps}
         saranData={generatedSaran}
         isLoading={false}
         isDeleting={false}

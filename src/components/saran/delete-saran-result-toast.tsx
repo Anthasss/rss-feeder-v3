@@ -6,7 +6,7 @@ import { Button } from '@/components/ui/button'
 import { cn } from '@/lib/utils'
 import type { SaranDeleteResult } from '@/server/saran-core'
 
-export const DELETE_SARAN_TOAST_AUTO_DISMISS_MS = 5000
+const DELETE_SARAN_TOAST_AUTO_DISMISS_MS = 5000
 
 interface DeleteSaranResultToastProps {
   result: SaranDeleteResult
