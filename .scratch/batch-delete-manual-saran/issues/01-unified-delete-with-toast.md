@@ -4,7 +4,7 @@
 
 **Blocked by:** None (can start immediately)
 
-**Status:** ready-for-agent
+**Status:** done
 
 - [ ] `deleteSaranFn` accepts `{ ids }` with non-empty unique positive integers (cap 100) and returns `{ deletedIds, missingIds }`.
 - [ ] The core delete runs one guarded statement; Generated or unknown ids are reported missing, never deleted.
