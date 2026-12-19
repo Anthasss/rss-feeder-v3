@@ -7,6 +7,7 @@ import {
 import { PaginationFooter } from '@/components/pagination-footer'
 import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
+import { Checkbox } from '@/components/ui/checkbox'
 import { formatGmt8Timestamp } from '@/lib/date-time'
 import type { ListSaranResult, ManualSaranRecord } from '@/server/saran-core'
 
@@ -19,6 +20,7 @@ const GENERATED_SARAN_COLUMNS: readonly DataTableColumn[] = [
 ]
 
 const MANUAL_SARAN_COLUMNS: readonly DataTableColumn[] = [
+  { label: 'Select', className: 'w-12' },
   { label: 'Saran' },
   { label: 'Created' },
   { label: 'Actions' },
@@ -28,6 +30,10 @@ interface SaranTableProps {
   saranData: ListSaranResult
   isLoading: boolean
   isDeleting: boolean
+  selectedIds?: ReadonlySet<number>
+  onSelectedIdsChange?: (ids: Set<number>) => void
+  onClearSelection?: () => void
+  onDeleteSelected?: () => void
   onPageChange: (page: number) => void
   onDeleteSaran: (item: ManualSaranRecord) => void
 }
@@ -47,16 +53,34 @@ interface SaranRowModel {
 
 /**
  * Saran table for either scope, with empty state, server-side pagination
- * footer, and a per-row Delete action in the manual scope.
+ * footer, a per-row Delete action, and page-scoped row selection in the manual
+ * scope.
  */
 export function SaranTable({
   saranData,
   isLoading,
   isDeleting,
+  selectedIds = new Set<number>(),
+  onSelectedIdsChange,
+  onClearSelection,
+  onDeleteSelected,
   onPageChange,
   onDeleteSaran,
 }: SaranTableProps) {
   const isManual = saranData.scope === 'manual'
+
+  function handleCheckedChange(
+    id: number,
+    checked: React.ComponentProps<typeof Checkbox>['checked'],
+  ) {
+    const next = new Set(selectedIds)
+    if (checked === true) {
+      next.add(id)
+    } else {
+      next.delete(id)
+    }
+    onSelectedIdsChange?.(next)
+  }
 
   const rows: SaranRowModel[] =
     saranData.scope === 'manual'
@@ -64,6 +88,17 @@ export function SaranTable({
           id: item.id,
           cells: (
             <>
+              <td className="px-4 py-3">
+                <Checkbox
+                  aria-label={`Select Saran: ${item.saran}`}
+                  aria-busy={isDeleting}
+                  checked={selectedIds.has(item.id)}
+                  disabled={isDeleting}
+                  onCheckedChange={(checked) =>
+                    handleCheckedChange(item.id, checked)
+                  }
+                />
+              </td>
               <SaranTextCell text={item.saran} />
               <td className="whitespace-nowrap px-4 py-3 font-mono text-xs text-muted-foreground">
                 {formatGmt8Timestamp(item.createdAt)}
@@ -126,6 +161,38 @@ export function SaranTable({
 
   return (
     <>
+      {isManual && selectedIds.size > 0 && (
+        <div
+          role="toolbar"
+          aria-label="Saran selection actions"
+          aria-busy={isDeleting}
+          className="flex flex-wrap items-center justify-between gap-2 border-b border-border px-4 py-3"
+        >
+          <p className="text-sm font-medium text-foreground">
+            {selectedIds.size} selected
+          </p>
+          <div className="flex items-center gap-2">
+            <Button
+              type="button"
+              variant="outline"
+              size="sm"
+              disabled={isDeleting}
+              onClick={onClearSelection}
+            >
+              Clear
+            </Button>
+            <Button
+              type="button"
+              variant="destructive"
+              size="sm"
+              disabled={isDeleting}
+              onClick={onDeleteSelected}
+            >
+              Delete selected
+            </Button>
+          </div>
+        </div>
+      )}
       <DataTableShell
         isEmpty={saranData.items.length === 0}
         emptyMessage={
