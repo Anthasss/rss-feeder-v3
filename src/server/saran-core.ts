@@ -6,6 +6,7 @@ import {
   eq,
   gte,
   ilike,
+  inArray,
   isNull,
   lte,
   notExists,
@@ -209,15 +210,6 @@ export class SaranAlreadyProcessedError extends Error {
   constructor(articleId: number, status: SaranStatus) {
     super(`Article ${articleId} has already been processed (${status}).`)
     this.name = 'SaranAlreadyProcessedError'
-  }
-}
-
-export class ManualSaranNotFoundError extends Error {
-  readonly status = 404
-
-  constructor(id: number) {
-    super(`Manual Saran ${id} was not found.`)
-    this.name = 'ManualSaranNotFoundError'
   }
 }
 
@@ -1122,59 +1114,95 @@ export async function listSaran(
   }
 }
 
+const MAX_DELETE_SARAN_IDS = 100
+
 export interface SaranDeleteRepository {
-  deleteManualSaran: (id: number) => Promise<boolean>
+  deleteManualSaran: (ids: number[]) => Promise<number[]>
 }
 
 interface SaranDeleteDeps {
   repo: SaranDeleteRepository
 }
 
+export interface SaranDeleteResult {
+  deletedIds: number[]
+  missingIds: number[]
+}
+
 /**
- * Deletes a Saran only when it has no Generated Saran metadata. The manual-only
- * guard lives in the DELETE statement itself, so a Generated Saran can never be
- * removed even if the id is submitted directly.
+ * Validates a delete payload as a non-empty array of unique positive integer ids
+ * with at most `MAX_DELETE_SARAN_IDS` entries.
+ */
+export function validateSaranDeleteIds(ids: unknown): number[] {
+  if (!Array.isArray(ids) || ids.length === 0) {
+    throw new SaranValidationError('At least one Saran id is required.')
+  }
+  if (ids.length > MAX_DELETE_SARAN_IDS) {
+    throw new SaranValidationError(
+      `At most ${MAX_DELETE_SARAN_IDS} Saran ids can be deleted at once.`,
+    )
+  }
+
+  const unique = new Set<number>()
+  for (const id of ids as unknown[]) {
+    if (typeof id !== 'number' || !Number.isInteger(id) || id <= 0) {
+      throw new SaranValidationError('Saran ids must be positive integers.')
+    }
+    if (unique.has(id)) {
+      throw new SaranValidationError('Saran ids must be unique.')
+    }
+    unique.add(id)
+  }
+
+  return [...unique]
+}
+
+/**
+ * Deletes every Saran id that is still Manual Saran. The manual-only guard
+ * lives in the DELETE statement itself, so Generated Saran can never be
+ * removed even if their ids are submitted directly. Ids that were already gone
+ * or belonged to Generated Saran are reported as missing instead of failing.
  */
 export function createDrizzleSaranDeleteRepository(
   db = getDb(),
 ): SaranDeleteRepository {
   return {
-    async deleteManualSaran(id) {
+    async deleteManualSaran(ids) {
+      if (ids.length === 0) return []
+
       const deleted = await db
         .delete(saran)
         .where(
           and(
-            eq(saran.id, id),
+            inArray(saran.id, ids),
             notExists(
               db
                 .select({ saranId: generatedSaran.saranId })
                 .from(generatedSaran)
-                .where(eq(generatedSaran.saranId, id)),
+                .where(eq(generatedSaran.saranId, saran.id)),
             ),
           ),
         )
         .returning({ id: saran.id })
-      return deleted.length > 0
+      return deleted.map((row) => row.id)
     },
   }
 }
 
 /**
- * Permanently deletes a Manual Saran, rejecting invalid ids with a validation
- * error and unknown or Generated Saran ids with a not-found error.
+ * Permanently deletes one or many Manual Saran in a single repo call,
+ * rejecting malformed id lists with a validation error.
  */
 export async function deleteManualSaran(
-  id: number,
+  ids: number[],
   deps: SaranDeleteDeps,
-): Promise<{ ok: true; id: number }> {
-  if (!Number.isInteger(id) || id <= 0) {
-    throw new SaranValidationError('Saran id must be a positive integer.')
-  }
+): Promise<SaranDeleteResult> {
+  const validIds = validateSaranDeleteIds(ids)
+  const deletedIds = await deps.repo.deleteManualSaran(validIds)
+  const deleted = new Set(deletedIds)
 
-  const deleted = await deps.repo.deleteManualSaran(id)
-  if (!deleted) {
-    throw new ManualSaranNotFoundError(id)
+  return {
+    deletedIds: validIds.filter((id) => deleted.has(id)),
+    missingIds: validIds.filter((id) => !deleted.has(id)),
   }
-
-  return { ok: true, id }
 }

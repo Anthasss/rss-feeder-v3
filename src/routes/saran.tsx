@@ -1,6 +1,8 @@
 import * as React from 'react'
 import { createFileRoute } from '@tanstack/react-router'
+import { Trash2 } from 'lucide-react'
 import { DeleteSaranDialog } from '@/components/saran/delete-saran-dialog'
+import { DeleteSaranResultToast } from '@/components/saran/delete-saran-result-toast'
 import { SaranFilterBar } from '@/components/saran/saran-filter-bar'
 import {
   buildSaranFilterParams,
@@ -9,6 +11,7 @@ import {
 } from '@/components/saran/saran-filters'
 import { SaranHeader } from '@/components/saran/saran-header'
 import { SaranTable } from '@/components/saran/saran-table'
+import { Button } from '@/components/ui/button'
 import { Card } from '@/components/ui/card'
 import type { Feed } from '@/db/schema'
 import { getErrorMessage } from '@/lib/error'
@@ -19,6 +22,7 @@ import type {
   ListSaranInput,
   ListSaranResult,
   ManualSaranRecord,
+  SaranDeleteResult,
   SaranScope,
 } from '@/server/saran-core'
 
@@ -104,16 +108,27 @@ export function SaranPage({
   )
   const [isLoading, setIsLoading] = React.useState(false)
   const [loadError, setLoadError] = React.useState<string | null>(null)
-  const [deletingSaran, setDeletingSaran] =
-    React.useState<ManualSaranRecord | null>(null)
-  const [deletingSaranId, setDeletingSaranId] = React.useState<number | null>(
-    null,
+  const [deletingSaranItems, setDeletingSaranItems] = React.useState<
+    ManualSaranRecord[]
+  >([])
+  const [isRefreshingAfterDelete, setIsRefreshingAfterDelete] =
+    React.useState(false)
+  const [deleteResult, setDeleteResult] =
+    React.useState<SaranDeleteResult | null>(null)
+  const [selectedIds, setSelectedIds] = React.useState<Set<number>>(
+    () => new Set(),
   )
   const requestSeqRef = React.useRef(0)
 
   React.useEffect(() => {
     setSaranData(initialSaran)
+    setSelectedIds(new Set())
   }, [initialSaran])
+
+  // The dialog being open counts as pending too, so every delete control is
+  // disabled while a request is in flight or a confirmation is unresolved.
+  const isDeletePending =
+    deletingSaranItems.length > 0 || isRefreshingAfterDelete
 
   const hasActiveFilters =
     searchInput.trim().length > 0 ||
@@ -122,17 +137,22 @@ export function SaranPage({
       ? filters.from !== '' || filters.to !== ''
       : filters.feedId !== '' || filters.persona !== '')
 
-  async function loadPage(nextFilters: SaranFilterState, page: number) {
+  async function loadPage(
+    nextFilters: SaranFilterState,
+    page: number,
+  ): Promise<ListSaranResult | null> {
     if (
       nextFilters.from &&
       nextFilters.to &&
       nextFilters.from > nextFilters.to
     ) {
       setLoadError('From date must be on or before To date.')
-      return
+      return null
     }
 
     const requestId = ++requestSeqRef.current
+    // Selection is page-scoped: any list reload invalidates it.
+    setSelectedIds(new Set())
     setIsLoading(true)
     setLoadError(null)
 
@@ -144,13 +164,14 @@ export function SaranPage({
 
     try {
       const result = await listSaranFn({ data: payload })
-      if (requestId === requestSeqRef.current) {
-        setSaranData(result)
-      }
+      if (requestId !== requestSeqRef.current) return null
+      setSaranData(result)
+      return result
     } catch (error) {
       if (requestId === requestSeqRef.current) {
         setLoadError(getErrorMessage(error, 'Failed to load Saran.'))
       }
+      return null
     } finally {
       if (requestId === requestSeqRef.current) {
         setIsLoading(false)
@@ -182,25 +203,33 @@ export function SaranPage({
 
   function handleScopeChange(next: SaranScope) {
     if (next === scope) return
+    setSelectedIds(new Set())
     // The route remounts SaranPage with key={scope}, so filter state resets
     // there instead of being cleared here.
     onScopeChange?.(next)
   }
 
-  async function handleSaranDeleted(deletedId: number) {
-    setDeletingSaranId(deletedId)
+  function handleDeleteSelected() {
+    if (saranData.scope !== 'manual') return
+    const items = saranData.items.filter((item) => selectedIds.has(item.id))
+    if (items.length > 0) {
+      setDeletingSaranItems(items)
+    }
+  }
+
+  async function handleSaranDeleted(result: SaranDeleteResult) {
+    setDeleteResult(result)
+    setIsRefreshingAfterDelete(true)
     try {
-      // Deleting the last row of a page would leave it empty, so step back one
-      // page instead of reloading the same one.
-      const isLastItemOnPage =
-        saranData.items.length === 1 && saranData.items[0]?.id === deletedId
-      const nextPage =
-        isLastItemOnPage && saranData.page > 1
-          ? saranData.page - 1
-          : saranData.page
-      await loadPage(filters, nextPage)
+      // Reload first, then decide from the actual page instead of predicting
+      // from stale rows: ids reported missing (or deleted concurrently) also
+      // empty a page. An emptied page steps back one page.
+      const reloaded = await loadPage(filters, saranData.page)
+      if (reloaded && reloaded.items.length === 0 && reloaded.page > 1) {
+        await loadPage(filters, reloaded.page - 1)
+      }
     } finally {
-      setDeletingSaranId(null)
+      setIsRefreshingAfterDelete(false)
     }
   }
 
@@ -226,6 +255,21 @@ export function SaranPage({
           personas={personas}
           isLoading={isLoading}
           hasActiveFilters={hasActiveFilters}
+          selectionAction={
+            selectedIds.size > 0 ? (
+              <Button
+                type="button"
+                variant="destructive"
+                size="sm"
+                aria-label={`Delete ${selectedIds.size} selected Saran`}
+                disabled={isDeletePending}
+                onClick={handleDeleteSelected}
+              >
+                <Trash2 className="h-3.5 w-3.5" aria-hidden="true" />
+                ({selectedIds.size})
+              </Button>
+            ) : null
+          }
           onScopeChange={handleScopeChange}
           onSearchInputChange={setSearchInput}
           onSearchSubmit={handleSearchSubmit}
@@ -235,17 +279,26 @@ export function SaranPage({
         <SaranTable
           saranData={saranData}
           isLoading={isLoading}
-          isDeleting={deletingSaranId !== null}
+          isDeleting={isDeletePending}
+          selectedIds={selectedIds}
+          onSelectedIdsChange={setSelectedIds}
           onPageChange={(page) => void loadPage(filters, page)}
-          onDeleteSaran={setDeletingSaran}
+          onDeleteSaran={(item) => setDeletingSaranItems([item])}
         />
       </Card>
 
       <DeleteSaranDialog
-        saran={deletingSaran}
-        onClose={() => setDeletingSaran(null)}
-        onDeleted={handleSaranDeleted}
+        items={deletingSaranItems}
+        onClose={() => setDeletingSaranItems([])}
+        onDeleted={(result) => void handleSaranDeleted(result)}
       />
+
+      {deleteResult && (
+        <DeleteSaranResultToast
+          result={deleteResult}
+          onDismiss={() => setDeleteResult(null)}
+        />
+      )}
     </div>
   )
 }

@@ -7,6 +7,7 @@ import {
 import { PaginationFooter } from '@/components/pagination-footer'
 import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
+import { Checkbox } from '@/components/ui/checkbox'
 import { formatGmt8Timestamp } from '@/lib/date-time'
 import type { ListSaranResult, ManualSaranRecord } from '@/server/saran-core'
 
@@ -18,16 +19,12 @@ const GENERATED_SARAN_COLUMNS: readonly DataTableColumn[] = [
   { label: 'Feed' },
 ]
 
-const MANUAL_SARAN_COLUMNS: readonly DataTableColumn[] = [
-  { label: 'Saran' },
-  { label: 'Created' },
-  { label: 'Actions' },
-]
-
 interface SaranTableProps {
   saranData: ListSaranResult
   isLoading: boolean
   isDeleting: boolean
+  selectedIds: ReadonlySet<number>
+  onSelectedIdsChange: (ids: Set<number>) => void
   onPageChange: (page: number) => void
   onDeleteSaran: (item: ManualSaranRecord) => void
 }
@@ -45,18 +42,92 @@ interface SaranRowModel {
   cells: React.ReactNode
 }
 
+type CheckboxChecked = React.ComponentProps<typeof Checkbox>['checked']
+
+/**
+ * Returns the next selection set with `ids` added when checked, removed
+ * otherwise.
+ */
+function updateSelection(
+  selectedIds: ReadonlySet<number>,
+  ids: Iterable<number>,
+  checked: CheckboxChecked,
+): Set<number> {
+  const next = new Set(selectedIds)
+  if (checked === true) {
+    for (const id of ids) next.add(id)
+  } else {
+    for (const id of ids) next.delete(id)
+  }
+  return next
+}
+
 /**
  * Saran table for either scope, with empty state, server-side pagination
- * footer, and a per-row Delete action in the manual scope.
+ * footer, a per-row Delete action, and page-scoped row selection in the manual
+ * scope.
  */
 export function SaranTable({
   saranData,
   isLoading,
   isDeleting,
+  selectedIds,
+  onSelectedIdsChange,
   onPageChange,
   onDeleteSaran,
 }: SaranTableProps) {
   const isManual = saranData.scope === 'manual'
+  const manualItems = saranData.scope === 'manual' ? saranData.items : []
+  const selectedOnPageCount = manualItems.filter((item) =>
+    selectedIds.has(item.id),
+  ).length
+  const allOnPageSelected =
+    manualItems.length > 0 && selectedOnPageCount === manualItems.length
+  const someOnPageSelected = selectedOnPageCount > 0 && !allOnPageSelected
+
+  function handleSelectAllChange(
+    checked: CheckboxChecked,
+  ) {
+    onSelectedIdsChange(
+      updateSelection(
+        selectedIds,
+        manualItems.map((item) => item.id),
+        checked,
+      ),
+    )
+  }
+
+  const manualColumns: readonly DataTableColumn[] = [
+    {
+      label: 'Select',
+      className: 'w-12 text-center',
+      header: (
+        <Checkbox
+          aria-label="Select all Saran on this page"
+          aria-busy={isDeleting}
+          checked={
+            allOnPageSelected
+              ? true
+              : someOnPageSelected
+                ? 'indeterminate'
+                : false
+          }
+          disabled={isDeleting || manualItems.length === 0}
+          onCheckedChange={handleSelectAllChange}
+        />
+      ),
+    },
+    { label: 'Saran' },
+    { label: 'Created' },
+    { label: 'Actions' },
+  ]
+
+  function handleCheckedChange(
+    id: number,
+    checked: CheckboxChecked,
+  ) {
+    onSelectedIdsChange(updateSelection(selectedIds, [id], checked))
+  }
 
   const rows: SaranRowModel[] =
     saranData.scope === 'manual'
@@ -64,6 +135,17 @@ export function SaranTable({
           id: item.id,
           cells: (
             <>
+              <td className="px-4 py-3 text-center">
+                <Checkbox
+                  aria-label={`Select Saran: ${item.saran}`}
+                  aria-busy={isDeleting}
+                  checked={selectedIds.has(item.id)}
+                  disabled={isDeleting}
+                  onCheckedChange={(checked) =>
+                    handleCheckedChange(item.id, checked)
+                  }
+                />
+              </td>
               <SaranTextCell text={item.saran} />
               <td className="whitespace-nowrap px-4 py-3 font-mono text-xs text-muted-foreground">
                 {formatGmt8Timestamp(item.createdAt)}
@@ -133,12 +215,12 @@ export function SaranTable({
             ? 'No manual Saran records found.'
             : 'No Saran records found.'
         }
-        columns={isManual ? MANUAL_SARAN_COLUMNS : GENERATED_SARAN_COLUMNS}
+        columns={isManual ? manualColumns : GENERATED_SARAN_COLUMNS}
       >
         {rows.map((row) => (
           <tr
             key={row.id}
-            className="border-b border-border align-top last:border-b-0 hover:bg-muted/30"
+            className="border-b border-border align-middle last:border-b-0 hover:bg-muted/30"
           >
             {row.cells}
           </tr>
