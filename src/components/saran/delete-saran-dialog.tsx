@@ -3,20 +3,31 @@ import { Button } from '@/components/ui/button'
 import { DialogShell } from '@/components/ui/dialog-shell'
 import { getErrorMessage } from '@/lib/error'
 import { deleteSaranFn } from '@/server/saran'
-import type { ManualSaranRecord } from '@/server/saran-core'
+import type {
+  ManualSaranRecord,
+  SaranDeleteResult,
+} from '@/server/saran-core'
+
+const PREVIEW_MAX_LENGTH = 80
 
 interface DeleteSaranDialogProps {
-  saran: ManualSaranRecord | null
+  items: ManualSaranRecord[]
   onClose: () => void
-  onDeleted: (saranId: number) => void
+  onDeleted: (result: SaranDeleteResult) => void
+}
+
+function truncatePreview(text: string): string {
+  return text.length > PREVIEW_MAX_LENGTH
+    ? `${text.slice(0, PREVIEW_MAX_LENGTH - 1)}…`
+    : text
 }
 
 /**
- * Confirmation modal dialog for permanently deleting a Manual Saran, owning
- * deletion state and the `deleteSaranFn` call.
+ * Confirmation modal dialog for permanently deleting one or many Manual Saran,
+ * owning deletion state and the `deleteSaranFn` call.
  */
 export function DeleteSaranDialog({
-  saran,
+  items,
   onClose,
   onDeleted,
 }: DeleteSaranDialogProps) {
@@ -24,14 +35,17 @@ export function DeleteSaranDialog({
   const [isDeleting, setIsDeleting] = React.useState(false)
   const cancelButtonRef = React.useRef<HTMLButtonElement>(null)
 
-  React.useEffect(() => {
-    if (!saran) return
-    setError(null)
-    cancelButtonRef.current?.focus()
-  }, [saran])
+  const count = items.length
+  const firstItem = items[0]
 
   React.useEffect(() => {
-    if (!saran) return
+    if (count === 0) return
+    setError(null)
+    cancelButtonRef.current?.focus()
+  }, [count, firstItem])
+
+  React.useEffect(() => {
+    if (count === 0) return
     function handleKeyDown(event: KeyboardEvent) {
       if (event.key !== 'Escape' || isDeleting) return
       event.preventDefault()
@@ -40,7 +54,7 @@ export function DeleteSaranDialog({
     }
     document.addEventListener('keydown', handleKeyDown)
     return () => document.removeEventListener('keydown', handleKeyDown)
-  }, [saran, isDeleting, onClose])
+  }, [count, isDeleting, onClose])
 
   function handleClose() {
     if (isDeleting) return
@@ -49,21 +63,25 @@ export function DeleteSaranDialog({
   }
 
   async function handleConfirmDelete() {
-    if (!saran) return
+    if (count === 0) return
     setError(null)
     setIsDeleting(true)
     try {
-      await deleteSaranFn({ data: { id: saran.id } })
-      onDeleted(saran.id)
+      const result = await deleteSaranFn({
+        data: { ids: items.map((item) => item.id) },
+      })
+      onDeleted(result)
       onClose()
     } catch (err) {
-      setError(getErrorMessage(err, 'Unable to delete this Saran.'))
+      setError(getErrorMessage(err, 'Unable to delete Saran.'))
     } finally {
       setIsDeleting(false)
     }
   }
 
-  if (!saran) return null
+  if (count === 0 || !firstItem) return null
+
+  const confirmLabel = count === 1 ? 'Delete Saran' : `Delete ${count} Saran`
 
   return (
     <DialogShell
@@ -81,13 +99,23 @@ export function DeleteSaranDialog({
 
       <div className="space-y-4 p-5">
         <p className="text-sm text-foreground">
-          Are you sure you want to delete this Saran?
+          Are you sure you want to delete {count} Saran?
         </p>
-        <p className="whitespace-pre-wrap break-words border border-border bg-muted/30 px-3 py-2 text-sm text-foreground">
-          {saran.saran}
-        </p>
+        <div className="border border-border bg-muted/30 px-3 py-2">
+          <p className="whitespace-pre-wrap break-words text-sm text-foreground">
+            {truncatePreview(firstItem.saran)}
+          </p>
+          {count > 1 && (
+            <p className="mt-1 text-xs text-muted-foreground">
+              +{count - 1} more
+            </p>
+          )}
+        </div>
         <p className="border border-destructive/40 bg-destructive/10 px-3 py-2 text-xs text-destructive">
-          This action cannot be undone. The Saran will be permanently removed.
+          This action cannot be undone.{' '}
+          {count === 1
+            ? 'The Saran will be permanently removed.'
+            : 'These Saran will be permanently removed.'}
         </p>
 
         {error && (
@@ -115,7 +143,7 @@ export function DeleteSaranDialog({
             onClick={handleConfirmDelete}
             disabled={isDeleting}
           >
-            {isDeleting ? 'Deleting...' : 'Delete Saran'}
+            {isDeleting ? 'Deleting...' : confirmLabel}
           </Button>
         </div>
       </div>

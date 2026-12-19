@@ -540,7 +540,7 @@ describe('SaranPage', () => {
 
     expect(screen.getByRole('dialog', { name: /delete saran/i })).toBeInTheDocument()
 
-    resolveDelete({ ok: true, id: 500 })
+    resolveDelete({ deletedIds: [500], missingIds: [] })
     await waitFor(() => {
       expect(
         screen.queryByRole('dialog', { name: /delete saran/i }),
@@ -564,7 +564,7 @@ describe('SaranPage', () => {
           totalCount: 3,
         }),
       )
-    mockDeleteSaranFn.mockResolvedValue({ ok: true, id: 500 })
+    mockDeleteSaranFn.mockResolvedValue({ deletedIds: [500], missingIds: [] })
 
     render(<SaranPage initialSaran={initial} scope="manual" />)
 
@@ -589,7 +589,7 @@ describe('SaranPage', () => {
     )
 
     await waitFor(() => {
-      expect(mockDeleteSaranFn).toHaveBeenCalledWith({ data: { id: 500 } })
+      expect(mockDeleteSaranFn).toHaveBeenCalledWith({ data: { ids: [500] } })
     })
     await waitFor(() => {
       expect(mockListSaranFn).toHaveBeenLastCalledWith({
@@ -604,6 +604,35 @@ describe('SaranPage', () => {
         screen.queryByRole('dialog', { name: /delete saran/i }),
       ).not.toBeInTheDocument()
     })
+    expect(
+      await screen.findByRole('status', { name: /saran deletion result/i }),
+    ).toHaveTextContent('Deleted 1 Saran.')
+  })
+
+  it('shows a partial-result toast when some ids were already gone', async () => {
+    mockListSaranFn.mockResolvedValue(
+      makeManualSaranResult([], { totalCount: 0 }),
+    )
+    mockDeleteSaranFn.mockResolvedValue({ deletedIds: [], missingIds: [500] })
+
+    render(
+      <SaranPage
+        initialSaran={makeManualSaranResult([makeManualSaranItem({ id: 500 })])}
+        scope="manual"
+      />,
+    )
+
+    fireEvent.click(screen.getByRole('button', { name: /^delete saran:/i }))
+    fireEvent.click(
+      within(screen.getByRole('dialog', { name: /delete saran/i })).getByRole(
+        'button',
+        { name: /delete saran/i },
+      ),
+    )
+
+    expect(
+      await screen.findByRole('status', { name: /saran deletion result/i }),
+    ).toHaveTextContent('No Saran deleted. 1 was already gone.')
   })
 
   it('steps back to the previous page when deleting the only row on page 2', async () => {
@@ -619,7 +648,7 @@ describe('SaranPage', () => {
         totalPages: 1,
       }),
     )
-    mockDeleteSaranFn.mockResolvedValue({ ok: true, id: 500 })
+    mockDeleteSaranFn.mockResolvedValue({ deletedIds: [500], missingIds: [] })
 
     render(<SaranPage initialSaran={page2} scope="manual" />)
 
@@ -664,7 +693,7 @@ describe('SaranPage', () => {
       .mockResolvedValueOnce(page1)
       .mockResolvedValueOnce(page2)
       .mockResolvedValueOnce(page2AfterDelete)
-    mockDeleteSaranFn.mockResolvedValue({ ok: true, id: 500 })
+    mockDeleteSaranFn.mockResolvedValue({ deletedIds: [500], missingIds: [] })
 
     render(<SaranPage initialSaran={page1} scope="manual" />)
 
@@ -744,7 +773,7 @@ describe('SaranPage', () => {
       .mockResolvedValueOnce(page1)
       .mockResolvedValueOnce(page2)
       .mockResolvedValueOnce(page1AfterDelete)
-    mockDeleteSaranFn.mockResolvedValue({ ok: true, id: 500 })
+    mockDeleteSaranFn.mockResolvedValue({ deletedIds: [500], missingIds: [] })
 
     render(<SaranPage initialSaran={page1} scope="manual" />)
 
@@ -852,7 +881,7 @@ describe('SaranPage', () => {
     expect(within(dialog).getByRole('button', { name: /cancel/i })).toBeDisabled()
     expect(mockDeleteSaranFn).toHaveBeenCalledTimes(1)
 
-    resolveDelete({ ok: true, id: 500 })
+    resolveDelete({ deletedIds: [500], missingIds: [] })
     await waitFor(() => {
       expect(
         screen.queryByRole('dialog', { name: /delete saran/i }),
@@ -862,7 +891,7 @@ describe('SaranPage', () => {
 
   it('keeps row Delete actions disabled until the post-delete list refresh finishes', async () => {
     let resolveList: (value: ListSaranResult) => void = () => {}
-    mockDeleteSaranFn.mockResolvedValue({ ok: true, id: 500 })
+    mockDeleteSaranFn.mockResolvedValue({ deletedIds: [500], missingIds: [] })
     mockListSaranFn.mockReturnValue(
       new Promise<ListSaranResult>((resolve) => {
         resolveList = resolve

@@ -1,6 +1,7 @@
 import * as React from 'react'
 import { createFileRoute } from '@tanstack/react-router'
 import { DeleteSaranDialog } from '@/components/saran/delete-saran-dialog'
+import { DeleteSaranResultToast } from '@/components/saran/delete-saran-result-toast'
 import { SaranFilterBar } from '@/components/saran/saran-filter-bar'
 import {
   buildSaranFilterParams,
@@ -19,6 +20,7 @@ import type {
   ListSaranInput,
   ListSaranResult,
   ManualSaranRecord,
+  SaranDeleteResult,
   SaranScope,
 } from '@/server/saran-core'
 
@@ -104,11 +106,13 @@ export function SaranPage({
   )
   const [isLoading, setIsLoading] = React.useState(false)
   const [loadError, setLoadError] = React.useState<string | null>(null)
-  const [deletingSaran, setDeletingSaran] =
-    React.useState<ManualSaranRecord | null>(null)
-  const [deletingSaranId, setDeletingSaranId] = React.useState<number | null>(
-    null,
-  )
+  const [deletingSaranItems, setDeletingSaranItems] = React.useState<
+    ManualSaranRecord[]
+  >([])
+  const [isRefreshingAfterDelete, setIsRefreshingAfterDelete] =
+    React.useState(false)
+  const [deleteResult, setDeleteResult] =
+    React.useState<SaranDeleteResult | null>(null)
   const requestSeqRef = React.useRef(0)
 
   React.useEffect(() => {
@@ -187,20 +191,23 @@ export function SaranPage({
     onScopeChange?.(next)
   }
 
-  async function handleSaranDeleted(deletedId: number) {
-    setDeletingSaranId(deletedId)
+  async function handleSaranDeleted(result: SaranDeleteResult) {
+    setDeleteResult(result)
+    setIsRefreshingAfterDelete(true)
     try {
-      // Deleting the last row of a page would leave it empty, so step back one
+      // Deleting every row of a page would leave it empty, so step back one
       // page instead of reloading the same one.
-      const isLastItemOnPage =
-        saranData.items.length === 1 && saranData.items[0]?.id === deletedId
+      const deletedIds = new Set(result.deletedIds)
+      const remainingOnPage = saranData.items.filter(
+        (item) => !deletedIds.has(item.id),
+      )
       const nextPage =
-        isLastItemOnPage && saranData.page > 1
+        remainingOnPage.length === 0 && saranData.page > 1
           ? saranData.page - 1
           : saranData.page
       await loadPage(filters, nextPage)
     } finally {
-      setDeletingSaranId(null)
+      setIsRefreshingAfterDelete(false)
     }
   }
 
@@ -235,17 +242,24 @@ export function SaranPage({
         <SaranTable
           saranData={saranData}
           isLoading={isLoading}
-          isDeleting={deletingSaranId !== null}
+          isDeleting={isRefreshingAfterDelete}
           onPageChange={(page) => void loadPage(filters, page)}
-          onDeleteSaran={setDeletingSaran}
+          onDeleteSaran={(item) => setDeletingSaranItems([item])}
         />
       </Card>
 
       <DeleteSaranDialog
-        saran={deletingSaran}
-        onClose={() => setDeletingSaran(null)}
-        onDeleted={handleSaranDeleted}
+        items={deletingSaranItems}
+        onClose={() => setDeletingSaranItems([])}
+        onDeleted={(result) => void handleSaranDeleted(result)}
       />
+
+      {deleteResult && (
+        <DeleteSaranResultToast
+          result={deleteResult}
+          onDismiss={() => setDeleteResult(null)}
+        />
+      )}
     </div>
   )
 }
