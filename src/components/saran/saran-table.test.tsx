@@ -175,6 +175,96 @@ describe('SaranTable', () => {
     expect(onSelectedIdsChange).toHaveBeenLastCalledWith(new Set())
   })
 
+  it('selects every Manual Saran row on the page from the header checkbox', () => {
+    const onSelectedIdsChange = vi.fn()
+
+    render(
+      <SaranTable
+        saranData={manualSaranPage}
+        isLoading={false}
+        isDeleting={false}
+        selectedIds={new Set()}
+        onSelectedIdsChange={onSelectedIdsChange}
+        onPageChange={() => {}}
+        onDeleteSaran={() => {}}
+      />,
+    )
+
+    fireEvent.click(
+      screen.getByRole('checkbox', { name: 'Select all Saran on this page' }),
+    )
+
+    expect(onSelectedIdsChange).toHaveBeenCalledWith(new Set([7, 8]))
+  })
+
+  it('clears the selection from the header checkbox when every row is selected', () => {
+    const onSelectedIdsChange = vi.fn()
+
+    render(
+      <SaranTable
+        saranData={manualSaranPage}
+        isLoading={false}
+        isDeleting={false}
+        selectedIds={new Set([7, 8])}
+        onSelectedIdsChange={onSelectedIdsChange}
+        onPageChange={() => {}}
+        onDeleteSaran={() => {}}
+      />,
+    )
+
+    fireEvent.click(
+      screen.getByRole('checkbox', { name: 'Select all Saran on this page' }),
+    )
+
+    expect(onSelectedIdsChange).toHaveBeenCalledWith(new Set())
+  })
+
+  it('shows the header checkbox unchecked, indeterminate, and checked as selection changes', () => {
+    const baseProps = {
+      saranData: manualSaranPage,
+      isLoading: false,
+      isDeleting: false,
+      onSelectedIdsChange: () => {},
+      onPageChange: () => {},
+      onDeleteSaran: () => {},
+    }
+    const selectAll = () =>
+      screen.getByRole('checkbox', { name: 'Select all Saran on this page' })
+
+    const { rerender } = render(
+      <SaranTable {...baseProps} selectedIds={new Set()} />,
+    )
+    expect(selectAll()).not.toBeChecked()
+    expect(selectAll()).not.toBePartiallyChecked()
+
+    rerender(<SaranTable {...baseProps} selectedIds={new Set([7])} />)
+    expect(selectAll()).toBePartiallyChecked()
+    expect(selectAll()).not.toBeChecked()
+
+    rerender(<SaranTable {...baseProps} selectedIds={new Set([7, 8])} />)
+    expect(selectAll()).toBeChecked()
+    expect(selectAll()).not.toBePartiallyChecked()
+
+    rerender(<SaranTable {...baseProps} selectedIds={new Set()} />)
+    expect(selectAll()).not.toBeChecked()
+  })
+
+  it('disables the header checkbox while deletion is pending', () => {
+    render(
+      <SaranTable
+        saranData={manualSaranPage}
+        isLoading={false}
+        isDeleting
+        onPageChange={() => {}}
+        onDeleteSaran={() => {}}
+      />,
+    )
+
+    expect(
+      screen.getByRole('checkbox', { name: 'Select all Saran on this page' }),
+    ).toBeDisabled()
+  })
+
   it('shows the selection toolbar with the count, Clear, and Delete selected only when rows are selected', () => {
     const onClearSelection = vi.fn()
     const onDeleteSelected = vi.fn()
@@ -237,7 +327,7 @@ describe('SaranTable', () => {
     ).toBeDisabled()
   })
 
-  it('labels the leading Manual column Select and leaves Generated columns unchanged', () => {
+  it('puts select-all in the leading Manual column and leaves Generated columns unchanged', () => {
     const { unmount } = render(
       <SaranTable
         saranData={manualSaran}
@@ -247,9 +337,16 @@ describe('SaranTable', () => {
         onDeleteSaran={() => {}}
       />,
     )
+    const manualHeaders = screen.getAllByRole('columnheader')
+    expect(manualHeaders).toHaveLength(4)
     expect(
-      screen.getAllByRole('columnheader').map((th) => th.textContent),
-    ).toEqual(['Select', 'Saran', 'Created', 'Actions'])
+      screen.getByRole('checkbox', { name: 'Select all Saran on this page' }),
+    ).toBeInTheDocument()
+    expect(manualHeaders.slice(1).map((th) => th.textContent)).toEqual([
+      'Saran',
+      'Created',
+      'Actions',
+    ])
     unmount()
 
     render(
