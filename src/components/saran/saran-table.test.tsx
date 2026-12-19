@@ -31,6 +31,7 @@ describe('SaranTable', () => {
       <SaranTable
         saranData={manualSaran}
         isLoading={false}
+        isDeleting={false}
         onPageChange={() => {}}
         onDeleteSaran={onDeleteSaran}
       />,
@@ -41,6 +42,22 @@ describe('SaranTable', () => {
     expect(onDeleteSaran).toHaveBeenCalledWith(manualSaran.items[0])
   })
 
+  it('disables the manual Delete action while a deletion is pending', () => {
+    render(
+      <SaranTable
+        saranData={manualSaran}
+        isLoading={false}
+        isDeleting
+        onPageChange={() => {}}
+        onDeleteSaran={() => {}}
+      />,
+    )
+
+    expect(
+      screen.getByRole('button', { name: /^delete saran: /i }),
+    ).toBeDisabled()
+  })
+
   it('requires onDeleteSaran so the manual Delete action cannot render without a handler', () => {
     // Compile-time contract: this JSX must not typecheck.
     const renderWithoutHandler = () => (
@@ -48,6 +65,7 @@ describe('SaranTable', () => {
       <SaranTable
         saranData={manualSaran}
         isLoading={false}
+        isDeleting={false}
         onPageChange={() => {}}
       />
     )

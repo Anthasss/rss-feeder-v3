@@ -860,6 +860,48 @@ describe('SaranPage', () => {
     })
   })
 
+  it('keeps row Delete actions disabled until the post-delete list refresh finishes', async () => {
+    let resolveList: (value: ListSaranResult) => void = () => {}
+    mockDeleteSaranFn.mockResolvedValue({ ok: true, id: 500 })
+    mockListSaranFn.mockReturnValue(
+      new Promise<ListSaranResult>((resolve) => {
+        resolveList = resolve
+      }),
+    )
+
+    render(
+      <SaranPage
+        initialSaran={makeManualSaranResult([makeManualSaranItem({ id: 500 })])}
+        scope="manual"
+      />,
+    )
+
+    fireEvent.click(screen.getByRole('button', { name: /^delete saran:/i }))
+    fireEvent.click(
+      within(screen.getByRole('dialog', { name: /delete saran/i })).getByRole(
+        'button',
+        { name: /delete saran/i },
+      ),
+    )
+
+    await waitFor(() => {
+      expect(
+        screen.queryByRole('dialog', { name: /delete saran/i }),
+      ).not.toBeInTheDocument()
+    })
+    expect(
+      screen.getByRole('button', { name: /^delete saran:/i }),
+    ).toBeDisabled()
+
+    resolveList(makeManualSaranResult([makeManualSaranItem({ id: 501 })]))
+
+    await waitFor(() => {
+      expect(
+        screen.getByRole('button', { name: /^delete saran:/i }),
+      ).toBeEnabled()
+    })
+  })
+
   it('renders searchbar, Feed, and Persona controls without From/To dates, Sort Order, or Clear filters by default', () => {
     const feeds = [
       makeFeed({ id: 1, title: 'Pos Kupang' }),

@@ -106,6 +106,9 @@ export function SaranPage({
   const [loadError, setLoadError] = React.useState<string | null>(null)
   const [deletingSaran, setDeletingSaran] =
     React.useState<ManualSaranRecord | null>(null)
+  const [deletingSaranId, setDeletingSaranId] = React.useState<number | null>(
+    null,
+  )
   const requestSeqRef = React.useRef(0)
 
   React.useEffect(() => {
@@ -184,16 +187,21 @@ export function SaranPage({
     onScopeChange?.(next)
   }
 
-  function handleSaranDeleted(deletedId: number) {
-    // Deleting the last row of a page would leave it empty, so step back one
-    // page instead of reloading the same one.
-    const isLastItemOnPage =
-      saranData.items.length === 1 && saranData.items[0]?.id === deletedId
-    const nextPage =
-      isLastItemOnPage && saranData.page > 1
-        ? saranData.page - 1
-        : saranData.page
-    void loadPage(filters, nextPage)
+  async function handleSaranDeleted(deletedId: number) {
+    setDeletingSaranId(deletedId)
+    try {
+      // Deleting the last row of a page would leave it empty, so step back one
+      // page instead of reloading the same one.
+      const isLastItemOnPage =
+        saranData.items.length === 1 && saranData.items[0]?.id === deletedId
+      const nextPage =
+        isLastItemOnPage && saranData.page > 1
+          ? saranData.page - 1
+          : saranData.page
+      await loadPage(filters, nextPage)
+    } finally {
+      setDeletingSaranId(null)
+    }
   }
 
   return (
@@ -227,6 +235,7 @@ export function SaranPage({
         <SaranTable
           saranData={saranData}
           isLoading={isLoading}
+          isDeleting={deletingSaranId !== null}
           onPageChange={(page) => void loadPage(filters, page)}
           onDeleteSaran={setDeletingSaran}
         />

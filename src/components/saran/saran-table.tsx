@@ -27,6 +27,7 @@ const MANUAL_SARAN_COLUMNS: readonly DataTableColumn[] = [
 interface SaranTableProps {
   saranData: ListSaranResult
   isLoading: boolean
+  isDeleting: boolean
   onPageChange: (page: number) => void
   onDeleteSaran: (item: ManualSaranRecord) => void
 }
@@ -51,6 +52,7 @@ interface SaranRowModel {
 export function SaranTable({
   saranData,
   isLoading,
+  isDeleting,
   onPageChange,
   onDeleteSaran,
 }: SaranTableProps) {
@@ -72,7 +74,9 @@ export function SaranTable({
                   variant="outline"
                   size="sm"
                   aria-label={`Delete Saran: ${item.saran}`}
+                  aria-busy={isDeleting}
                   className="hover:border-destructive hover:text-destructive"
+                  disabled={isDeleting}
                   onClick={() => onDeleteSaran(item)}
                 >
                   <Trash2 className="h-3.5 w-3.5" />
