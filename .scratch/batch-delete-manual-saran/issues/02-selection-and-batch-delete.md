@@ -4,7 +4,7 @@
 
 **Blocked by:** 01
 
-**Status:** ready-for-agent
+**Status:** done
 
 - [ ] The shadcn Checkbox primitive is added and used.
 - [ ] Manual Saran rows have labelled checkboxes; Generated Saran rows have none.
