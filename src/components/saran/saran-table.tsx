@@ -19,13 +19,6 @@ const GENERATED_SARAN_COLUMNS: readonly DataTableColumn[] = [
   { label: 'Feed' },
 ]
 
-const MANUAL_SARAN_COLUMNS: readonly DataTableColumn[] = [
-  { label: 'Select', className: 'w-12' },
-  { label: 'Saran' },
-  { label: 'Created' },
-  { label: 'Actions' },
-]
-
 interface SaranTableProps {
   saranData: ListSaranResult
   isLoading: boolean
@@ -68,6 +61,50 @@ export function SaranTable({
   onDeleteSaran,
 }: SaranTableProps) {
   const isManual = saranData.scope === 'manual'
+  const manualItems = saranData.scope === 'manual' ? saranData.items : []
+  const selectedOnPageCount = manualItems.filter((item) =>
+    selectedIds.has(item.id),
+  ).length
+  const allOnPageSelected =
+    manualItems.length > 0 && selectedOnPageCount === manualItems.length
+  const someOnPageSelected = selectedOnPageCount > 0 && !allOnPageSelected
+
+  function handleSelectAllChange(
+    checked: React.ComponentProps<typeof Checkbox>['checked'],
+  ) {
+    const next = new Set(selectedIds)
+    if (checked === true) {
+      for (const item of manualItems) next.add(item.id)
+    } else {
+      for (const item of manualItems) next.delete(item.id)
+    }
+    onSelectedIdsChange?.(next)
+  }
+
+  const manualColumns: readonly DataTableColumn[] = [
+    {
+      label: 'Select',
+      className: 'w-12',
+      header: (
+        <Checkbox
+          aria-label="Select all Saran on this page"
+          aria-busy={isDeleting}
+          checked={
+            allOnPageSelected
+              ? true
+              : someOnPageSelected
+                ? 'indeterminate'
+                : false
+          }
+          disabled={isDeleting || manualItems.length === 0}
+          onCheckedChange={handleSelectAllChange}
+        />
+      ),
+    },
+    { label: 'Saran' },
+    { label: 'Created' },
+    { label: 'Actions' },
+  ]
 
   function handleCheckedChange(
     id: number,
@@ -200,7 +237,7 @@ export function SaranTable({
             ? 'No manual Saran records found.'
             : 'No Saran records found.'
         }
-        columns={isManual ? MANUAL_SARAN_COLUMNS : GENERATED_SARAN_COLUMNS}
+        columns={isManual ? manualColumns : GENERATED_SARAN_COLUMNS}
       >
         {rows.map((row) => (
           <tr

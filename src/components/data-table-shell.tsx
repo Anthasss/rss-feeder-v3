@@ -5,6 +5,7 @@ import { cn } from '@/lib/utils'
 export interface DataTableColumn {
   label: string
   className?: string
+  header?: React.ReactNode
 }
 
 interface DataTableShellProps {
@@ -37,7 +38,7 @@ export function DataTableShell({
                     key={column.label}
                     className={cn('px-4 py-3 font-medium', column.className)}
                   >
-                    {column.label}
+                    {column.header ?? column.label}
                   </th>
                 ))}
               </tr>
