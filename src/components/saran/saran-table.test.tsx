@@ -58,8 +58,6 @@ const generatedSaran: ListSaranResult = {
 const selectionProps = {
   selectedIds: new Set<number>(),
   onSelectedIdsChange: () => {},
-  onClearSelection: () => {},
-  onDeleteSelected: () => {},
 }
 
 describe('SaranTable', () => {
@@ -281,47 +279,7 @@ describe('SaranTable', () => {
     ).toBeDisabled()
   })
 
-  it('shows the selection toolbar with the count, Clear, and Delete selected only when rows are selected', () => {
-    const onClearSelection = vi.fn()
-    const onDeleteSelected = vi.fn()
-    const { rerender } = render(
-      <SaranTable
-        {...selectionProps}
-        saranData={manualSaranPage}
-        isLoading={false}
-        isDeleting={false}
-        selectedIds={new Set()}
-        onClearSelection={onClearSelection}
-        onDeleteSelected={onDeleteSelected}
-        onPageChange={() => {}}
-        onDeleteSaran={() => {}}
-      />,
-    )
-
-    expect(screen.queryByText(/selected/i)).not.toBeInTheDocument()
-
-    rerender(
-      <SaranTable
-        {...selectionProps}
-        saranData={manualSaranPage}
-        isLoading={false}
-        isDeleting={false}
-        selectedIds={new Set([7, 8])}
-        onClearSelection={onClearSelection}
-        onDeleteSelected={onDeleteSelected}
-        onPageChange={() => {}}
-        onDeleteSaran={() => {}}
-      />,
-    )
-
-    expect(screen.getByText('2 selected')).toBeInTheDocument()
-    fireEvent.click(screen.getByRole('button', { name: /^clear$/i }))
-    expect(onClearSelection).toHaveBeenCalledTimes(1)
-    fireEvent.click(screen.getByRole('button', { name: /delete selected/i }))
-    expect(onDeleteSelected).toHaveBeenCalledTimes(1)
-  })
-
-  it('disables checkboxes, row Delete, Clear, and Delete selected while deletion is pending', () => {
+  it('disables checkboxes and row Delete while deletion is pending', () => {
     render(
       <SaranTable
         {...selectionProps}
@@ -339,10 +297,6 @@ describe('SaranTable', () => {
     }
     expect(
       screen.getAllByRole('button', { name: /^delete saran:/i })[0],
-    ).toBeDisabled()
-    expect(screen.getByRole('button', { name: /^clear$/i })).toBeDisabled()
-    expect(
-      screen.getByRole('button', { name: /delete selected/i }),
     ).toBeDisabled()
   })
 

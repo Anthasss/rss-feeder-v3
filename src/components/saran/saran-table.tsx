@@ -25,8 +25,6 @@ interface SaranTableProps {
   isDeleting: boolean
   selectedIds: ReadonlySet<number>
   onSelectedIdsChange: (ids: Set<number>) => void
-  onClearSelection: () => void
-  onDeleteSelected: () => void
   onPageChange: (page: number) => void
   onDeleteSaran: (item: ManualSaranRecord) => void
 }
@@ -75,8 +73,6 @@ export function SaranTable({
   isDeleting,
   selectedIds,
   onSelectedIdsChange,
-  onClearSelection,
-  onDeleteSelected,
   onPageChange,
   onDeleteSaran,
 }: SaranTableProps) {
@@ -104,7 +100,7 @@ export function SaranTable({
   const manualColumns: readonly DataTableColumn[] = [
     {
       label: 'Select',
-      className: 'w-12',
+      className: 'w-12 text-center',
       header: (
         <Checkbox
           aria-label="Select all Saran on this page"
@@ -139,7 +135,7 @@ export function SaranTable({
           id: item.id,
           cells: (
             <>
-              <td className="px-4 py-3">
+              <td className="px-4 py-3 text-center">
                 <Checkbox
                   aria-label={`Select Saran: ${item.saran}`}
                   aria-busy={isDeleting}
@@ -212,38 +208,6 @@ export function SaranTable({
 
   return (
     <>
-      {isManual && selectedIds.size > 0 && (
-        <div
-          role="toolbar"
-          aria-label="Saran selection actions"
-          aria-busy={isDeleting}
-          className="flex flex-wrap items-center justify-between gap-2 border-b border-border px-4 py-3"
-        >
-          <p className="text-sm font-medium text-foreground">
-            {selectedIds.size} selected
-          </p>
-          <div className="flex items-center gap-2">
-            <Button
-              type="button"
-              variant="outline"
-              size="sm"
-              disabled={isDeleting}
-              onClick={onClearSelection}
-            >
-              Clear
-            </Button>
-            <Button
-              type="button"
-              variant="destructive"
-              size="sm"
-              disabled={isDeleting}
-              onClick={onDeleteSelected}
-            >
-              Delete selected
-            </Button>
-          </div>
-        </div>
-      )}
       <DataTableShell
         isEmpty={saranData.items.length === 0}
         emptyMessage={
@@ -256,7 +220,7 @@ export function SaranTable({
         {rows.map((row) => (
           <tr
             key={row.id}
-            className="border-b border-border align-top last:border-b-0 hover:bg-muted/30"
+            className="border-b border-border align-middle last:border-b-0 hover:bg-muted/30"
           >
             {row.cells}
           </tr>

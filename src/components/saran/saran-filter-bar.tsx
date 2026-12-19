@@ -17,6 +17,7 @@ interface SaranFilterBarProps {
   personas: readonly string[]
   isLoading: boolean
   hasActiveFilters: boolean
+  selectionAction?: React.ReactNode
   onScopeChange: (scope: SaranScope) => void
   onSearchInputChange: (value: string) => void
   onSearchSubmit: (event: React.FormEvent<HTMLFormElement>) => void
@@ -39,6 +40,7 @@ export function SaranFilterBar({
   personas,
   isLoading,
   hasActiveFilters,
+  selectionAction,
   onScopeChange,
   onSearchInputChange,
   onSearchSubmit,
@@ -164,6 +166,12 @@ export function SaranFilterBar({
             <X />
             Clear filters
           </Button>
+        )}
+
+        {selectionAction && (
+          <div className="ml-auto motion-safe:animate-[saran-selection-action-in_150ms_ease-out_both]">
+            {selectionAction}
+          </div>
         )}
       </form>
     </CardHeader>

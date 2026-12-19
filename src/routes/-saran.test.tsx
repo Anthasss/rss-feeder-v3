@@ -748,7 +748,7 @@ describe('SaranPage', () => {
     fireEvent.click(
       screen.getByRole('checkbox', { name: 'Select Saran: Saran kedua.' }),
     )
-    fireEvent.click(screen.getByRole('button', { name: /delete selected/i }))
+    fireEvent.click(screen.getByRole('button', { name: /delete \d+ selected saran/i }))
     fireEvent.click(
       within(screen.getByRole('dialog', { name: /delete saran/i })).getByRole(
         'button',
@@ -1039,7 +1039,7 @@ describe('SaranPage', () => {
     })
   })
 
-  it('renders row checkboxes and a selection toolbar in the Manual scope and clears the selection', () => {
+  it('renders row checkboxes and the batch delete action in the Manual scope and clears the selection', () => {
     render(
       <SaranPage
         initialSaran={makeManualSaranResult([
@@ -1055,16 +1055,17 @@ describe('SaranPage', () => {
       screen.getByRole('checkbox', { name: 'Select all Saran on this page' }),
     ).toBeInTheDocument()
 
-    fireEvent.click(
-      screen.getByRole('checkbox', { name: 'Select Saran: Saran pertama.' }),
-    )
+    const firstRow = screen.getByRole('checkbox', {
+      name: 'Select Saran: Saran pertama.',
+    })
+    fireEvent.click(firstRow)
 
     expect(
-      screen.getByRole('toolbar', { name: /saran selection actions/i }),
-    ).toHaveTextContent('1 selected')
-    fireEvent.click(screen.getByRole('button', { name: /^clear$/i }))
+      screen.getByRole('button', { name: /^delete 1 selected saran$/i }),
+    ).toBeInTheDocument()
+    fireEvent.click(firstRow)
     expect(
-      screen.queryByRole('toolbar', { name: /saran selection actions/i }),
+      screen.queryByRole('button', { name: /^delete 1 selected saran$/i }),
     ).not.toBeInTheDocument()
   })
 
@@ -1084,13 +1085,13 @@ describe('SaranPage', () => {
 
     fireEvent.click(selectAll())
     expect(
-      screen.getByRole('toolbar', { name: /saran selection actions/i }),
-    ).toHaveTextContent('2 selected')
+      screen.getByRole('button', { name: /^delete 2 selected saran$/i }),
+    ).toBeInTheDocument()
     expect(selectAll()).toBeChecked()
 
     fireEvent.click(selectAll())
     expect(
-      screen.queryByRole('toolbar', { name: /saran selection actions/i }),
+      screen.queryByRole('button', { name: /^delete 2 selected saran$/i }),
     ).not.toBeInTheDocument()
     expect(selectAll()).not.toBeChecked()
   })
@@ -1123,27 +1124,6 @@ describe('SaranPage', () => {
     fireEvent.click(rowCheckbox('Saran kedua.'))
     expect(selectAll()).not.toBeChecked()
     expect(selectAll()).not.toBePartiallyChecked()
-  })
-
-  it('unchecks the header checkbox when Clear is pressed', () => {
-    render(
-      <SaranPage
-        initialSaran={makeManualSaranResult([
-          makeManualSaranItem({ id: 500, saran: 'Saran pertama.' }),
-          makeManualSaranItem({ id: 501, saran: 'Saran kedua.' }),
-        ])}
-        scope="manual"
-      />,
-    )
-
-    const selectAll = () =>
-      screen.getByRole('checkbox', { name: 'Select all Saran on this page' })
-
-    fireEvent.click(selectAll())
-    expect(selectAll()).toBeChecked()
-
-    fireEvent.click(screen.getByRole('button', { name: /^clear$/i }))
-    expect(selectAll()).not.toBeChecked()
   })
 
   it('unchecks the header checkbox when the page changes', async () => {
@@ -1199,7 +1179,7 @@ describe('SaranPage', () => {
     fireEvent.click(
       screen.getByRole('checkbox', { name: 'Select Saran: Saran kedua.' }),
     )
-    fireEvent.click(screen.getByRole('button', { name: /delete selected/i }))
+    fireEvent.click(screen.getByRole('button', { name: /delete \d+ selected saran/i }))
 
     const dialog = screen.getByRole('dialog', { name: /delete saran/i })
     expect(dialog).toHaveTextContent(
@@ -1218,7 +1198,7 @@ describe('SaranPage', () => {
       await screen.findByRole('status', { name: /saran deletion result/i }),
     ).toHaveTextContent('Deleted 2 Saran.')
     expect(
-      screen.queryByRole('toolbar', { name: /saran selection actions/i }),
+      screen.queryByRole('button', { name: /^delete 2 selected saran$/i }),
     ).not.toBeInTheDocument()
   })
 
@@ -1247,7 +1227,7 @@ describe('SaranPage', () => {
     fireEvent.click(
       screen.getByRole('checkbox', { name: 'Select Saran: Saran kedua.' }),
     )
-    fireEvent.click(screen.getByRole('button', { name: /delete selected/i }))
+    fireEvent.click(screen.getByRole('button', { name: /delete \d+ selected saran/i }))
     fireEvent.click(
       within(screen.getByRole('dialog', { name: /delete saran/i })).getByRole(
         'button',
@@ -1260,7 +1240,7 @@ describe('SaranPage', () => {
     ).toHaveTextContent('Deleted 1 of 2 Saran. 1 was already gone.')
   })
 
-  it('disables checkboxes, row Delete, Clear, and Delete selected while a batch delete is in flight', async () => {
+  it('disables checkboxes, row Delete, and the batch delete action while a batch delete is in flight', async () => {
     let resolveDelete: (value: unknown) => void = () => {}
     mockDeleteSaranFn.mockReturnValue(
       new Promise((resolve) => {
@@ -1284,7 +1264,7 @@ describe('SaranPage', () => {
     fireEvent.click(
       screen.getByRole('checkbox', { name: 'Select Saran: Saran pertama.' }),
     )
-    fireEvent.click(screen.getByRole('button', { name: /delete selected/i }))
+    fireEvent.click(screen.getByRole('button', { name: /delete \d+ selected saran/i }))
 
     for (const checkbox of screen.getAllByRole('checkbox')) {
       expect(checkbox).toBeDisabled()
@@ -1292,9 +1272,8 @@ describe('SaranPage', () => {
     expect(
       screen.getByRole('checkbox', { name: 'Select all Saran on this page' }),
     ).toBeDisabled()
-    expect(screen.getByRole('button', { name: /^clear$/i })).toBeDisabled()
     expect(
-      screen.getByRole('button', { name: /delete selected/i }),
+      screen.getByRole('button', { name: /delete \d+ selected saran/i }),
     ).toBeDisabled()
 
     const dialog = screen.getByRole('dialog', { name: /delete saran/i })
@@ -1332,13 +1311,13 @@ describe('SaranPage', () => {
       screen.getByRole('checkbox', { name: 'Select Saran: Saran pertama.' }),
     )
     expect(
-      screen.getByRole('toolbar', { name: /saran selection actions/i }),
+      screen.getByRole('button', { name: /^delete 1 selected saran$/i }),
     ).toBeInTheDocument()
 
     fireEvent.click(screen.getByRole('button', { name: /next/i }))
     await waitFor(() => {
       expect(
-        screen.queryByRole('toolbar', { name: /saran selection actions/i }),
+        screen.queryByRole('button', { name: /^delete 1 selected saran$/i }),
       ).not.toBeInTheDocument()
     })
 
@@ -1352,7 +1331,7 @@ describe('SaranPage', () => {
 
     await waitFor(() => {
       expect(
-        screen.queryByRole('toolbar', { name: /saran selection actions/i }),
+        screen.queryByRole('button', { name: /^delete 1 selected saran$/i }),
       ).not.toBeInTheDocument()
     })
   })
@@ -1386,7 +1365,7 @@ describe('SaranPage', () => {
         name: 'Select Saran: Satu-satunya saran.',
       }),
     )
-    fireEvent.click(screen.getByRole('button', { name: /delete selected/i }))
+    fireEvent.click(screen.getByRole('button', { name: /delete \d+ selected saran/i }))
     fireEvent.click(
       within(screen.getByRole('dialog', { name: /delete saran/i })).getByRole(
         'button',
@@ -1424,7 +1403,7 @@ describe('SaranPage', () => {
       screen.getByRole('checkbox', { name: 'Select Saran: Saran pertama.' }),
     )
     expect(
-      screen.getByRole('toolbar', { name: /saran selection actions/i }),
+      screen.getByRole('button', { name: /^delete 1 selected saran$/i }),
     ).toBeInTheDocument()
     fireEvent.click(
       screen.getByRole('button', {
@@ -1440,7 +1419,7 @@ describe('SaranPage', () => {
 
     await waitFor(() => {
       expect(
-        screen.queryByRole('toolbar', { name: /saran selection actions/i }),
+        screen.queryByRole('button', { name: /^delete 1 selected saran$/i }),
       ).not.toBeInTheDocument()
     })
     expect(

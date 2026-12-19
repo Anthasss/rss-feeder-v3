@@ -1,5 +1,6 @@
 import * as React from 'react'
 import { createFileRoute } from '@tanstack/react-router'
+import { Trash2 } from 'lucide-react'
 import { DeleteSaranDialog } from '@/components/saran/delete-saran-dialog'
 import { DeleteSaranResultToast } from '@/components/saran/delete-saran-result-toast'
 import { SaranFilterBar } from '@/components/saran/saran-filter-bar'
@@ -10,6 +11,7 @@ import {
 } from '@/components/saran/saran-filters'
 import { SaranHeader } from '@/components/saran/saran-header'
 import { SaranTable } from '@/components/saran/saran-table'
+import { Button } from '@/components/ui/button'
 import { Card } from '@/components/ui/card'
 import type { Feed } from '@/db/schema'
 import { getErrorMessage } from '@/lib/error'
@@ -253,6 +255,21 @@ export function SaranPage({
           personas={personas}
           isLoading={isLoading}
           hasActiveFilters={hasActiveFilters}
+          selectionAction={
+            selectedIds.size > 0 ? (
+              <Button
+                type="button"
+                variant="destructive"
+                size="sm"
+                aria-label={`Delete ${selectedIds.size} selected Saran`}
+                disabled={isDeletePending}
+                onClick={handleDeleteSelected}
+              >
+                <Trash2 className="h-3.5 w-3.5" aria-hidden="true" />
+                ({selectedIds.size})
+              </Button>
+            ) : null
+          }
           onScopeChange={handleScopeChange}
           onSearchInputChange={setSearchInput}
           onSearchSubmit={handleSearchSubmit}
@@ -265,8 +282,6 @@ export function SaranPage({
           isDeleting={isDeletePending}
           selectedIds={selectedIds}
           onSelectedIdsChange={setSelectedIds}
-          onClearSelection={() => setSelectedIds(new Set())}
-          onDeleteSelected={handleDeleteSelected}
           onPageChange={(page) => void loadPage(filters, page)}
           onDeleteSaran={(item) => setDeletingSaranItems([item])}
         />
