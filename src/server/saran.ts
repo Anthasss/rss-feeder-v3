@@ -9,13 +9,16 @@ import {
   generateSaranForArticle,
   listSaran,
   listSaranPersonas,
+  validateSaranDeleteIds,
   type GenerateArticleSaranResult,
   type ListSaranInput,
+  type SaranDeleteResult,
   type SaranItemDto,
 } from './saran-core'
 
 export type {
   GenerateArticleSaranResult,
+  SaranDeleteResult,
   SaranItemDto,
 }
 
@@ -88,7 +91,7 @@ export const generateArticleSaranFn = createServerFn({ method: 'POST' })
   })
 
 interface DeleteSaranInput {
-  id: number
+  ids: number[]
 }
 
 export const deleteSaranFn = createServerFn({ method: 'POST' })
@@ -97,17 +100,10 @@ export const deleteSaranFn = createServerFn({ method: 'POST' })
     if (!data || typeof data !== 'object') {
       throw new SaranValidationError('Invalid Saran delete payload.')
     }
-    if (
-      typeof data.id !== 'number' ||
-      !Number.isInteger(data.id) ||
-      data.id <= 0
-    ) {
-      throw new SaranValidationError('Saran id must be a positive integer.')
-    }
-    return { id: data.id }
+    return { ids: validateSaranDeleteIds(data.ids) }
   })
   .handler(async ({ data }) => {
-    return deleteManualSaran(data.id, {
+    return deleteManualSaran(data.ids, {
       repo: createDrizzleSaranDeleteRepository(),
     })
   })

@@ -10,7 +10,6 @@ import {
 import { SARAN_PAGE_SIZE } from '@/lib/page-sizes'
 import {
   SARAN_PERSONAS,
-  ManualSaranNotFoundError,
   SaranAlreadyProcessedError,
   SaranNotFoundError,
   SaranRateLimitError,
@@ -943,52 +942,76 @@ describe('deleteManualSaran', () => {
         { generated: record.generated ?? false },
       ]),
     )
+    const deleteCalls: number[][] = []
     const repo: SaranDeleteRepository = {
-      async deleteManualSaran(id) {
-        const row = rows.get(id)
-        if (!row || row.generated) return false
-        rows.delete(id)
-        return true
+      async deleteManualSaran(ids) {
+        deleteCalls.push([...ids])
+        const deleted: number[] = []
+        for (const id of ids) {
+          const row = rows.get(id)
+          if (!row || row.generated) continue
+          rows.delete(id)
+          deleted.push(id)
+        }
+        return deleted
       },
     }
-    return { repo, rows }
+    return { repo, rows, deleteCalls }
   }
 
-  it('deletes a Manual Saran and returns the deleted id', async () => {
-    const { repo, rows } = createInMemorySaranDeleteRepo([{ id: 5 }])
+  it('deletes every Manual Saran id in one repo call and reports them as deleted', async () => {
+    const { repo, rows, deleteCalls } = createInMemorySaranDeleteRepo([
+      { id: 5 },
+      { id: 7 },
+    ])
 
-    const result = await deleteManualSaran(5, { repo })
+    const result = await deleteManualSaran([5, 7], { repo })
 
-    expect(result).toEqual({ ok: true, id: 5 })
-    expect(rows.has(5)).toBe(false)
+    expect(result).toEqual({ deletedIds: [5, 7], missingIds: [] })
+    expect(deleteCalls).toEqual([[5, 7]])
+    expect(rows.size).toBe(0)
   })
 
-  it('refuses a Generated Saran id with a 404 and keeps the row', async () => {
+  it('reports Generated and unknown ids as missing while still deleting valid Manual Saran', async () => {
+    const { repo, rows } = createInMemorySaranDeleteRepo([
+      { id: 6, generated: true },
+      { id: 8 },
+    ])
+
+    const result = await deleteManualSaran([6, 8, 999], { repo })
+
+    expect(result).toEqual({ deletedIds: [8], missingIds: [6, 999] })
+    expect(rows.has(6)).toBe(true)
+    expect(rows.has(8)).toBe(false)
+  })
+
+  it('returns every id as missing when nothing can be deleted', async () => {
     const { repo, rows } = createInMemorySaranDeleteRepo([
       { id: 6, generated: true },
     ])
 
-    await expect(deleteManualSaran(6, { repo })).rejects.toMatchObject({
-      name: 'ManualSaranNotFoundError',
-      status: 404,
-    })
+    const result = await deleteManualSaran([6, 999], { repo })
+
+    expect(result).toEqual({ deletedIds: [], missingIds: [6, 999] })
     expect(rows.has(6)).toBe(true)
   })
 
-  it('throws ManualSaranNotFoundError for an unknown id', async () => {
-    const { repo } = createInMemorySaranDeleteRepo([])
-
-    await expect(deleteManualSaran(999, { repo })).rejects.toBeInstanceOf(
-      ManualSaranNotFoundError,
-    )
-  })
-
-  it('rejects zero, negative, and non-integer ids with SaranValidationError without touching the repo', async () => {
+  it('rejects empty, duplicated, non-positive, non-integer, and over-cap id lists with SaranValidationError without touching the repo', async () => {
     const { repo } = createInMemorySaranDeleteRepo([{ id: 1 }])
     const deleteSpy = vi.spyOn(repo, 'deleteManualSaran')
 
-    for (const id of [0, -3, 1.5, Number.NaN]) {
-      await expect(deleteManualSaran(id, { repo })).rejects.toBeInstanceOf(
+    const invalidPayloads: number[][] = [
+      [],
+      [1, 1],
+      [0],
+      [-3],
+      [1.5],
+      [Number.NaN],
+      Array.from({ length: 101 }, (_, index) => index + 1),
+    ]
+
+    for (const ids of invalidPayloads) {
+      await expect(deleteManualSaran(ids, { repo })).rejects.toBeInstanceOf(
         SaranValidationError,
       )
     }
