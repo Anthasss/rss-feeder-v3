@@ -342,7 +342,7 @@ describe('SaranPage', () => {
       within(table)
         .getAllByRole('columnheader')
         .map((th) => th.textContent?.trim()),
-    ).toEqual(['Saran', 'Created', 'Actions'])
+    ).toEqual(['Select', 'Saran', 'Created', 'Actions'])
     expect(
       screen.getByText('Warga minta penerangan jalan diperbaiki.'),
     ).toBeInTheDocument()
@@ -928,6 +928,292 @@ describe('SaranPage', () => {
       expect(
         screen.getByRole('button', { name: /^delete saran:/i }),
       ).toBeEnabled()
+    })
+  })
+
+  it('renders row checkboxes and a selection toolbar in the Manual scope and clears the selection', () => {
+    render(
+      <SaranPage
+        initialSaran={makeManualSaranResult([
+          makeManualSaranItem({ id: 500, saran: 'Saran pertama.' }),
+          makeManualSaranItem({ id: 501, saran: 'Saran kedua.' }),
+        ])}
+        scope="manual"
+      />,
+    )
+
+    expect(screen.getAllByRole('checkbox')).toHaveLength(2)
+
+    fireEvent.click(
+      screen.getByRole('checkbox', { name: 'Select Saran: Saran pertama.' }),
+    )
+
+    expect(
+      screen.getByRole('toolbar', { name: /saran selection actions/i }),
+    ).toHaveTextContent('1 selected')
+    fireEvent.click(screen.getByRole('button', { name: /^clear$/i }))
+    expect(
+      screen.queryByRole('toolbar', { name: /saran selection actions/i }),
+    ).not.toBeInTheDocument()
+  })
+
+  it('batch deletes the selected Saran with the unified delete function and shows the success toast', async () => {
+    mockListSaranFn.mockResolvedValue(
+      makeManualSaranResult([], { totalCount: 0 }),
+    )
+    mockDeleteSaranFn.mockResolvedValue({
+      deletedIds: [500, 501],
+      missingIds: [],
+    })
+
+    render(
+      <SaranPage
+        initialSaran={makeManualSaranResult([
+          makeManualSaranItem({ id: 500, saran: 'Saran pertama.' }),
+          makeManualSaranItem({ id: 501, saran: 'Saran kedua.' }),
+        ])}
+        scope="manual"
+      />,
+    )
+
+    fireEvent.click(
+      screen.getByRole('checkbox', { name: 'Select Saran: Saran pertama.' }),
+    )
+    fireEvent.click(
+      screen.getByRole('checkbox', { name: 'Select Saran: Saran kedua.' }),
+    )
+    fireEvent.click(screen.getByRole('button', { name: /delete selected/i }))
+
+    const dialog = screen.getByRole('dialog', { name: /delete saran/i })
+    expect(dialog).toHaveTextContent(
+      'Are you sure you want to delete 2 Saran?',
+    )
+    fireEvent.click(
+      within(dialog).getByRole('button', { name: /^delete 2 saran$/i }),
+    )
+
+    await waitFor(() => {
+      expect(mockDeleteSaranFn).toHaveBeenCalledWith({
+        data: { ids: [500, 501] },
+      })
+    })
+    expect(
+      await screen.findByRole('status', { name: /saran deletion result/i }),
+    ).toHaveTextContent('Deleted 2 Saran.')
+    expect(
+      screen.queryByRole('toolbar', { name: /saran selection actions/i }),
+    ).not.toBeInTheDocument()
+  })
+
+  it('shows a partial-result toast after a batch delete when some ids were already gone', async () => {
+    mockListSaranFn.mockResolvedValue(
+      makeManualSaranResult([], { totalCount: 0 }),
+    )
+    mockDeleteSaranFn.mockResolvedValue({
+      deletedIds: [500],
+      missingIds: [501],
+    })
+
+    render(
+      <SaranPage
+        initialSaran={makeManualSaranResult([
+          makeManualSaranItem({ id: 500, saran: 'Saran pertama.' }),
+          makeManualSaranItem({ id: 501, saran: 'Saran kedua.' }),
+        ])}
+        scope="manual"
+      />,
+    )
+
+    fireEvent.click(
+      screen.getByRole('checkbox', { name: 'Select Saran: Saran pertama.' }),
+    )
+    fireEvent.click(
+      screen.getByRole('checkbox', { name: 'Select Saran: Saran kedua.' }),
+    )
+    fireEvent.click(screen.getByRole('button', { name: /delete selected/i }))
+    fireEvent.click(
+      within(screen.getByRole('dialog', { name: /delete saran/i })).getByRole(
+        'button',
+        { name: /^delete 2 saran$/i },
+      ),
+    )
+
+    expect(
+      await screen.findByRole('status', { name: /saran deletion result/i }),
+    ).toHaveTextContent('Deleted 1 of 2 Saran. 1 was already gone.')
+  })
+
+  it('disables checkboxes, row Delete, Clear, and Delete selected while a batch delete is in flight', async () => {
+    let resolveDelete: (value: unknown) => void = () => {}
+    mockDeleteSaranFn.mockReturnValue(
+      new Promise((resolve) => {
+        resolveDelete = resolve
+      }),
+    )
+    mockListSaranFn.mockResolvedValue(
+      makeManualSaranResult([], { totalCount: 0 }),
+    )
+
+    render(
+      <SaranPage
+        initialSaran={makeManualSaranResult([
+          makeManualSaranItem({ id: 500, saran: 'Saran pertama.' }),
+          makeManualSaranItem({ id: 501, saran: 'Saran kedua.' }),
+        ])}
+        scope="manual"
+      />,
+    )
+
+    fireEvent.click(
+      screen.getByRole('checkbox', { name: 'Select Saran: Saran pertama.' }),
+    )
+    fireEvent.click(screen.getByRole('button', { name: /delete selected/i }))
+
+    for (const checkbox of screen.getAllByRole('checkbox')) {
+      expect(checkbox).toBeDisabled()
+    }
+    expect(screen.getByRole('button', { name: /^clear$/i })).toBeDisabled()
+    expect(
+      screen.getByRole('button', { name: /delete selected/i }),
+    ).toBeDisabled()
+
+    const dialog = screen.getByRole('dialog', { name: /delete saran/i })
+    fireEvent.click(
+      within(dialog).getByRole('button', { name: /^delete saran$/i }),
+    )
+    await within(dialog).findByRole('button', { name: /deleting/i })
+
+    expect(screen.getAllByRole('checkbox')[0]).toBeDisabled()
+    expect(
+      screen.getAllByRole('button', { name: /^delete saran:/i })[0],
+    ).toBeDisabled()
+
+    resolveDelete({ deletedIds: [500], missingIds: [] })
+    await waitFor(() => {
+      expect(
+        screen.queryByRole('dialog', { name: /delete saran/i }),
+      ).not.toBeInTheDocument()
+    })
+  })
+
+  it('clears the selection when the list reloads from pagination or a search', async () => {
+    const page1 = makeManualSaranResult(
+      [
+        makeManualSaranItem({ id: 500, saran: 'Saran pertama.' }),
+        makeManualSaranItem({ id: 501, saran: 'Saran kedua.' }),
+      ],
+      { totalCount: 30, page: 1, totalPages: 2 },
+    )
+    mockListSaranFn.mockResolvedValue(page1)
+
+    render(<SaranPage initialSaran={page1} scope="manual" />)
+
+    fireEvent.click(
+      screen.getByRole('checkbox', { name: 'Select Saran: Saran pertama.' }),
+    )
+    expect(
+      screen.getByRole('toolbar', { name: /saran selection actions/i }),
+    ).toBeInTheDocument()
+
+    fireEvent.click(screen.getByRole('button', { name: /next/i }))
+    await waitFor(() => {
+      expect(
+        screen.queryByRole('toolbar', { name: /saran selection actions/i }),
+      ).not.toBeInTheDocument()
+    })
+
+    fireEvent.click(
+      screen.getByRole('checkbox', { name: 'Select Saran: Saran pertama.' }),
+    )
+    fireEvent.change(screen.getByLabelText(/search saran/i), {
+      target: { value: 'air' },
+    })
+    fireEvent.click(screen.getByRole('button', { name: /^search$/i }))
+
+    await waitFor(() => {
+      expect(
+        screen.queryByRole('toolbar', { name: /saran selection actions/i }),
+      ).not.toBeInTheDocument()
+    })
+  })
+
+  it('steps back a page after a batch delete empties the page', async () => {
+    const page2 = makeManualSaranResult(
+      [makeManualSaranItem({ id: 500, saran: 'Satu-satunya saran.' })],
+      { totalCount: 26, page: 2, totalPages: 2 },
+    )
+    mockListSaranFn.mockResolvedValue(
+      makeManualSaranResult([makeManualSaranItem({ id: 501 })], {
+        totalCount: 25,
+        page: 1,
+        totalPages: 1,
+      }),
+    )
+    mockDeleteSaranFn.mockResolvedValue({ deletedIds: [500], missingIds: [] })
+
+    render(<SaranPage initialSaran={page2} scope="manual" />)
+
+    fireEvent.click(
+      screen.getByRole('checkbox', {
+        name: 'Select Saran: Satu-satunya saran.',
+      }),
+    )
+    fireEvent.click(screen.getByRole('button', { name: /delete selected/i }))
+    fireEvent.click(
+      within(screen.getByRole('dialog', { name: /delete saran/i })).getByRole(
+        'button',
+        { name: /^delete saran$/i },
+      ),
+    )
+
+    await waitFor(() => {
+      expect(mockListSaranFn).toHaveBeenCalledWith({
+        scope: 'manual',
+        page: 1,
+      })
+    })
+  })
+
+  it('removes a row from the selection when it is deleted individually', async () => {
+    mockListSaranFn.mockResolvedValue(
+      makeManualSaranResult([
+        makeManualSaranItem({ id: 501, saran: 'Saran kedua.' }),
+      ]),
+    )
+    mockDeleteSaranFn.mockResolvedValue({ deletedIds: [500], missingIds: [] })
+
+    render(
+      <SaranPage
+        initialSaran={makeManualSaranResult([
+          makeManualSaranItem({ id: 500, saran: 'Saran pertama.' }),
+          makeManualSaranItem({ id: 501, saran: 'Saran kedua.' }),
+        ])}
+        scope="manual"
+      />,
+    )
+
+    fireEvent.click(
+      screen.getByRole('checkbox', { name: 'Select Saran: Saran pertama.' }),
+    )
+    expect(
+      screen.getByRole('toolbar', { name: /saran selection actions/i }),
+    ).toBeInTheDocument()
+    fireEvent.click(
+      screen.getByRole('button', {
+        name: 'Delete Saran: Saran pertama.',
+      }),
+    )
+    fireEvent.click(
+      within(screen.getByRole('dialog', { name: /delete saran/i })).getByRole(
+        'button',
+        { name: /^delete saran$/i },
+      ),
+    )
+
+    await waitFor(() => {
+      expect(
+        screen.queryByRole('toolbar', { name: /saran selection actions/i }),
+      ).not.toBeInTheDocument()
     })
   })
 

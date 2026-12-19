@@ -113,11 +113,20 @@ export function SaranPage({
     React.useState(false)
   const [deleteResult, setDeleteResult] =
     React.useState<SaranDeleteResult | null>(null)
+  const [selectedIds, setSelectedIds] = React.useState<Set<number>>(
+    () => new Set(),
+  )
   const requestSeqRef = React.useRef(0)
 
   React.useEffect(() => {
     setSaranData(initialSaran)
+    setSelectedIds(new Set())
   }, [initialSaran])
+
+  // The dialog being open counts as pending too, so every delete control is
+  // disabled while a request is in flight or a confirmation is unresolved.
+  const isDeletePending =
+    deletingSaranItems.length > 0 || isRefreshingAfterDelete
 
   const hasActiveFilters =
     searchInput.trim().length > 0 ||
@@ -137,6 +146,8 @@ export function SaranPage({
     }
 
     const requestId = ++requestSeqRef.current
+    // Selection is page-scoped: any list reload invalidates it.
+    setSelectedIds(new Set())
     setIsLoading(true)
     setLoadError(null)
 
@@ -186,9 +197,18 @@ export function SaranPage({
 
   function handleScopeChange(next: SaranScope) {
     if (next === scope) return
+    setSelectedIds(new Set())
     // The route remounts SaranPage with key={scope}, so filter state resets
     // there instead of being cleared here.
     onScopeChange?.(next)
+  }
+
+  function handleDeleteSelected() {
+    if (saranData.scope !== 'manual') return
+    const items = saranData.items.filter((item) => selectedIds.has(item.id))
+    if (items.length > 0) {
+      setDeletingSaranItems(items)
+    }
   }
 
   async function handleSaranDeleted(result: SaranDeleteResult) {
@@ -242,7 +262,11 @@ export function SaranPage({
         <SaranTable
           saranData={saranData}
           isLoading={isLoading}
-          isDeleting={isRefreshingAfterDelete}
+          isDeleting={isDeletePending}
+          selectedIds={selectedIds}
+          onSelectedIdsChange={setSelectedIds}
+          onClearSelection={() => setSelectedIds(new Set())}
+          onDeleteSelected={handleDeleteSelected}
           onPageChange={(page) => void loadPage(filters, page)}
           onDeleteSaran={(item) => setDeletingSaranItems([item])}
         />
