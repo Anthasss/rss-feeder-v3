@@ -647,13 +647,21 @@ describe('SaranPage', () => {
       page: 2,
       totalPages: 2,
     })
-    mockListSaranFn.mockResolvedValue(
-      makeManualSaranResult([makeManualSaranItem({ id: 501 })], {
-        totalCount: 25,
-        page: 1,
-        totalPages: 1,
-      }),
-    )
+    mockListSaranFn
+      .mockResolvedValueOnce(
+        makeManualSaranResult([], {
+          totalCount: 25,
+          page: 2,
+          totalPages: 1,
+        }),
+      )
+      .mockResolvedValueOnce(
+        makeManualSaranResult([makeManualSaranItem({ id: 501 })], {
+          totalCount: 25,
+          page: 1,
+          totalPages: 1,
+        }),
+      )
     mockDeleteSaranFn.mockResolvedValue({ deletedIds: [500], missingIds: [] })
 
     render(<SaranPage initialSaran={page2} scope="manual" />)
@@ -672,6 +680,93 @@ describe('SaranPage', () => {
         page: 1,
       })
     })
+  })
+
+  it('steps back to page 1 when the reloaded page 2 is empty after a delete reported the row as already gone', async () => {
+    const page2 = makeManualSaranResult(
+      [makeManualSaranItem({ id: 500, saran: 'Satu-satunya saran.' })],
+      { totalCount: 26, page: 2, totalPages: 2 },
+    )
+    const emptyPage2 = makeManualSaranResult([], {
+      totalCount: 25,
+      page: 2,
+      totalPages: 1,
+    })
+    const page1 = makeManualSaranResult(
+      [makeManualSaranItem({ id: 501, saran: 'Saran halaman satu.' })],
+      { totalCount: 25, page: 1, totalPages: 1 },
+    )
+
+    mockListSaranFn
+      .mockResolvedValueOnce(emptyPage2)
+      .mockResolvedValueOnce(page1)
+    mockDeleteSaranFn.mockResolvedValue({ deletedIds: [], missingIds: [500] })
+
+    render(<SaranPage initialSaran={page2} scope="manual" />)
+
+    fireEvent.click(screen.getByRole('button', { name: /^delete saran:/i }))
+    fireEvent.click(
+      within(screen.getByRole('dialog', { name: /delete saran/i })).getByRole(
+        'button',
+        { name: /delete saran/i },
+      ),
+    )
+
+    await waitFor(() => {
+      expect(mockListSaranFn).toHaveBeenLastCalledWith({
+        scope: 'manual',
+        page: 1,
+      })
+    })
+    expect(await screen.findByText('Saran halaman satu.')).toBeInTheDocument()
+  })
+
+  it('stays on page 2 when a partial batch delete still leaves rows on the reloaded page', async () => {
+    const page2 = makeManualSaranResult(
+      [
+        makeManualSaranItem({ id: 500, saran: 'Saran pertama.' }),
+        makeManualSaranItem({ id: 501, saran: 'Saran kedua.' }),
+      ],
+      { totalCount: 27, page: 2, totalPages: 2 },
+    )
+    const page2AfterDelete = makeManualSaranResult(
+      [makeManualSaranItem({ id: 502, saran: 'Saran tersisa.' })],
+      { totalCount: 26, page: 2, totalPages: 2 },
+    )
+
+    mockListSaranFn.mockResolvedValueOnce(page2AfterDelete)
+    mockDeleteSaranFn.mockResolvedValue({
+      deletedIds: [500],
+      missingIds: [501],
+    })
+
+    render(<SaranPage initialSaran={page2} scope="manual" />)
+
+    fireEvent.click(
+      screen.getByRole('checkbox', { name: 'Select Saran: Saran pertama.' }),
+    )
+    fireEvent.click(
+      screen.getByRole('checkbox', { name: 'Select Saran: Saran kedua.' }),
+    )
+    fireEvent.click(screen.getByRole('button', { name: /delete selected/i }))
+    fireEvent.click(
+      within(screen.getByRole('dialog', { name: /delete saran/i })).getByRole(
+        'button',
+        { name: /^delete 2 saran$/i },
+      ),
+    )
+
+    await waitFor(() => {
+      expect(mockListSaranFn).toHaveBeenLastCalledWith({
+        scope: 'manual',
+        page: 2,
+      })
+    })
+    expect(mockListSaranFn).not.toHaveBeenCalledWith({
+      scope: 'manual',
+      page: 1,
+    })
+    expect(await screen.findByText('Saran tersisa.')).toBeInTheDocument()
   })
 
   it('reloads the same page with the active filters when other rows remain after a delete', async () => {
@@ -778,6 +873,13 @@ describe('SaranPage', () => {
       .mockResolvedValueOnce(page1)
       .mockResolvedValueOnce(page1)
       .mockResolvedValueOnce(page2)
+      .mockResolvedValueOnce(
+        makeManualSaranResult([], {
+          totalCount: 25,
+          page: 2,
+          totalPages: 1,
+        }),
+      )
       .mockResolvedValueOnce(page1AfterDelete)
     mockDeleteSaranFn.mockResolvedValue({ deletedIds: [500], missingIds: [] })
 
@@ -1260,13 +1362,21 @@ describe('SaranPage', () => {
       [makeManualSaranItem({ id: 500, saran: 'Satu-satunya saran.' })],
       { totalCount: 26, page: 2, totalPages: 2 },
     )
-    mockListSaranFn.mockResolvedValue(
-      makeManualSaranResult([makeManualSaranItem({ id: 501 })], {
-        totalCount: 25,
-        page: 1,
-        totalPages: 1,
-      }),
-    )
+    mockListSaranFn
+      .mockResolvedValueOnce(
+        makeManualSaranResult([], {
+          totalCount: 25,
+          page: 2,
+          totalPages: 1,
+        }),
+      )
+      .mockResolvedValueOnce(
+        makeManualSaranResult([makeManualSaranItem({ id: 501 })], {
+          totalCount: 25,
+          page: 1,
+          totalPages: 1,
+        }),
+      )
     mockDeleteSaranFn.mockResolvedValue({ deletedIds: [500], missingIds: [] })
 
     render(<SaranPage initialSaran={page2} scope="manual" />)

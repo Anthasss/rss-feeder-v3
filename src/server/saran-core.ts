@@ -1114,7 +1114,7 @@ export async function listSaran(
   }
 }
 
-export const MAX_DELETE_SARAN_IDS = 100
+const MAX_DELETE_SARAN_IDS = 100
 
 export interface SaranDeleteRepository {
   deleteManualSaran: (ids: number[]) => Promise<number[]>

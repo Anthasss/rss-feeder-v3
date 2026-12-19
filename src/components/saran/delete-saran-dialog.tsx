@@ -39,10 +39,10 @@ export function DeleteSaranDialog({
   const firstItem = items[0]
 
   React.useEffect(() => {
-    if (count === 0) return
+    if (items.length === 0) return
     setError(null)
     cancelButtonRef.current?.focus()
-  }, [count, firstItem])
+  }, [items])
 
   React.useEffect(() => {
     if (count === 0) return

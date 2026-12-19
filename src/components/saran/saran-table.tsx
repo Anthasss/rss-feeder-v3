@@ -23,10 +23,10 @@ interface SaranTableProps {
   saranData: ListSaranResult
   isLoading: boolean
   isDeleting: boolean
-  selectedIds?: ReadonlySet<number>
-  onSelectedIdsChange?: (ids: Set<number>) => void
-  onClearSelection?: () => void
-  onDeleteSelected?: () => void
+  selectedIds: ReadonlySet<number>
+  onSelectedIdsChange: (ids: Set<number>) => void
+  onClearSelection: () => void
+  onDeleteSelected: () => void
   onPageChange: (page: number) => void
   onDeleteSaran: (item: ManualSaranRecord) => void
 }
@@ -44,6 +44,26 @@ interface SaranRowModel {
   cells: React.ReactNode
 }
 
+type CheckboxChecked = React.ComponentProps<typeof Checkbox>['checked']
+
+/**
+ * Returns the next selection set with `ids` added when checked, removed
+ * otherwise.
+ */
+function updateSelection(
+  selectedIds: ReadonlySet<number>,
+  ids: Iterable<number>,
+  checked: CheckboxChecked,
+): Set<number> {
+  const next = new Set(selectedIds)
+  if (checked === true) {
+    for (const id of ids) next.add(id)
+  } else {
+    for (const id of ids) next.delete(id)
+  }
+  return next
+}
+
 /**
  * Saran table for either scope, with empty state, server-side pagination
  * footer, a per-row Delete action, and page-scoped row selection in the manual
@@ -53,7 +73,7 @@ export function SaranTable({
   saranData,
   isLoading,
   isDeleting,
-  selectedIds = new Set<number>(),
+  selectedIds,
   onSelectedIdsChange,
   onClearSelection,
   onDeleteSelected,
@@ -70,15 +90,15 @@ export function SaranTable({
   const someOnPageSelected = selectedOnPageCount > 0 && !allOnPageSelected
 
   function handleSelectAllChange(
-    checked: React.ComponentProps<typeof Checkbox>['checked'],
+    checked: CheckboxChecked,
   ) {
-    const next = new Set(selectedIds)
-    if (checked === true) {
-      for (const item of manualItems) next.add(item.id)
-    } else {
-      for (const item of manualItems) next.delete(item.id)
-    }
-    onSelectedIdsChange?.(next)
+    onSelectedIdsChange(
+      updateSelection(
+        selectedIds,
+        manualItems.map((item) => item.id),
+        checked,
+      ),
+    )
   }
 
   const manualColumns: readonly DataTableColumn[] = [
@@ -108,15 +128,9 @@ export function SaranTable({
 
   function handleCheckedChange(
     id: number,
-    checked: React.ComponentProps<typeof Checkbox>['checked'],
+    checked: CheckboxChecked,
   ) {
-    const next = new Set(selectedIds)
-    if (checked === true) {
-      next.add(id)
-    } else {
-      next.delete(id)
-    }
-    onSelectedIdsChange?.(next)
+    onSelectedIdsChange(updateSelection(selectedIds, [id], checked))
   }
 
   const rows: SaranRowModel[] =

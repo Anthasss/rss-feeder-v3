@@ -157,6 +157,33 @@ describe('DeleteSaranDialog', () => {
     })
   })
 
+  it('resets the error and focuses Cancel when reopened for the same item after a failure', async () => {
+    mockDeleteSaranFn.mockRejectedValue(new Error('Saran deletion failed'))
+    const item = makeItem()
+    const { rerender } = render(
+      <DeleteSaranDialog items={[item]} onClose={vi.fn()} onDeleted={vi.fn()} />,
+    )
+
+    fireEvent.click(
+      within(screen.getByRole('dialog')).getByRole('button', {
+        name: /delete saran/i,
+      }),
+    )
+    expect(await screen.findByRole('alert')).toHaveTextContent(
+      'Saran deletion failed',
+    )
+
+    // Reopening hands the dialog a new items array for the same row.
+    rerender(
+      <DeleteSaranDialog items={[item]} onClose={vi.fn()} onDeleted={vi.fn()} />,
+    )
+
+    expect(screen.queryByRole('alert')).not.toBeInTheDocument()
+    expect(
+      within(screen.getByRole('dialog')).getByRole('button', { name: /cancel/i }),
+    ).toHaveFocus()
+  })
+
   it('shows the request failure inline and keeps the dialog open', async () => {
     mockDeleteSaranFn.mockRejectedValue(new Error('Saran deletion failed'))
     const { onClose, onDeleted } = renderDialog([makeItem()])
