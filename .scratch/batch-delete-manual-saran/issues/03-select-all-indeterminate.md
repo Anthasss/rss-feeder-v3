@@ -4,7 +4,7 @@
 
 **Blocked by:** 02
 
-**Status:** ready-for-agent
+**Status:** done
 
 - [ ] The header checkbox selects all Manual Saran on the current page when unchecked or indeterminate.
 - [ ] The header checkbox clears the selection when all rows are checked.
