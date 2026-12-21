@@ -1,11 +1,10 @@
 import { createFileRoute } from '@tanstack/react-router'
-import { RefreshCw, Sparkles } from 'lucide-react'
 import { BulkFetchProgressToast } from '@/components/bulk-fetch-progress-toast'
+import { DashboardHeaderActions } from '@/components/dashboard/dashboard-header-actions'
 import { DashboardSummaryCards } from '@/components/dashboard/dashboard-summary-cards'
 import { QuickFetchFeedsCard } from '@/components/dashboard/quick-fetch-feeds-card'
 import { RecentFetchRunsCard } from '@/components/dashboard/recent-fetch-runs-card'
 import { PageHeader } from '@/components/page-header'
-import { Button } from '@/components/ui/button'
 import { useDashboard } from '@/hooks/use-dashboard'
 import { getDashboardDataFn, type DashboardData } from '@/server/dashboard'
 
@@ -40,38 +39,20 @@ export function DashboardPage({ initialData }: DashboardPageProps) {
 
   return (
     <div className="flex flex-col gap-6 lg:flex-1 lg:min-h-0">
+      {/* NOTE: Page header */}
       <PageHeader
         title="Dashboard"
         description="Overview of subscribed Feeds, collected Articles, and recent Fetch Runs."
         className="shrink-0 flex-col gap-3 sm:flex-row sm:items-center"
         actionsClassName="gap-2"
       >
-        <Button
-          type="button"
-          variant="default"
-          size="default"
-          disabled={isBatchGeneratingSaran}
-          onClick={() => void handleGenerateSaran()}
-        >
-          <Sparkles
-            className={`h-4 w-4 ${isBatchGeneratingSaran ? 'animate-pulse' : ''}`}
-          />
-          {isBatchGeneratingSaran ? 'Generating Saran...' : 'Generate Saran'}
-        </Button>
-        <Button
-          type="button"
-          variant="default"
-          size="default"
-          disabled={isBulkFetching || data.metrics.feeds.active === 0}
-          onClick={() => void handleFetchAllActive()}
-        >
-          <RefreshCw
-            className={`h-4 w-4 ${isBulkFetching ? 'animate-spin' : ''}`}
-          />
-          {isBulkFetching
-            ? 'Fetching Active Feeds...'
-            : 'Fetch All Active Feeds'}
-        </Button>
+        <DashboardHeaderActions
+          isGeneratingSaran={isBatchGeneratingSaran}
+          isFetchingActiveFeeds={isBulkFetching}
+          activeFeedsCount={data.metrics.feeds.active}
+          onGenerateSaran={() => void handleGenerateSaran()}
+          onFetchAllActive={() => void handleFetchAllActive()}
+        />
       </PageHeader>
 
       {/* NOTE: Refresh error banner  */}
