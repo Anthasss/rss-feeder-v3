@@ -1,21 +1,20 @@
-import * as React from 'react'
+// NOTE: Router
 import { createFileRoute } from '@tanstack/react-router'
+
+// NOTE: Components
 import { ArticleDetailDrawer } from '@/components/articles/article-detail-drawer'
 import { ArticleFilterBar } from '@/components/articles/article-filter-bar'
 import { ArticleHeader } from '@/components/articles/article-header'
-import {
-  DEFAULT_FILTERS,
-  type ArticleFilterState,
-} from '@/components/articles/article-helpers'
 import { ArticleList } from '@/components/articles/article-list'
-import { useSaranBatch } from '@/components/saran-batch-provider'
 import { Card, CardContent, CardHeader } from '@/components/ui/card'
-import type { Feed, SaranStatus } from '@/db/schema'
-import { getErrorMessage } from '@/lib/error'
-import { parsePositiveInt } from '@/lib/parse-positive-int'
+
+// NOTE: Hooks
+import { useArticlesPage } from '@/hooks/use-articles-page'
+
+// NOTE: Libraries, server functions & types
+import type { Feed } from '@/db/schema'
 import {
   listArticlesFn,
-  type ArticleListItem,
   type ListArticlesResult,
 } from '@/server/articles'
 import { listFeedsFn } from '@/server/feeds'
@@ -44,22 +43,6 @@ const EMPTY_ARTICLES_RESULT: ListArticlesResult = {
   totalPages: 0,
 }
 
-function applySaranStatuses(
-  prev: ListArticlesResult,
-  statusByArticleId: ReadonlyMap<number, SaranStatus>,
-): ListArticlesResult {
-  let changed = false
-  const nextItems = prev.items.map((article) => {
-    const nextStatus = statusByArticleId.get(article.id)
-    if (nextStatus && nextStatus !== article.saranStatus) {
-      changed = true
-      return { ...article, saranStatus: nextStatus }
-    }
-    return article
-  })
-  return changed ? { ...prev, items: nextItems } : prev
-}
-
 interface ArticlesPageProps {
   initialArticles?: ListArticlesResult
   initialFeeds?: Feed[]
@@ -71,115 +54,22 @@ export function ArticlesPage({
   initialFeeds = [],
   saranPacingMs,
 }: ArticlesPageProps) {
-  const [articlesResult, setArticlesResult] =
-    React.useState<ListArticlesResult>(initialArticles)
-  const [filters, setFilters] =
-    React.useState<ArticleFilterState>(DEFAULT_FILTERS)
-  const [isLoading, setIsLoading] = React.useState(false)
-  const [listError, setListError] = React.useState<string | null>(null)
-  const [selectedArticle, setSelectedArticle] =
-    React.useState<ArticleListItem | null>(null)
-  const requestSeqRef = React.useRef(0)
-
-  const { completedArticleStatuses, subscribeArticleDone } = useSaranBatch()
-
-  React.useEffect(() => {
-    setArticlesResult(initialArticles)
-  }, [initialArticles])
-
-  React.useEffect(() => {
-    if (completedArticleStatuses.size === 0) return
-    setArticlesResult((prev) =>
-      applySaranStatuses(prev, completedArticleStatuses),
-    )
-  }, [completedArticleStatuses])
-
-  React.useEffect(() => {
-    return subscribeArticleDone((articleId, result) => {
-      setArticlesResult((prev) =>
-        applySaranStatuses(prev, new Map([[articleId, result.status]])),
-      )
-    })
-  }, [subscribeArticleDone])
-
-  async function runQuery(nextFilters: ArticleFilterState, page: number) {
-    if (
-      nextFilters.from &&
-      nextFilters.to &&
-      nextFilters.from > nextFilters.to
-    ) {
-      setListError('From date must be on or before To date.')
-      return
-    }
-
-    const requestId = ++requestSeqRef.current
-    setListError(null)
-    setIsLoading(true)
-
-    const trimmedQuery = nextFilters.query.trim()
-    const parsedFeedId = parsePositiveInt(nextFilters.feedId)
-
-    try {
-      const result = await listArticlesFn({
-        data: {
-          query: trimmedQuery.length > 0 ? trimmedQuery : undefined,
-          feedId: parsedFeedId,
-          ...(nextFilters.saranStatus !== 'all'
-            ? { saranStatus: nextFilters.saranStatus }
-            : {}),
-          from: nextFilters.from || undefined,
-          to: nextFilters.to || undefined,
-          sortBy: nextFilters.sortBy,
-          sortOrder: nextFilters.sortOrder,
-          page,
-        },
-      })
-
-      if (requestId === requestSeqRef.current) {
-        setArticlesResult(result)
-      }
-    } catch (error) {
-      if (requestId === requestSeqRef.current) {
-        setListError(getErrorMessage(error, 'Failed to load Articles.'))
-      }
-    } finally {
-      if (requestId === requestSeqRef.current) {
-        setIsLoading(false)
-      }
-    }
-  }
-
-  function handleFiltersChange(nextFilters: ArticleFilterState) {
-    setFilters(nextFilters)
-    void runQuery(nextFilters, 1)
-  }
-
-  function handlePageChange(nextPage: number) {
-    if (
-      nextPage < 1 ||
-      (articlesResult.totalPages > 0 && nextPage > articlesResult.totalPages) ||
-      nextPage === articlesResult.page
-    ) {
-      return
-    }
-    void runQuery(filters, nextPage)
-  }
-
-  const handleCloseDrawer = React.useCallback(() => {
-    setSelectedArticle(null)
-  }, [])
-
-  const handleSaranStatusUpdated = React.useCallback(
-    (articleId: number, status: SaranStatus) => {
-      setArticlesResult((prev) =>
-        applySaranStatuses(prev, new Map([[articleId, status]])),
-      )
-    },
-    [],
-  )
+  const {
+    articlesResult,
+    filters,
+    isLoading,
+    listError,
+    selectedArticle,
+    setSelectedArticle,
+    handleFiltersChange,
+    handlePageChange,
+    handleCloseDrawer,
+    handleSaranStatusUpdated,
+  } = useArticlesPage(initialArticles)
 
   return (
     <div className="space-y-6">
+      {/* NOTE: Page header at the top */}
       <ArticleHeader
         feedCount={initialFeeds.length}
         totalCount={articlesResult.totalCount}
@@ -187,6 +77,7 @@ export function ArticlesPage({
         saranPacingMs={saranPacingMs}
       />
 
+      {/* NOTE: Filters + Article list in the main content area */}
       <Card>
         <CardHeader className="border-b border-border">
           <ArticleFilterBar
@@ -207,6 +98,7 @@ export function ArticlesPage({
         </CardContent>
       </Card>
 
+      {/* NOTE: Article detail drawer sliding in from the right */}
       {selectedArticle && (
         <ArticleDetailDrawer
           article={selectedArticle}

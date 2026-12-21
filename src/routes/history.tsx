@@ -1,15 +1,17 @@
-import * as React from 'react'
+// NOTE: Router
 import { createFileRoute } from '@tanstack/react-router'
-import {
-  DEFAULT_FETCH_RUN_FILTERS,
-  FetchRunFilterBar,
-  type FetchRunFilterState,
-} from '@/components/history/fetch-run-filter-bar'
+
+// NOTE: Components
+import { FetchRunFilterBar } from '@/components/history/fetch-run-filter-bar'
 import { FetchRunTable } from '@/components/history/fetch-run-table'
 import { PageHeader } from '@/components/page-header'
 import { Card, CardHeader } from '@/components/ui/card'
+
+// NOTE: Hooks
+import { useFetchRunHistory } from '@/hooks/use-fetch-run-history'
+
+// NOTE: Libraries, server functions & types
 import type { Feed } from '@/db/schema'
-import { getErrorMessage } from '@/lib/error'
 import { FETCH_RUNS_PAGE_SIZE } from '@/lib/page-sizes'
 import { listFeedsFn } from '@/server/feeds'
 import { listFetchRunsFn } from '@/server/history'
@@ -48,91 +50,25 @@ export function HistoryPage({
   initialHistory = EMPTY_HISTORY,
   feeds = [],
 }: HistoryPageProps) {
-  const [history, setHistory] =
-    React.useState<ListFetchRunsResult>(initialHistory)
-  const [searchInput, setSearchInput] = React.useState('')
-  const [filters, setFilters] = React.useState<FetchRunFilterState>(
-    DEFAULT_FETCH_RUN_FILTERS,
-  )
-  const [expandedRunIds, setExpandedRunIds] = React.useState<Set<number>>(
-    () => new Set(),
-  )
-  const [isLoading, setIsLoading] = React.useState(false)
-  const [loadError, setLoadError] = React.useState<string | null>(null)
-  const requestSeqRef = React.useRef(0)
-
-  const hasActiveFilters =
-    filters.query !== '' ||
-    filters.feedId !== '' ||
-    filters.status !== 'all' ||
-    filters.from !== '' ||
-    filters.to !== ''
-
-  async function loadPage(nextFilters: FetchRunFilterState, page: number) {
-    const requestId = ++requestSeqRef.current
-    setIsLoading(true)
-    setLoadError(null)
-
-    try {
-      const result = await listFetchRunsFn({
-        data: {
-          query: nextFilters.query || undefined,
-          feedId: nextFilters.feedId ? Number(nextFilters.feedId) : undefined,
-          status: nextFilters.status === 'all' ? undefined : nextFilters.status,
-          from: nextFilters.from || undefined,
-          to: nextFilters.to || undefined,
-          page,
-        },
-      })
-      if (requestId === requestSeqRef.current) {
-        setHistory(result)
-        setExpandedRunIds(new Set())
-      }
-    } catch (error) {
-      if (requestId === requestSeqRef.current) {
-        setLoadError(getErrorMessage(error, 'Failed to load Fetch Runs.'))
-      }
-    } finally {
-      if (requestId === requestSeqRef.current) {
-        setIsLoading(false)
-      }
-    }
-  }
-
-  function toggleExpandedRun(runId: number) {
-    setExpandedRunIds((prev) => {
-      const next = new Set(prev)
-      if (next.has(runId)) {
-        next.delete(runId)
-      } else {
-        next.add(runId)
-      }
-      return next
-    })
-  }
-
-  function updateFilter<K extends keyof FetchRunFilterState>(
-    key: K,
-    value: FetchRunFilterState[K],
-  ) {
-    const nextFilters = { ...filters, [key]: value }
-    setFilters(nextFilters)
-    void loadPage(nextFilters, 1)
-  }
-
-  function handleSearchSubmit(event: React.FormEvent<HTMLFormElement>) {
-    event.preventDefault()
-    updateFilter('query', searchInput.trim())
-  }
-
-  function handleClearFilters() {
-    setSearchInput('')
-    setFilters(DEFAULT_FETCH_RUN_FILTERS)
-    void loadPage(DEFAULT_FETCH_RUN_FILTERS, 1)
-  }
+  const {
+    history,
+    searchInput,
+    setSearchInput,
+    filters,
+    expandedRunIds,
+    isLoading,
+    loadError,
+    hasActiveFilters,
+    loadPage,
+    toggleExpandedRun,
+    updateFilter,
+    handleSearchSubmit,
+    handleClearFilters,
+  } = useFetchRunHistory(initialHistory)
 
   return (
     <div className="space-y-6">
+      {/* NOTE: Page header at the top */}
       <PageHeader
         title="History"
         description="Audit manual and scheduled Fetch Runs, timings, and Article counts."
@@ -147,6 +83,7 @@ export function HistoryPage({
         )}
       </PageHeader>
 
+      {/* NOTE: Load error banner below the header */}
       {loadError && (
         <div
           role="alert"
@@ -156,6 +93,7 @@ export function HistoryPage({
         </div>
       )}
 
+      {/* NOTE: Filters + Fetch Run table filling the rest of the page */}
       <Card>
         <CardHeader className="border-b border-border">
           <FetchRunFilterBar

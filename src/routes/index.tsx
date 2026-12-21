@@ -1,11 +1,18 @@
+// NOTE: Router
 import { createFileRoute } from '@tanstack/react-router'
+
+// NOTE: Components
 import { BulkFetchProgressToast } from '@/components/bulk-fetch-progress-toast'
 import { DashboardHeaderActions } from '@/components/dashboard/dashboard-header-actions'
 import { DashboardSummaryCards } from '@/components/dashboard/dashboard-summary-cards'
 import { QuickFetchFeedsCard } from '@/components/dashboard/quick-fetch-feeds-card'
 import { RecentFetchRunsCard } from '@/components/dashboard/recent-fetch-runs-card'
 import { PageHeader } from '@/components/page-header'
+
+// NOTE: Hooks
 import { useDashboard } from '@/hooks/use-dashboard'
+
+// NOTE: Server functions & types
 import { getDashboardDataFn, type DashboardData } from '@/server/dashboard'
 
 export const Route = createFileRoute('/')({
@@ -39,7 +46,7 @@ export function DashboardPage({ initialData }: DashboardPageProps) {
 
   return (
     <div className="flex flex-col gap-6 lg:flex-1 lg:min-h-0">
-      {/* NOTE: Page header */}
+      {/* NOTE: Page header at the top */}
       <PageHeader
         title="Dashboard"
         description="Overview of subscribed Feeds, collected Articles, and recent Fetch Runs."
@@ -55,7 +62,7 @@ export function DashboardPage({ initialData }: DashboardPageProps) {
         />
       </PageHeader>
 
-      {/* NOTE: Refresh error banner  */}
+      {/* NOTE: Refresh error banner below the header */}
       {refreshError && (
         <p
           role="alert"
@@ -65,10 +72,10 @@ export function DashboardPage({ initialData }: DashboardPageProps) {
         </p>
       )}
 
-      {/* NOTE: The 4 cards */}
+      {/* NOTE: The 4 summary cards below the header */}
       <DashboardSummaryCards metrics={data.metrics} />
 
-      {/* Fallback when rendered outside FanoutFetchProvider (e.g. isolated unit tests) */}
+      {/* NOTE: Bulk fetch progress toast, fixed bottom-right when rendered outside FanoutFetchProvider (e.g. isolated unit tests) */}
       {!hasFanoutProvider && (
         <BulkFetchProgressToast
           items={bulkProgressItems}
@@ -78,7 +85,7 @@ export function DashboardPage({ initialData }: DashboardPageProps) {
         />
       )}
 
-      {/* NOTE: The 2 fetch related list at the bottom */}
+      {/* NOTE: The 2 fetch related cards at the bottom */}
       <div className="grid gap-6 lg:flex-1 lg:min-h-0 lg:grid-cols-2 lg:grid-rows-[minmax(0,1fr)]">
         <QuickFetchFeedsCard
           feeds={data.feeds}
