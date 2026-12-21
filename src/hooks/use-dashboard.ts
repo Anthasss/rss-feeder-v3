@@ -1,4 +1,5 @@
 import * as React from 'react'
+import { useFanoutFetchOptional } from '@/components/fanout-fetch-provider'
 import { useSaranBatchOptional } from '@/components/saran-batch-provider'
 import { useFanoutFetch } from '@/hooks/use-fanout-fetch'
 import { getErrorMessage } from '@/lib/error'
@@ -20,6 +21,8 @@ export function useDashboard(initialData: DashboardData) {
     setData(initialData)
   }, [initialData])
 
+  const fanoutContext = useFanoutFetchOptional()
+  const localFanout = useFanoutFetch()
   const {
     progressByFeedId,
     bulkFeedIds,
@@ -27,7 +30,7 @@ export function useDashboard(initialData: DashboardData) {
     fetchSingleFeed,
     fetchAllActiveFeeds,
     clearBulkProgress,
-  } = useFanoutFetch()
+  } = fanoutContext ?? localFanout
 
   const saranBatch = useSaranBatchOptional()
   const isBatchGeneratingSaran = saranBatch?.isRunning ?? false
@@ -66,10 +69,13 @@ export function useDashboard(initialData: DashboardData) {
     [fetchSingleFeed, refreshDashboard],
   )
 
-  const bulkProgressItems = React.useMemo(
+  const localBulkProgressItems = React.useMemo(
     () => selectBulkProgressItems(bulkFeedIds, progressByFeedId),
     [bulkFeedIds, progressByFeedId],
   )
+
+  const bulkProgressItems =
+    fanoutContext?.bulkProgressItems ?? localBulkProgressItems
 
   return {
     data,
@@ -78,6 +84,7 @@ export function useDashboard(initialData: DashboardData) {
     isBulkFetching,
     isBatchGeneratingSaran,
     bulkProgressItems,
+    hasFanoutProvider: fanoutContext !== null,
     clearBulkProgress,
     handleFetchAllActive,
     handleGenerateSaran,

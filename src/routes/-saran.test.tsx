@@ -7,6 +7,7 @@ import {
   waitFor,
   within,
 } from '@testing-library/react'
+import { Toaster } from 'sonner'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import type { Feed } from '@/db/schema'
 import type {
@@ -501,10 +502,13 @@ describe('SaranPage', () => {
 
   it('focuses Cancel when the dialog opens and closes it on Escape without deleting', () => {
     render(
-      <SaranPage
-        initialSaran={makeManualSaranResult([makeManualSaranItem({ id: 500 })])}
-        scope="manual"
-      />,
+      <>
+        <SaranPage
+          initialSaran={makeManualSaranResult([makeManualSaranItem({ id: 500 })])}
+          scope="manual"
+        />
+        <Toaster position="bottom-right" />
+      </>,
     )
 
     fireEvent.click(screen.getByRole('button', { name: /^delete saran:/i }))
@@ -529,10 +533,13 @@ describe('SaranPage', () => {
     mockListSaranFn.mockResolvedValue(makeManualSaranResult([]))
 
     render(
-      <SaranPage
-        initialSaran={makeManualSaranResult([makeManualSaranItem({ id: 500 })])}
-        scope="manual"
-      />,
+      <>
+        <SaranPage
+          initialSaran={makeManualSaranResult([makeManualSaranItem({ id: 500 })])}
+          scope="manual"
+        />
+        <Toaster position="bottom-right" />
+      </>,
     )
 
     fireEvent.click(screen.getByRole('button', { name: /^delete saran:/i }))
@@ -572,7 +579,12 @@ describe('SaranPage', () => {
       )
     mockDeleteSaranFn.mockResolvedValue({ deletedIds: [500], missingIds: [] })
 
-    render(<SaranPage initialSaran={initial} scope="manual" />)
+    render(
+      <>
+        <SaranPage initialSaran={initial} scope="manual" />
+        <Toaster position="bottom-right" />
+      </>,
+    )
 
     fireEvent.change(screen.getByLabelText(/search saran/i), {
       target: { value: 'air' },
@@ -622,10 +634,13 @@ describe('SaranPage', () => {
     mockDeleteSaranFn.mockResolvedValue({ deletedIds: [], missingIds: [500] })
 
     render(
-      <SaranPage
-        initialSaran={makeManualSaranResult([makeManualSaranItem({ id: 500 })])}
-        scope="manual"
-      />,
+      <>
+        <SaranPage
+          initialSaran={makeManualSaranResult([makeManualSaranItem({ id: 500 })])}
+          scope="manual"
+        />
+        <Toaster position="bottom-right" />
+      </>,
     )
 
     fireEvent.click(screen.getByRole('button', { name: /^delete saran:/i }))
@@ -939,10 +954,13 @@ describe('SaranPage', () => {
     mockDeleteSaranFn.mockRejectedValue(new Error('Saran deletion failed'))
 
     render(
-      <SaranPage
-        initialSaran={makeManualSaranResult([makeManualSaranItem({ id: 500 })])}
-        scope="manual"
-      />,
+      <>
+        <SaranPage
+          initialSaran={makeManualSaranResult([makeManualSaranItem({ id: 500 })])}
+          scope="manual"
+        />
+        <Toaster position="bottom-right" />
+      </>,
     )
 
     fireEvent.click(screen.getByRole('button', { name: /^delete saran:/i }))
@@ -970,10 +988,13 @@ describe('SaranPage', () => {
     )
 
     render(
-      <SaranPage
-        initialSaran={makeManualSaranResult([makeManualSaranItem({ id: 500 })])}
-        scope="manual"
-      />,
+      <>
+        <SaranPage
+          initialSaran={makeManualSaranResult([makeManualSaranItem({ id: 500 })])}
+          scope="manual"
+        />
+        <Toaster position="bottom-right" />
+      </>,
     )
 
     fireEvent.click(screen.getByRole('button', { name: /^delete saran:/i }))
@@ -1007,10 +1028,13 @@ describe('SaranPage', () => {
     )
 
     render(
-      <SaranPage
-        initialSaran={makeManualSaranResult([makeManualSaranItem({ id: 500 })])}
-        scope="manual"
-      />,
+      <>
+        <SaranPage
+          initialSaran={makeManualSaranResult([makeManualSaranItem({ id: 500 })])}
+          scope="manual"
+        />
+        <Toaster position="bottom-right" />
+      </>,
     )
 
     fireEvent.click(screen.getByRole('button', { name: /^delete saran:/i }))
@@ -1041,13 +1065,16 @@ describe('SaranPage', () => {
 
   it('renders row checkboxes and the batch delete action in the Manual scope and clears the selection', () => {
     render(
-      <SaranPage
-        initialSaran={makeManualSaranResult([
-          makeManualSaranItem({ id: 500, saran: 'Saran pertama.' }),
-          makeManualSaranItem({ id: 501, saran: 'Saran kedua.' }),
-        ])}
-        scope="manual"
-      />,
+      <>
+        <SaranPage
+          initialSaran={makeManualSaranResult([
+            makeManualSaranItem({ id: 500, saran: 'Saran pertama.' }),
+            makeManualSaranItem({ id: 501, saran: 'Saran kedua.' }),
+          ])}
+          scope="manual"
+        />
+        <Toaster position="bottom-right" />
+      </>,
     )
 
     expect(screen.getAllByRole('checkbox')).toHaveLength(3)
@@ -1071,13 +1098,16 @@ describe('SaranPage', () => {
 
   it('selects every row on the page with the header checkbox and clears them again', () => {
     render(
-      <SaranPage
-        initialSaran={makeManualSaranResult([
-          makeManualSaranItem({ id: 500, saran: 'Saran pertama.' }),
-          makeManualSaranItem({ id: 501, saran: 'Saran kedua.' }),
-        ])}
-        scope="manual"
-      />,
+      <>
+        <SaranPage
+          initialSaran={makeManualSaranResult([
+            makeManualSaranItem({ id: 500, saran: 'Saran pertama.' }),
+            makeManualSaranItem({ id: 501, saran: 'Saran kedua.' }),
+          ])}
+          scope="manual"
+        />
+        <Toaster position="bottom-right" />
+      </>,
     )
 
     const selectAll = () =>
@@ -1098,13 +1128,16 @@ describe('SaranPage', () => {
 
   it('shows the header checkbox indeterminate for partial selection and keeps it in sync with row toggles', () => {
     render(
-      <SaranPage
-        initialSaran={makeManualSaranResult([
-          makeManualSaranItem({ id: 500, saran: 'Saran pertama.' }),
-          makeManualSaranItem({ id: 501, saran: 'Saran kedua.' }),
-        ])}
-        scope="manual"
-      />,
+      <>
+        <SaranPage
+          initialSaran={makeManualSaranResult([
+            makeManualSaranItem({ id: 500, saran: 'Saran pertama.' }),
+            makeManualSaranItem({ id: 501, saran: 'Saran kedua.' }),
+          ])}
+          scope="manual"
+        />
+        <Toaster position="bottom-right" />
+      </>,
     )
 
     const selectAll = () =>
@@ -1164,13 +1197,16 @@ describe('SaranPage', () => {
     })
 
     render(
-      <SaranPage
-        initialSaran={makeManualSaranResult([
-          makeManualSaranItem({ id: 500, saran: 'Saran pertama.' }),
-          makeManualSaranItem({ id: 501, saran: 'Saran kedua.' }),
-        ])}
-        scope="manual"
-      />,
+      <>
+        <SaranPage
+          initialSaran={makeManualSaranResult([
+            makeManualSaranItem({ id: 500, saran: 'Saran pertama.' }),
+            makeManualSaranItem({ id: 501, saran: 'Saran kedua.' }),
+          ])}
+          scope="manual"
+        />
+        <Toaster position="bottom-right" />
+      </>,
     )
 
     fireEvent.click(
@@ -1212,13 +1248,16 @@ describe('SaranPage', () => {
     })
 
     render(
-      <SaranPage
-        initialSaran={makeManualSaranResult([
-          makeManualSaranItem({ id: 500, saran: 'Saran pertama.' }),
-          makeManualSaranItem({ id: 501, saran: 'Saran kedua.' }),
-        ])}
-        scope="manual"
-      />,
+      <>
+        <SaranPage
+          initialSaran={makeManualSaranResult([
+            makeManualSaranItem({ id: 500, saran: 'Saran pertama.' }),
+            makeManualSaranItem({ id: 501, saran: 'Saran kedua.' }),
+          ])}
+          scope="manual"
+        />
+        <Toaster position="bottom-right" />
+      </>,
     )
 
     fireEvent.click(
@@ -1252,13 +1291,16 @@ describe('SaranPage', () => {
     )
 
     render(
-      <SaranPage
-        initialSaran={makeManualSaranResult([
-          makeManualSaranItem({ id: 500, saran: 'Saran pertama.' }),
-          makeManualSaranItem({ id: 501, saran: 'Saran kedua.' }),
-        ])}
-        scope="manual"
-      />,
+      <>
+        <SaranPage
+          initialSaran={makeManualSaranResult([
+            makeManualSaranItem({ id: 500, saran: 'Saran pertama.' }),
+            makeManualSaranItem({ id: 501, saran: 'Saran kedua.' }),
+          ])}
+          scope="manual"
+        />
+        <Toaster position="bottom-right" />
+      </>,
     )
 
     fireEvent.click(
@@ -1390,13 +1432,16 @@ describe('SaranPage', () => {
     mockDeleteSaranFn.mockResolvedValue({ deletedIds: [500], missingIds: [] })
 
     render(
-      <SaranPage
-        initialSaran={makeManualSaranResult([
-          makeManualSaranItem({ id: 500, saran: 'Saran pertama.' }),
-          makeManualSaranItem({ id: 501, saran: 'Saran kedua.' }),
-        ])}
-        scope="manual"
-      />,
+      <>
+        <SaranPage
+          initialSaran={makeManualSaranResult([
+            makeManualSaranItem({ id: 500, saran: 'Saran pertama.' }),
+            makeManualSaranItem({ id: 501, saran: 'Saran kedua.' }),
+          ])}
+          scope="manual"
+        />
+        <Toaster position="bottom-right" />
+      </>,
     )
 
     fireEvent.click(

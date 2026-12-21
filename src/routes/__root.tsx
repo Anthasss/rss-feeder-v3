@@ -9,6 +9,7 @@ import { TanStackRouterDevtoolsPanel } from '@tanstack/react-router-devtools'
 import { TanStackDevtools } from '@tanstack/react-devtools'
 
 import { AppShell } from '@/components/app-shell'
+import { FanoutFetchProvider } from '@/components/fanout-fetch-provider'
 import { SaranBatchProvider } from '@/components/saran-batch-provider'
 import { THEME_STORAGE_KEY, ThemeProvider } from '@/components/theme-provider'
 import { getSessionFn } from '@/server/auth'
@@ -60,9 +61,11 @@ function RootComponent() {
   return (
     <ThemeProvider>
       <SaranBatchProvider>
-        <AppShell>
-          <Outlet />
-        </AppShell>
+        <FanoutFetchProvider>
+          <AppShell>
+            <Outlet />
+          </AppShell>
+        </FanoutFetchProvider>
       </SaranBatchProvider>
     </ThemeProvider>
   )

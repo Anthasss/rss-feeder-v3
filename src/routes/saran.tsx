@@ -2,7 +2,7 @@ import * as React from 'react'
 import { createFileRoute } from '@tanstack/react-router'
 import { Trash2 } from 'lucide-react'
 import { DeleteSaranDialog } from '@/components/saran/delete-saran-dialog'
-import { DeleteSaranResultToast } from '@/components/saran/delete-saran-result-toast'
+import { showDeleteSaranResultToast } from '@/components/saran/delete-saran-result-toast'
 import { SaranFilterBar } from '@/components/saran/saran-filter-bar'
 import {
   buildSaranFilterParams,
@@ -113,8 +113,6 @@ export function SaranPage({
   >([])
   const [isRefreshingAfterDelete, setIsRefreshingAfterDelete] =
     React.useState(false)
-  const [deleteResult, setDeleteResult] =
-    React.useState<SaranDeleteResult | null>(null)
   const [selectedIds, setSelectedIds] = React.useState<Set<number>>(
     () => new Set(),
   )
@@ -218,7 +216,7 @@ export function SaranPage({
   }
 
   async function handleSaranDeleted(result: SaranDeleteResult) {
-    setDeleteResult(result)
+    showDeleteSaranResultToast(result)
     setIsRefreshingAfterDelete(true)
     try {
       // Reload first, then decide from the actual page instead of predicting
@@ -292,13 +290,6 @@ export function SaranPage({
         onClose={() => setDeletingSaranItems([])}
         onDeleted={(result) => void handleSaranDeleted(result)}
       />
-
-      {deleteResult && (
-        <DeleteSaranResultToast
-          result={deleteResult}
-          onDismiss={() => setDeleteResult(null)}
-        />
-      )}
     </div>
   )
 }

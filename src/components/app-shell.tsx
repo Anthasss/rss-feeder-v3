@@ -21,9 +21,8 @@ import {
   Users,
   X,
 } from 'lucide-react'
+import { Toaster } from 'sonner'
 import { Button } from '@/components/ui/button'
-import { SaranBatchProgressBanner } from '@/components/saran-batch-progress-banner'
-import { useSaranBatchOptional } from '@/components/saran-batch-provider'
 import { useTheme } from '@/components/theme-provider'
 import { cn } from '@/lib/utils'
 import { logoutFn } from '@/server/auth'
@@ -95,24 +94,12 @@ function NavLinks({
   )
 }
 
-const ToastStackContext = React.createContext<HTMLElement | null>(null)
-
-/**
- * Returns the shared bottom-right toast stack container hosted by AppShell, or null outside AppShell.
- */
-export function useToastStackContainer() {
-  return React.useContext(ToastStackContext)
-}
-
 export function AppShell({ children }: { children: React.ReactNode }) {
   const { theme, toggleTheme } = useTheme()
-  const saranBatch = useSaranBatchOptional()
   const navigate = useNavigate()
   const router = useRouter()
   const [mobileMenuOpen, setMobileMenuOpen] = React.useState(false)
   const [isLoggingOut, setIsLoggingOut] = React.useState(false)
-  const [toastStackContainer, setToastStackContainer] =
-    React.useState<HTMLElement | null>(null)
   const pathname = useRouterState({
     select: (s) => s.location.pathname,
   })
@@ -276,35 +263,23 @@ export function AppShell({ children }: { children: React.ReactNode }) {
             <span className="sr-only">Loading page...</span>
           </div>
         ) : (
-          <ToastStackContext.Provider value={toastStackContainer}>
-            {children}
-          </ToastStackContext.Provider>
+          children
         )}
       </main>
 
       {!isLoginRoute && (
-        <div
-          ref={setToastStackContainer}
-          className="pointer-events-none fixed bottom-4 right-4 z-40 flex flex-col items-end gap-2"
-        >
-          {saranBatch && (
-            <SaranBatchProgressBanner
-              progress={saranBatch.progress}
-              isRunning={saranBatch.isRunning}
-              loadError={saranBatch.loadError}
-              onStop={saranBatch.stopBatchGeneration}
-              onDismiss={saranBatch.clearProgress}
-              isMinimized={saranBatch.isMinimized}
-              onToggleMinimize={saranBatch.toggleMinimized}
-              className={cn(
-                'pointer-events-auto bg-card shadow-lg',
-                saranBatch.isMinimized
-                  ? 'w-auto'
-                  : 'w-[min(24rem,calc(100vw-2rem))]',
-              )}
-            />
-          )}
-        </div>
+        <Toaster
+          position="bottom-right"
+          theme={theme}
+          expand
+          gap={8}
+          offset={16}
+          toastOptions={{
+            classNames: {
+              toast: '!flex !justify-end !bg-transparent !border-0 !shadow-none !p-0',
+            },
+          }}
+        />
       )}
     </div>
   )

@@ -1,7 +1,5 @@
-import { createPortal } from 'react-dom'
 import { createFileRoute } from '@tanstack/react-router'
 import { RefreshCw, Sparkles } from 'lucide-react'
-import { useToastStackContainer } from '@/components/app-shell'
 import { BulkFetchProgressToast } from '@/components/bulk-fetch-progress-toast'
 import { DashboardSummaryCards } from '@/components/dashboard/dashboard-summary-cards'
 import { QuickFetchFeedsCard } from '@/components/dashboard/quick-fetch-feeds-card'
@@ -16,7 +14,6 @@ export const Route = createFileRoute('/')({
   component: DashboardRouteComponent,
 })
 
-// NOTE: Thin Wrapper for testing purposes
 function DashboardRouteComponent() {
   const initialData = Route.useLoaderData()
   return <DashboardPage initialData={initialData} />
@@ -27,7 +24,6 @@ interface DashboardPageProps {
 }
 
 export function DashboardPage({ initialData }: DashboardPageProps) {
-  const toastStackContainer = useToastStackContainer()
   const {
     data,
     refreshError,
@@ -35,20 +31,12 @@ export function DashboardPage({ initialData }: DashboardPageProps) {
     isBulkFetching,
     isBatchGeneratingSaran,
     bulkProgressItems,
+    hasFanoutProvider,
     clearBulkProgress,
     handleFetchAllActive,
     handleGenerateSaran,
     handleFetchSingle,
   } = useDashboard(initialData)
-
-  const bulkFetchToast = (
-    <BulkFetchProgressToast
-      items={bulkProgressItems}
-      isFetching={isBulkFetching}
-      onDismiss={clearBulkProgress}
-      className={toastStackContainer ? undefined : 'fixed bottom-4 right-4 z-40'}
-    />
-  )
 
   return (
     <div className="flex flex-col gap-6 lg:flex-1 lg:min-h-0">
@@ -99,11 +87,15 @@ export function DashboardPage({ initialData }: DashboardPageProps) {
       {/* NOTE: The 4 cards */}
       <DashboardSummaryCards metrics={data.metrics} />
 
-      {/* NOTE: Bulk Fetch Toast */}
-      {toastStackContainer
-        ? createPortal(bulkFetchToast, toastStackContainer)
-        : bulkFetchToast
-      }
+      {/* Fallback when rendered outside FanoutFetchProvider (e.g. isolated unit tests) */}
+      {!hasFanoutProvider && (
+        <BulkFetchProgressToast
+          items={bulkProgressItems}
+          isFetching={isBulkFetching}
+          onDismiss={clearBulkProgress}
+          className="fixed bottom-4 right-4 z-40"
+        />
+      )}
 
       {/* NOTE: The 2 fetch related list at the bottom */}
       <div className="grid gap-6 lg:flex-1 lg:min-h-0 lg:grid-cols-2 lg:grid-rows-[minmax(0,1fr)]">

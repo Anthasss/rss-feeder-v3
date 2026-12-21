@@ -1,12 +1,11 @@
-import * as React from 'react'
-import { createPortal } from 'react-dom'
+import { toast } from 'sonner'
 import { AlertTriangle, CheckCircle2, X } from 'lucide-react'
-import { useToastStackContainer } from '@/components/app-shell'
 import { Button } from '@/components/ui/button'
 import { cn } from '@/lib/utils'
 import type { SaranDeleteResult } from '@/server/saran-core'
 
-const DELETE_SARAN_TOAST_AUTO_DISMISS_MS = 5000
+export const DELETE_SARAN_TOAST_ID = 'delete-saran-result'
+export const DELETE_SARAN_TOAST_AUTO_DISMISS_MS = 5000
 
 interface DeleteSaranResultToastProps {
   result: SaranDeleteResult
@@ -34,40 +33,22 @@ function buildResultMessage({
 }
 
 /**
- * Result toast for Manual Saran deletion. Portals into the shared bottom-right
- * toast stack when hosted by AppShell, otherwise fixes itself to the same
- * corner. Auto-dismisses after five seconds and can be closed manually.
+ * Presentational result toast card for Manual Saran deletion.
  */
 export function DeleteSaranResultToast({
   result,
   onDismiss,
   className,
 }: DeleteSaranResultToastProps) {
-  const toastStackContainer = useToastStackContainer()
-  const onDismissRef = React.useRef(onDismiss)
-
-  React.useEffect(() => {
-    onDismissRef.current = onDismiss
-  })
-
-  React.useEffect(() => {
-    const timer = setTimeout(
-      () => onDismissRef.current(),
-      DELETE_SARAN_TOAST_AUTO_DISMISS_MS,
-    )
-    return () => clearTimeout(timer)
-  }, [result])
-
   const hasMissing = result.missingIds.length > 0
   const Icon = hasMissing ? AlertTriangle : CheckCircle2
 
-  const toast = (
+  return (
     <section
       role="status"
       aria-label="Saran deletion result"
       className={cn(
         'pointer-events-auto w-[min(24rem,calc(100vw-2rem))] rounded-none border border-border bg-card p-3 text-xs shadow-lg',
-        !toastStackContainer && 'fixed bottom-4 right-4 z-40',
         className,
       )}
     >
@@ -98,8 +79,23 @@ export function DeleteSaranResultToast({
       </div>
     </section>
   )
+}
 
-  return toastStackContainer
-    ? createPortal(toast, toastStackContainer)
-    : toast
+/**
+ * Shows the Manual Saran deletion result in the shared root Sonner Toaster.
+ * Auto-dismisses after five seconds and can be closed manually.
+ */
+export function showDeleteSaranResultToast(result: SaranDeleteResult) {
+  return toast.custom(
+    (id) => (
+      <DeleteSaranResultToast
+        result={result}
+        onDismiss={() => toast.dismiss(id)}
+      />
+    ),
+    {
+      id: DELETE_SARAN_TOAST_ID,
+      duration: DELETE_SARAN_TOAST_AUTO_DISMISS_MS,
+    },
+  )
 }

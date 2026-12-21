@@ -3,6 +3,7 @@ import { createFileRoute } from '@tanstack/react-router'
 import { AddFeedDialog } from '@/components/feeds/add-feed-dialog'
 import { DeleteFeedDialog } from '@/components/feeds/delete-feed-dialog'
 import { EditFeedDialog } from '@/components/feeds/edit-feed-dialog'
+import { useFanoutFetchOptional } from '@/components/fanout-fetch-provider'
 import { FeedsListCard } from '@/components/feeds/feeds-list-card'
 import { PageHeader } from '@/components/page-header'
 import type { Feed } from '@/db/schema'
@@ -37,15 +38,9 @@ export function FeedsPage({ initialFeeds = [] }: FeedsPageProps) {
   const [editingFeed, setEditingFeed] = React.useState<Feed | null>(null)
   const [deletingFeed, setDeletingFeed] = React.useState<Feed | null>(null)
 
-  const {
-    progressByFeedId,
-    bulkFeedIds,
-    isBulkFetching,
-    fetchSingleFeed,
-    fetchAllActiveFeeds,
-    clearBulkProgress,
-  } = useFanoutFetch({
-    onFeedSucceeded: (feedId, progress) => {
+  const fanoutContext = useFanoutFetchOptional()
+  const handleLocalFeedSucceeded = React.useCallback(
+    (feedId: number, progress: { lastFetchedAt: Date | null }) => {
       if (!progress.lastFetchedAt) return
       const lastFetchedAt = progress.lastFetchedAt
       setFeeds((prev) =>
@@ -54,7 +49,24 @@ export function FeedsPage({ initialFeeds = [] }: FeedsPageProps) {
         ),
       )
     },
+    [],
+  )
+  const localFanout = useFanoutFetch({
+    onFeedSucceeded: handleLocalFeedSucceeded,
   })
+  const {
+    progressByFeedId,
+    bulkFeedIds,
+    isBulkFetching,
+    fetchSingleFeed,
+    fetchAllActiveFeeds,
+    clearBulkProgress,
+  } = fanoutContext ?? localFanout
+
+  React.useEffect(() => {
+    if (!fanoutContext) return
+    return fanoutContext.subscribeFeedSucceeded(handleLocalFeedSucceeded)
+  }, [fanoutContext, handleLocalFeedSucceeded])
 
   const activeFeedCount = React.useMemo(
     () => feeds.filter((feed) => feed.isActive).length,

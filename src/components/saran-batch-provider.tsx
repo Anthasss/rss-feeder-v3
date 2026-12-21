@@ -1,5 +1,8 @@
 import * as React from 'react'
+import { toast } from 'sonner'
+import { SaranBatchProgressBanner } from '@/components/saran-batch-progress-banner'
 import type { SaranStatus } from '@/db/schema'
+import { cn } from '@/lib/utils'
 import {
   DEFAULT_SARAN_PACING_MS,
   IDLE_SARAN_BATCH_PROGRESS,
@@ -44,6 +47,8 @@ interface SaranBatchContextValue {
 const SaranBatchContext = React.createContext<
   SaranBatchContextValue | undefined
 >(undefined)
+
+export const SARAN_BATCH_TOAST_ID = 'saran-batch-progress'
 
 const defaultGenerateArticleSaran: GenerateSaranInvoker = (articleId) =>
   generateArticleSaranFn({ data: { articleId } })
@@ -159,6 +164,49 @@ export function SaranBatchProvider({
 
   const toggleMinimized = React.useCallback(() => {
     setIsMinimized((prev) => !prev)
+  }, [])
+
+  React.useEffect(() => {
+    if (progress.status === 'idle' && !loadError) {
+      toast.dismiss(SARAN_BATCH_TOAST_ID)
+      return
+    }
+
+    toast.custom(
+      () => (
+        <SaranBatchProgressBanner
+          progress={progress}
+          isRunning={isRunning}
+          loadError={loadError}
+          onStop={stopBatchGeneration}
+          onDismiss={clearProgress}
+          isMinimized={isMinimized}
+          onToggleMinimize={toggleMinimized}
+          className={cn(
+            'pointer-events-auto bg-card shadow-lg',
+            isMinimized ? 'w-auto' : 'w-[min(24rem,calc(100vw-2rem))]',
+          )}
+        />
+      ),
+      {
+        id: SARAN_BATCH_TOAST_ID,
+        duration: Infinity,
+      },
+    )
+  }, [
+    progress,
+    isRunning,
+    loadError,
+    isMinimized,
+    stopBatchGeneration,
+    clearProgress,
+    toggleMinimized,
+  ])
+
+  React.useEffect(() => {
+    return () => {
+      toast.dismiss(SARAN_BATCH_TOAST_ID)
+    }
   }, [])
 
   const value = React.useMemo<SaranBatchContextValue>(

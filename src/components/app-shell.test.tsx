@@ -1,5 +1,5 @@
 import '@testing-library/jest-dom/vitest'
-import { useState } from 'react'
+import { useEffect } from 'react'
 import {
   cleanup,
   fireEvent,
@@ -8,10 +8,10 @@ import {
   waitFor,
   within,
 } from '@testing-library/react'
-import { createPortal } from 'react-dom'
+import { toast } from 'sonner'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import type { FeedFetchProgress } from '@/lib/fanout-fetch'
-import { AppShell, useToastStackContainer } from './app-shell'
+import { AppShell } from './app-shell'
 import { BulkFetchProgressToast } from './bulk-fetch-progress-toast'
 import { SaranBatchProvider, useSaranBatch } from './saran-batch-provider'
 import { ThemeProvider } from './theme-provider'
@@ -75,24 +75,29 @@ function DashboardToastHarness({
   isFetching: boolean
 }) {
   const { startBatchGeneration } = useSaranBatch()
-  const toastStackContainer = useToastStackContainer()
-  const [showBulk, setShowBulk] = useState(true)
+
+  useEffect(() => {
+    const id = 'test-bulk-fetch-progress'
+    toast.custom(
+      () => (
+        <BulkFetchProgressToast
+          items={items}
+          isFetching={isFetching}
+          onDismiss={() => toast.dismiss(id)}
+        />
+      ),
+      { id, duration: Infinity },
+    )
+    return () => {
+      toast.dismiss(id)
+    }
+  }, [items, isFetching])
 
   return (
     <div>
       <button type="button" onClick={() => void startBatchGeneration()}>
         Start Batch
       </button>
-      {showBulk &&
-        toastStackContainer &&
-        createPortal(
-          <BulkFetchProgressToast
-            items={items}
-            isFetching={isFetching}
-            onDismiss={() => setShowBulk(false)}
-          />,
-          toastStackContainer,
-        )}
     </div>
   )
 }
@@ -141,8 +146,13 @@ describe('ThemeProvider & AppShell', () => {
     document.documentElement.classList.remove('dark')
   })
 
-  afterEach(() => {
+  afterEach(async () => {
+    const hadToasts = toast.getToasts().length > 0
+    toast.dismiss()
     cleanup()
+    if (hadToasts) {
+      await new Promise((resolve) => setTimeout(resolve, 250))
+    }
   })
 
   it('defaults to dark stone mode and toggles between dark and light', () => {
@@ -424,11 +434,14 @@ describe('ThemeProvider & AppShell', () => {
 
     fireEvent.click(screen.getByRole('button', { name: /start batch/i }))
 
-    const toast = await screen.findByRole('region', {
+    const toastEl = await screen.findByRole('region', {
       name: /saran batch progress/i,
     })
-    expect(toast.parentElement).toHaveClass('fixed', 'bottom-4', 'right-4')
-    expect(toast).toHaveTextContent(/0\s*\/\s*2/)
+    const toaster = toastEl.closest('[data-sonner-toaster]')
+    expect(toaster).not.toBeNull()
+    expect(toaster).toHaveAttribute('data-y-position', 'bottom')
+    expect(toaster).toHaveAttribute('data-x-position', 'right')
+    expect(toastEl).toHaveTextContent(/0\s*\/\s*2/)
 
     // Navigate to /feeds (pending state) while batch is running
     mockRouterState = {
@@ -511,9 +524,11 @@ describe('ThemeProvider & AppShell', () => {
     // Remains visible after completion until Dismiss is clicked
     const dismissButton = screen.getByRole('button', { name: /dismiss/i })
     fireEvent.click(dismissButton)
-    expect(
-      screen.queryByRole('region', { name: /saran batch progress/i }),
-    ).not.toBeInTheDocument()
+    await waitFor(() => {
+      expect(
+        screen.queryByRole('region', { name: /saran batch progress/i }),
+      ).not.toBeInTheDocument()
+    })
   })
 
   it('keeps Saran batch progress toast visible after 429 rate-limit pause until dismissed', async () => {
@@ -554,9 +569,11 @@ describe('ThemeProvider & AppShell', () => {
     ).toBeInTheDocument()
 
     fireEvent.click(screen.getByRole('button', { name: /dismiss/i }))
-    expect(
-      screen.queryByRole('region', { name: /saran batch progress/i }),
-    ).not.toBeInTheDocument()
+    await waitFor(() => {
+      expect(
+        screen.queryByRole('region', { name: /saran batch progress/i }),
+      ).not.toBeInTheDocument()
+    })
   })
 
   it('shows Stop while running, finishes in-flight Article cleanly on Stop, skips remaining, and enables Dismiss', async () => {
@@ -652,9 +669,11 @@ describe('ThemeProvider & AppShell', () => {
     ).not.toBeInTheDocument()
 
     fireEvent.click(screen.getByRole('button', { name: /dismiss/i }))
-    expect(
-      screen.queryByRole('region', { name: /saran batch progress/i }),
-    ).not.toBeInTheDocument()
+    await waitFor(() => {
+      expect(
+        screen.queryByRole('region', { name: /saran batch progress/i }),
+      ).not.toBeInTheDocument()
+    })
   })
 
   it('cancels the pacing delay immediately when Stop is clicked on the floating toast', async () => {
@@ -780,10 +799,12 @@ describe('ThemeProvider & AppShell', () => {
 
     // Minimize while on /articles
     fireEvent.click(screen.getByRole('button', { name: /minimize/i }))
-    const pill = screen.getByRole('region', { name: /saran batch progress/i })
-    expect(pill).toHaveTextContent('Saran: 0 / 2')
-    expect(pill).toHaveClass('w-auto')
-    expect(pill).not.toHaveClass('w-[min(24rem,calc(100vw-2rem))]')
+    await waitFor(() => {
+      const pill = screen.getByRole('region', { name: /saran batch progress/i })
+      expect(pill).toHaveTextContent('Saran: 0 / 2')
+      expect(pill).toHaveClass('w-auto')
+      expect(pill).not.toHaveClass('w-[min(24rem,calc(100vw-2rem))]')
+    })
 
     // Navigate to /feeds — stays minimized
     mockRouterState = {
@@ -828,7 +849,7 @@ describe('ThemeProvider & AppShell', () => {
 
     // Expand while on /feeds, then navigate to /history — stays expanded
     fireEvent.click(screen.getByRole('button', { name: /expand/i }))
-    expect(screen.getByText('1 / 2')).toBeInTheDocument()
+    expect(await screen.findByText('1 / 2')).toBeInTheDocument()
     expect(screen.getByRole('progressbar')).toBeInTheDocument()
 
     mockRouterState = {
@@ -963,19 +984,10 @@ describe('ThemeProvider & AppShell', () => {
       name: /bulk fetch progress/i,
     })
 
-    const stackContainer = saranToast.parentElement
-    expect(stackContainer).not.toBeNull()
-    expect(bulkToast.parentElement).toBe(stackContainer)
-    expect(stackContainer).toHaveClass(
-      'fixed',
-      'bottom-4',
-      'right-4',
-      'z-40',
-      'flex',
-      'flex-col',
-      'items-end',
-      'gap-2',
-    )
+    const saranContainer = saranToast.closest('[data-sonner-toaster]')
+    const bulkContainer = bulkToast.closest('[data-sonner-toaster]')
+    expect(saranContainer).not.toBeNull()
+    expect(bulkContainer).toBe(saranContainer)
     expect(saranToast).not.toHaveClass('fixed')
     expect(bulkToast).not.toHaveClass('fixed')
   })
@@ -1060,11 +1072,13 @@ describe('ThemeProvider & AppShell', () => {
     fireEvent.click(
       within(saranToast).getByRole('button', { name: /minimize/i }),
     )
-    const minimizedSaran = screen.getByRole('region', {
-      name: /saran batch progress/i,
+    await waitFor(() => {
+      const minimizedSaran = screen.getByRole('region', {
+        name: /saran batch progress/i,
+      })
+      expect(minimizedSaran).toHaveTextContent('Saran: 0 / 2')
+      expect(minimizedSaran).toHaveClass('w-auto')
     })
-    expect(minimizedSaran).toHaveTextContent('Saran: 0 / 2')
-    expect(minimizedSaran).toHaveClass('w-auto')
     expect(
       screen.getByRole('region', { name: /bulk fetch progress/i }),
     ).toHaveTextContent('Fetch: 2 / 2')
@@ -1081,29 +1095,29 @@ describe('ThemeProvider & AppShell', () => {
       screen.getByRole('region', { name: /saran batch progress/i }),
     ).toHaveTextContent('Saran: 0 / 2')
 
-    // Dismiss Bulk Fetch Progress; Saran remains cleanly in the shared stack
+    // Dismiss Bulk Fetch Progress; Saran remains cleanly in the shared Sonner toaster
     fireEvent.click(
       within(expandedBulk).getByRole('button', { name: /dismiss/i }),
     )
-    expect(
-      screen.queryByRole('region', { name: /bulk fetch progress/i }),
-    ).not.toBeInTheDocument()
+    await waitFor(() => {
+      expect(
+        screen.queryByRole('region', { name: /bulk fetch progress/i }),
+      ).not.toBeInTheDocument()
+    })
     const remainingSaran = screen.getByRole('region', {
       name: /saran batch progress/i,
     })
-    expect(remainingSaran.parentElement).toHaveClass(
-      'fixed',
-      'bottom-4',
-      'right-4',
-    )
+    expect(remainingSaran.closest('[data-sonner-toaster]')).not.toBeNull()
 
     // Expand Saran, complete it, and dismiss it
     fireEvent.click(
       within(remainingSaran).getByRole('button', { name: /expand/i }),
     )
-    expect(
-      screen.getByRole('region', { name: /saran batch progress/i }),
-    ).toHaveClass('w-[min(24rem,calc(100vw-2rem))]')
+    await waitFor(() => {
+      expect(
+        screen.getByRole('region', { name: /saran batch progress/i }),
+      ).toHaveClass('w-[min(24rem,calc(100vw-2rem))]')
+    })
 
     // Stop Saran so it becomes dismissible cleanly
     fireEvent.click(screen.getByRole('button', { name: /stop/i }))
@@ -1117,9 +1131,11 @@ describe('ThemeProvider & AppShell', () => {
 
     const dismissSaran = await screen.findByRole('button', { name: /dismiss/i })
     fireEvent.click(dismissSaran)
-    expect(
-      screen.queryByRole('region', { name: /saran batch progress/i }),
-    ).not.toBeInTheDocument()
+    await waitFor(() => {
+      expect(
+        screen.queryByRole('region', { name: /saran batch progress/i }),
+      ).not.toBeInTheDocument()
+    })
   })
 
   it('retries a 503-failing pending Article after the batch drains and shows full counts', async () => {
