@@ -1,4 +1,5 @@
 import * as React from 'react'
+import { showErrorToast } from '@/components/error-toast'
 import { Button } from '@/components/ui/button'
 import { DialogShell } from '@/components/ui/dialog-shell'
 import type { Feed } from '@/db/schema'
@@ -20,30 +21,24 @@ export function DeleteFeedDialog({
   onClose,
   onDeleted,
 }: DeleteFeedDialogProps) {
-  const [error, setError] = React.useState<string | null>(null)
   const [isDeleting, setIsDeleting] = React.useState(false)
-
-  React.useEffect(() => {
-    if (!feed) return
-    setError(null)
-  }, [feed])
 
   function handleClose() {
     if (isDeleting) return
-    setError(null)
     onClose()
   }
 
   async function handleConfirmDelete() {
     if (!feed) return
-    setError(null)
     setIsDeleting(true)
     try {
       await deleteFeedFn({ data: { id: feed.id } })
       onDeleted(feed.id)
       onClose()
     } catch (err) {
-      setError(getErrorMessage(err, `Unable to delete "${feed.title}".`))
+      showErrorToast(getErrorMessage(err, `Unable to delete "${feed.title}".`), {
+        id: 'delete-feed-error',
+      })
     } finally {
       setIsDeleting(false)
     }
@@ -74,15 +69,6 @@ export function DeleteFeedDialog({
             This action cannot be undone. All collected Articles and Fetch Runs
             associated with this Feed will be permanently removed.
           </p>
-
-          {error && (
-            <p
-              role="alert"
-              className="border border-destructive/50 bg-destructive/10 px-3 py-2 text-xs text-destructive"
-            >
-              {error}
-            </p>
-          )}
 
           <div className="flex items-center justify-end gap-2 border-t border-border pt-4">
             <Button

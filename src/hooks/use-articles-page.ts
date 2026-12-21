@@ -3,6 +3,7 @@ import {
   DEFAULT_FILTERS,
   type ArticleFilterState,
 } from '@/components/articles/article-helpers'
+import { showErrorToast } from '@/components/error-toast'
 import { useSaranBatch } from '@/components/saran-batch-provider'
 import type { SaranStatus } from '@/db/schema'
 import { getErrorMessage } from '@/lib/error'
@@ -39,7 +40,6 @@ export function useArticlesPage(initialArticles: ListArticlesResult) {
   const [filters, setFilters] =
     React.useState<ArticleFilterState>(DEFAULT_FILTERS)
   const [isLoading, setIsLoading] = React.useState(false)
-  const [listError, setListError] = React.useState<string | null>(null)
   const [selectedArticle, setSelectedArticle] =
     React.useState<ArticleListItem | null>(null)
   const requestSeqRef = React.useRef(0)
@@ -71,12 +71,13 @@ export function useArticlesPage(initialArticles: ListArticlesResult) {
       nextFilters.to &&
       nextFilters.from > nextFilters.to
     ) {
-      setListError('From date must be on or before To date.')
+      showErrorToast('From date must be on or before To date.', {
+        id: 'articles-list-error',
+      })
       return
     }
 
     const requestId = ++requestSeqRef.current
-    setListError(null)
     setIsLoading(true)
 
     const trimmedQuery = nextFilters.query.trim()
@@ -103,7 +104,9 @@ export function useArticlesPage(initialArticles: ListArticlesResult) {
       }
     } catch (error) {
       if (requestId === requestSeqRef.current) {
-        setListError(getErrorMessage(error, 'Failed to load Articles.'))
+        showErrorToast(getErrorMessage(error, 'Failed to load Articles.'), {
+          id: 'articles-list-error',
+        })
       }
     } finally {
       if (requestId === requestSeqRef.current) {
@@ -145,7 +148,6 @@ export function useArticlesPage(initialArticles: ListArticlesResult) {
     articlesResult,
     filters,
     isLoading,
-    listError,
     selectedArticle,
     setSelectedArticle,
     handleFiltersChange,

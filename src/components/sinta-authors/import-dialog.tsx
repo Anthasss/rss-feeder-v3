@@ -1,5 +1,6 @@
 import * as React from 'react'
 import { Upload } from 'lucide-react'
+import { showErrorToast } from '@/components/error-toast'
 import { Button } from '@/components/ui/button'
 import { DialogShell } from '@/components/ui/dialog-shell'
 import { Input } from '@/components/ui/input'
@@ -19,12 +20,10 @@ interface ImportDialogProps {
  */
 export function ImportDialog({ open, onClose, onImported, lastImport }: ImportDialogProps) {
   const [file, setFile] = React.useState<File | null>(null)
-  const [error, setError] = React.useState<string | null>(null)
   const [isSubmitting, setIsSubmitting] = React.useState(false)
 
   const resetForm = React.useCallback(() => {
     setFile(null)
-    setError(null)
   }, [])
 
   const handleClose = React.useCallback(() => {
@@ -41,11 +40,10 @@ export function ImportDialog({ open, onClose, onImported, lastImport }: ImportDi
   async function handleSubmit(event: React.FormEvent<HTMLFormElement>) {
     event.preventDefault()
     if (!file) {
-      setError('Please select a CSV file.')
+      showErrorToast('Please select a CSV file.', { id: 'import-authors-error' })
       return
     }
 
-    setError(null)
     setIsSubmitting(true)
 
     try {
@@ -57,8 +55,9 @@ export function ImportDialog({ open, onClose, onImported, lastImport }: ImportDi
       resetForm()
       onClose()
     } catch (err) {
-      setError(
+      showErrorToast(
         getErrorMessage(err, 'Unable to import CSV file. Please ensure it is a valid SINTA authors CSV.'),
+        { id: 'import-authors-error' },
       )
     } finally {
       setIsSubmitting(false)
@@ -117,15 +116,6 @@ export function ImportDialog({ open, onClose, onImported, lastImport }: ImportDi
             disabled={isSubmitting}
           />
         </div>
-
-        {error && (
-          <p
-            role="alert"
-            className="border border-destructive/50 bg-destructive/10 px-3 py-2 text-xs text-destructive"
-          >
-            {error}
-          </p>
-        )}
 
         <div className="flex items-center justify-end gap-2 border-t border-border pt-4">
           <Button

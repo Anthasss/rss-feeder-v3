@@ -57,7 +57,6 @@ export function HistoryPage({
     filters,
     expandedRunIds,
     isLoading,
-    loadError,
     hasActiveFilters,
     loadPage,
     toggleExpandedRun,
@@ -82,16 +81,6 @@ export function HistoryPage({
           <span className="font-mono text-xs text-primary">Loading...</span>
         )}
       </PageHeader>
-
-      {/* NOTE: Load error banner below the header */}
-      {loadError && (
-        <div
-          role="alert"
-          className="border border-destructive bg-destructive/10 px-4 py-3 text-sm text-destructive"
-        >
-          {loadError}
-        </div>
-      )}
 
       {/* NOTE: Filters + Fetch Run table filling the rest of the page */}
       <Card>

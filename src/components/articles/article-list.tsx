@@ -11,31 +11,21 @@ import {
 interface ArticleListProps {
   articlesResult: ListArticlesResult
   isLoading: boolean
-  listError: string | null
   onSelectArticle: (article: ArticleListItem) => void
   onPageChange: (nextPage: number) => void
 }
 
 /**
- * Renders the paginated Article list, empty state, and list-level error banner.
+ * Renders the paginated Article list and empty state.
  */
 export function ArticleList({
   articlesResult,
   isLoading,
-  listError,
   onSelectArticle,
   onPageChange,
 }: ArticleListProps) {
   return (
     <>
-      {listError && (
-        <p
-          role="alert"
-          className="mb-4 border border-destructive/50 bg-destructive/10 px-3 py-2 text-xs text-destructive"
-        >
-          {listError}
-        </p>
-      )}
       {articlesResult.items.length === 0 ? (
         <div className="border border-dashed border-border p-8 text-center text-sm text-muted-foreground">
           No Articles found. Try adjusting your filters or run a Fetch Run to

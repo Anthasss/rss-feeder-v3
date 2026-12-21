@@ -8,7 +8,6 @@ interface RunBrowserLayoutProps {
   isLoadingRun: boolean
   canRefresh: boolean
   onRefresh: () => void
-  loadError: string | null
   mainContent: React.ReactNode
   sidebar: React.ReactNode
 }
@@ -23,21 +22,11 @@ export function RunBrowserLayout({
   isLoadingRun,
   canRefresh,
   onRefresh,
-  loadError,
   mainContent,
   sidebar,
 }: RunBrowserLayoutProps) {
   return (
     <div className="flex-1 flex flex-col min-h-0 space-y-6">
-      {loadError && (
-        <div
-          role="alert"
-          className="border border-destructive bg-destructive/10 px-4 py-3 text-sm text-destructive"
-        >
-          {loadError}
-        </div>
-      )}
-
       <div className="grid gap-6 lg:grid-cols-[minmax(0,1fr)_minmax(18rem,22rem)] lg:flex-1 lg:min-h-0">
         <div className="min-w-0 space-y-4 lg:space-y-6 lg:overflow-y-auto lg:pr-1">
           <PageHeader

@@ -10,7 +10,6 @@ interface ArticleSaranSectionProps {
   saranError: string | null
   saran: SaranItemDto[]
   isGenerating: boolean
-  actionError: string | null
   onGenerate: (articleId: number, retry: boolean) => void
 }
 
@@ -24,7 +23,6 @@ export function ArticleSaranSection({
   saranError,
   saran,
   isGenerating,
-  actionError,
   onGenerate,
 }: ArticleSaranSectionProps) {
   return (
@@ -67,15 +65,6 @@ export function ArticleSaranSection({
           </Button>
         )}
       </div>
-
-      {actionError && (
-        <p
-          role="alert"
-          className="border border-destructive/50 bg-destructive/10 px-3 py-2 text-xs text-destructive"
-        >
-          {actionError}
-        </p>
-      )}
 
       {saranStatus === 'error' && saranError && (
         <p className="border border-destructive/40 bg-destructive/10 px-3 py-2 text-xs text-destructive">

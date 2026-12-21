@@ -22,6 +22,12 @@ const mockGetArticleFn = vi.fn()
 const mockListFeedsFn = vi.fn()
 const mockGenerateArticleSaranFn = vi.fn()
 const mockListPendingSaranArticleIdsFn = vi.fn()
+const mockShowErrorToast = vi.fn()
+
+vi.mock('@/components/error-toast', () => ({
+  showErrorToast: (message: string, options?: unknown) =>
+    mockShowErrorToast(message, options),
+}))
 
 vi.mock('@tanstack/react-router', () => ({
   createFileRoute: () => (opts: Record<string, unknown>) => opts,
@@ -378,9 +384,12 @@ describe('ArticlesPage', () => {
       target: { value: '2026-03-10' },
     })
 
-    expect(
-      await screen.findByRole('alert'),
-    ).toHaveTextContent(/from date must be on or before to date/i)
+    await waitFor(() => {
+      expect(mockShowErrorToast).toHaveBeenCalledWith(
+        'From date must be on or before To date.',
+        expect.objectContaining({ id: 'articles-list-error' }),
+      )
+    })
     expect(mockListArticlesFn).not.toHaveBeenCalled()
 
     fireEvent.click(screen.getByRole('button', { name: /clear filters/i }))
@@ -615,10 +624,13 @@ describe('ArticlesPage', () => {
 
     fireEvent.click(screen.getByRole('button', { name: /failing article/i }))
 
-    const dialog = await screen.findByRole('dialog')
-    expect(
-      await within(dialog).findByRole('alert'),
-    ).toHaveTextContent('Article 77 was not found.')
+    await screen.findByRole('dialog')
+    await waitFor(() => {
+      expect(mockShowErrorToast).toHaveBeenCalledWith(
+        'Article 77 was not found.',
+        expect.objectContaining({ id: 'article-detail-error' }),
+      )
+    })
 
     fireEvent.keyDown(window, { key: 'Escape' })
 

@@ -18,6 +18,12 @@ import type {
 
 const mockListSaranFn = vi.fn()
 const mockDeleteSaranFn = vi.fn()
+const mockShowErrorToast = vi.fn()
+
+vi.mock('@/components/error-toast', () => ({
+  showErrorToast: (message: string, options?: unknown) =>
+    mockShowErrorToast(message, options),
+}))
 
 vi.mock('@tanstack/react-router', () => ({
   createFileRoute: () => (opts: Record<string, unknown>) => opts,
@@ -969,9 +975,12 @@ describe('SaranPage', () => {
       within(dialog).getByRole('button', { name: /delete saran/i }),
     )
 
-    expect(await within(dialog).findByRole('alert')).toHaveTextContent(
-      'Saran deletion failed',
-    )
+    await waitFor(() => {
+      expect(mockShowErrorToast).toHaveBeenCalledWith(
+        'Saran deletion failed',
+        expect.objectContaining({ id: 'delete-saran-error' }),
+      )
+    })
     expect(screen.getByRole('dialog', { name: /delete saran/i })).toBeInTheDocument()
     expect(mockListSaranFn).not.toHaveBeenCalled()
   })
@@ -1687,8 +1696,12 @@ describe('SaranPage', () => {
 
     fireEvent.click(screen.getByRole('button', { name: /^search$/i }))
 
-    const alert = await screen.findByRole('alert')
-    expect(alert).toHaveTextContent('Database timeout')
+    await waitFor(() => {
+      expect(mockShowErrorToast).toHaveBeenCalledWith(
+        'Database timeout',
+        expect.objectContaining({ id: 'saran-load-error' }),
+      )
+    })
   })
 })
 

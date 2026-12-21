@@ -14,6 +14,12 @@ import type { DashboardData } from '@/server/dashboard-core'
 
 const mockGetDashboardDataFn = vi.fn()
 const mockCollectFeedFn = vi.fn()
+const mockShowErrorToast = vi.fn()
+
+vi.mock('@/components/error-toast', () => ({
+  showErrorToast: (message: string, options?: unknown) =>
+    mockShowErrorToast(message, options),
+}))
 
 vi.mock('@tanstack/react-router', () => ({
   createFileRoute: () => (opts: Record<string, unknown>) => opts,
@@ -544,7 +550,11 @@ describe('DashboardPage', () => {
     const feedRow = screen.getByTestId('dashboard-feed-row-1')
     fireEvent.click(within(feedRow).getByRole('button', { name: /fetch now/i }))
 
-    const alert = await screen.findByRole('alert')
-    expect(alert).toHaveTextContent('Database unavailable')
+    await waitFor(() => {
+      expect(mockShowErrorToast).toHaveBeenCalledWith(
+        'Database unavailable',
+        expect.objectContaining({ id: 'dashboard-refresh-error' }),
+      )
+    })
   })
 })

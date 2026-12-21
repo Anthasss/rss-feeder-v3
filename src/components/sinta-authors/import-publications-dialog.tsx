@@ -1,5 +1,6 @@
 import * as React from 'react'
 import { Upload } from 'lucide-react'
+import { showErrorToast } from '@/components/error-toast'
 import { Button } from '@/components/ui/button'
 import { DialogShell } from '@/components/ui/dialog-shell'
 import { Input } from '@/components/ui/input'
@@ -24,12 +25,10 @@ export function ImportPublicationsDialog({
   lastPublicationImport,
 }: ImportPublicationsDialogProps) {
   const [file, setFile] = React.useState<File | null>(null)
-  const [error, setError] = React.useState<string | null>(null)
   const [isSubmitting, setIsSubmitting] = React.useState(false)
 
   const resetForm = React.useCallback(() => {
     setFile(null)
-    setError(null)
   }, [])
 
   const handleClose = React.useCallback(() => {
@@ -46,11 +45,12 @@ export function ImportPublicationsDialog({
   async function handleSubmit(event: React.FormEvent<HTMLFormElement>) {
     event.preventDefault()
     if (!file) {
-      setError('Please select a CSV file.')
+      showErrorToast('Please select a CSV file.', {
+        id: 'import-publications-error',
+      })
       return
     }
 
-    setError(null)
     setIsSubmitting(true)
 
     try {
@@ -62,8 +62,9 @@ export function ImportPublicationsDialog({
       resetForm()
       onClose()
     } catch (err) {
-      setError(
+      showErrorToast(
         getErrorMessage(err, 'Unable to import CSV file. Please ensure it is a valid SINTA publications CSV.'),
+        { id: 'import-publications-error' },
       )
     } finally {
       setIsSubmitting(false)
@@ -126,15 +127,6 @@ export function ImportPublicationsDialog({
         <p className="text-xs text-muted-foreground">
           Expected columns: sinta_id, author, department, source, title, year, venue, cited, quartile, url, meta, page
         </p>
-
-        {error && (
-          <p
-            role="alert"
-            className="border border-destructive/50 bg-destructive/10 px-3 py-2 text-xs text-destructive"
-          >
-            {error}
-          </p>
-        )}
 
         <div className="flex items-center justify-end gap-2 border-t border-border pt-4">
           <Button

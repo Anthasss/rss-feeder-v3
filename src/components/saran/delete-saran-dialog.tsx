@@ -1,4 +1,5 @@
 import * as React from 'react'
+import { showErrorToast } from '@/components/error-toast'
 import { Button } from '@/components/ui/button'
 import { DialogShell } from '@/components/ui/dialog-shell'
 import { getErrorMessage } from '@/lib/error'
@@ -31,7 +32,6 @@ export function DeleteSaranDialog({
   onClose,
   onDeleted,
 }: DeleteSaranDialogProps) {
-  const [error, setError] = React.useState<string | null>(null)
   const [isDeleting, setIsDeleting] = React.useState(false)
   const cancelButtonRef = React.useRef<HTMLButtonElement>(null)
 
@@ -40,7 +40,6 @@ export function DeleteSaranDialog({
 
   React.useEffect(() => {
     if (items.length === 0) return
-    setError(null)
     cancelButtonRef.current?.focus()
   }, [items])
 
@@ -49,7 +48,6 @@ export function DeleteSaranDialog({
     function handleKeyDown(event: KeyboardEvent) {
       if (event.key !== 'Escape' || isDeleting) return
       event.preventDefault()
-      setError(null)
       onClose()
     }
     document.addEventListener('keydown', handleKeyDown)
@@ -58,13 +56,11 @@ export function DeleteSaranDialog({
 
   function handleClose() {
     if (isDeleting) return
-    setError(null)
     onClose()
   }
 
   async function handleConfirmDelete() {
     if (count === 0) return
-    setError(null)
     setIsDeleting(true)
     try {
       const result = await deleteSaranFn({
@@ -73,7 +69,9 @@ export function DeleteSaranDialog({
       onDeleted(result)
       onClose()
     } catch (err) {
-      setError(getErrorMessage(err, 'Unable to delete Saran.'))
+      showErrorToast(getErrorMessage(err, 'Unable to delete Saran.'), {
+        id: 'delete-saran-error',
+      })
     } finally {
       setIsDeleting(false)
     }
@@ -117,15 +115,6 @@ export function DeleteSaranDialog({
             ? 'The Saran will be permanently removed.'
             : 'These Saran will be permanently removed.'}
         </p>
-
-        {error && (
-          <p
-            role="alert"
-            className="border border-destructive/50 bg-destructive/10 px-3 py-2 text-xs text-destructive"
-          >
-            {error}
-          </p>
-        )}
 
         <div className="flex items-center justify-end gap-2 border-t border-border pt-4">
           <Button

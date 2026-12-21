@@ -17,6 +17,12 @@ const mockUpdateFeedFn = vi.fn()
 const mockToggleFeedActiveFn = vi.fn()
 const mockDeleteFeedFn = vi.fn()
 const mockCollectFeedFn = vi.fn()
+const mockShowErrorToast = vi.fn()
+
+vi.mock('@/components/error-toast', () => ({
+  showErrorToast: (message: string, options?: unknown) =>
+    mockShowErrorToast(message, options),
+}))
 
 vi.mock('@tanstack/react-router', () => ({
   createFileRoute: () => (opts: Record<string, unknown>) => opts,
@@ -249,9 +255,12 @@ describe('FeedsPage', () => {
     })
     fireEvent.click(within(dialog).getByRole('button', { name: /add feed/i }))
 
-    expect(await within(dialog).findByRole('alert')).toHaveTextContent(
-      /valid http:\/\/ or https:\/\/ url/i,
-    )
+    await waitFor(() => {
+      expect(mockShowErrorToast).toHaveBeenCalledWith(
+        expect.stringMatching(/valid http:\/\/ or https:\/\/ url/i),
+        expect.objectContaining({ id: 'add-feed-error' }),
+      )
+    })
     expect(screen.getByRole('dialog', { name: /add feed/i })).toBeInTheDocument()
     expect(mockCreateFeedFn).not.toHaveBeenCalled()
   })
@@ -272,9 +281,12 @@ describe('FeedsPage', () => {
     })
     fireEvent.click(within(dialog).getByRole('button', { name: /add feed/i }))
 
-    expect(await within(dialog).findByRole('alert')).toHaveTextContent(
-      'Feed URL did not return valid RSS or Atom XML.',
-    )
+    await waitFor(() => {
+      expect(mockShowErrorToast).toHaveBeenCalledWith(
+        'Feed URL did not return valid RSS or Atom XML.',
+        expect.objectContaining({ id: 'add-feed-error' }),
+      )
+    })
     expect(screen.getByRole('dialog', { name: /add feed/i })).toBeInTheDocument()
     expect(urlInput).toHaveValue('https://example.com/not-a-feed.html')
   })
@@ -357,9 +369,12 @@ describe('FeedsPage', () => {
     })
     fireEvent.click(within(dialog).getByRole('button', { name: /save changes/i }))
 
-    expect(await within(dialog).findByRole('alert')).toHaveTextContent(
-      /valid http:\/\/ or https:\/\/ url/i,
-    )
+    await waitFor(() => {
+      expect(mockShowErrorToast).toHaveBeenCalledWith(
+        expect.stringMatching(/valid http:\/\/ or https:\/\/ url/i),
+        expect.objectContaining({ id: 'edit-feed-error' }),
+      )
+    })
     expect(mockUpdateFeedFn).not.toHaveBeenCalled()
 
     fireEvent.click(within(dialog).getByRole('button', { name: /cancel/i }))

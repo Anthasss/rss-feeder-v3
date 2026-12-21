@@ -1,4 +1,5 @@
 import * as React from 'react'
+import { showErrorToast } from '@/components/error-toast'
 import {
   defaultSintaAuthorsFilters,
   type SintaAuthorsFilterState,
@@ -36,7 +37,6 @@ export function useSintaAuthorsPage(initialAuthors?: ListSintaAuthorsResult) {
     defaultSintaAuthorsFilters(),
   )
   const [isLoading, setIsLoading] = React.useState(false)
-  const [loadError, setLoadError] = React.useState<string | null>(null)
   const [isImportDialogOpen, setIsImportDialogOpen] = React.useState(false)
   const [isImportPublicationsDialogOpen, setIsImportPublicationsDialogOpen] =
     React.useState(false)
@@ -70,7 +70,6 @@ export function useSintaAuthorsPage(initialAuthors?: ListSintaAuthorsResult) {
   ) {
     const requestId = ++requestSeqRef.current
     setIsLoading(true)
-    setLoadError(null)
 
     try {
       const data = await listSintaAuthorsFn({
@@ -88,7 +87,10 @@ export function useSintaAuthorsPage(initialAuthors?: ListSintaAuthorsResult) {
       }
     } catch (error) {
       if (requestId === requestSeqRef.current) {
-        setLoadError(getErrorMessage(error, 'Failed to load SINTA authors.'))
+        showErrorToast(
+          getErrorMessage(error, 'Failed to load SINTA authors.'),
+          { id: 'sinta-authors-load-error' },
+        )
       }
     } finally {
       if (requestId === requestSeqRef.current) {
@@ -173,7 +175,6 @@ export function useSintaAuthorsPage(initialAuthors?: ListSintaAuthorsResult) {
     setSearchInput,
     filters,
     isLoading,
-    loadError,
     departments,
     hasActiveFilters,
     isImportDialogOpen,

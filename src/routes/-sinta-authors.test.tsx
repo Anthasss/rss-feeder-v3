@@ -12,6 +12,12 @@ import type { ListSintaAuthorsResult, SintaImport } from '@/server/sinta-authors
 const mockListSintaAuthorsFn = vi.fn()
 const mockGetLastImportFn = vi.fn()
 const mockGetLastPublicationImportFn = vi.fn()
+const mockShowErrorToast = vi.fn()
+
+vi.mock('@/components/error-toast', () => ({
+  showErrorToast: (message: string, options?: unknown) =>
+    mockShowErrorToast(message, options),
+}))
 
 vi.mock('@tanstack/react-router', () => ({
   createFileRoute: () => (opts: Record<string, unknown>) => opts,
@@ -521,7 +527,10 @@ describe('SintaAuthorsPage', () => {
     fireEvent.click(screen.getByRole('button', { name: /^search$/i }))
 
     await waitFor(() => {
-      expect(screen.getByText(/network error/i)).toBeInTheDocument()
+      expect(mockShowErrorToast).toHaveBeenCalledWith(
+        expect.stringMatching(/network error/i),
+        expect.objectContaining({ id: 'sinta-authors-load-error' }),
+      )
     })
   })
 })

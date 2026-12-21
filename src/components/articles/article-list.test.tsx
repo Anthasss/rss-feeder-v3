@@ -28,7 +28,7 @@ describe('ArticleList', () => {
     cleanup()
   })
 
-  it('renders error alert, empty state, and article rows with pagination callbacks', () => {
+  it('renders empty state and article rows with pagination callbacks', () => {
     const onSelectArticle = vi.fn()
     const onPageChange = vi.fn()
     const article = makeArticle({ id: 7, title: 'Clickable Article' })
@@ -43,15 +43,11 @@ describe('ArticleList', () => {
           totalPages: 0,
         }}
         isLoading={false}
-        listError="From date must be on or before To date."
         onSelectArticle={onSelectArticle}
         onPageChange={onPageChange}
       />,
     )
 
-    expect(screen.getByRole('alert')).toHaveTextContent(
-      'From date must be on or before To date.',
-    )
     expect(screen.getByText(/no articles found/i)).toBeInTheDocument()
 
     rerender(
@@ -64,7 +60,6 @@ describe('ArticleList', () => {
           totalPages: 2,
         }}
         isLoading={false}
-        listError={null}
         onSelectArticle={onSelectArticle}
         onPageChange={onPageChange}
       />,

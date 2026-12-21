@@ -129,7 +129,6 @@ export function TopicsPage({
       isLoadingRun={browser.isLoadingRun}
       canRefresh={browser.canRefresh}
       onRefresh={browser.handleRefresh}
-      loadError={browser.loadError}
       mainContent={
         // NOTE: Main content in the left column: run states + selected run detail
         <RunBrowserContent

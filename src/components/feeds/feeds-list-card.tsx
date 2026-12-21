@@ -1,6 +1,7 @@
 import * as React from 'react'
 import { Pencil, Plus, Power, RefreshCw, Trash2 } from 'lucide-react'
 import { BulkFetchProgressList } from '@/components/bulk-fetch-progress-list'
+import { showErrorToast } from '@/components/error-toast'
 import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
 import {
@@ -172,10 +173,8 @@ export function FeedsListCard({
   onFeedUpdated,
 }: FeedsListCardProps) {
   const [togglingId, setTogglingId] = React.useState<number | null>(null)
-  const [actionError, setActionError] = React.useState<string | null>(null)
 
   async function handleToggleActive(feed: Feed) {
-    setActionError(null)
     setTogglingId(feed.id)
     try {
       const updated = await toggleFeedActiveFn({
@@ -183,8 +182,9 @@ export function FeedsListCard({
       })
       onFeedUpdated(updated)
     } catch (error) {
-      setActionError(
+      showErrorToast(
         getErrorMessage(error, `Unable to update status for "${feed.title}".`),
+        { id: 'feeds-action-error' },
       )
     } finally {
       setTogglingId(null)
@@ -251,14 +251,6 @@ export function FeedsListCard({
             </div>
             <BulkFetchProgressList items={bulkProgressItems} />
           </section>
-        )}
-        {actionError && (
-          <p
-            role="alert"
-            className="mb-4 border border-destructive/50 bg-destructive/10 px-3 py-2 text-xs text-destructive"
-          >
-            {actionError}
-          </p>
         )}
         {feeds.length === 0 ? (
           <div className="border border-dashed border-border p-6 text-center text-sm text-muted-foreground">

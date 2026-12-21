@@ -1,4 +1,5 @@
 import * as React from 'react'
+import { showErrorToast } from '@/components/error-toast'
 import { showDeleteSaranResultToast } from '@/components/saran/delete-saran-result-toast'
 import {
   buildSaranFilterParams,
@@ -31,7 +32,6 @@ export function useSaranPage(
     DEFAULT_SARAN_FILTERS,
   )
   const [isLoading, setIsLoading] = React.useState(false)
-  const [loadError, setLoadError] = React.useState<string | null>(null)
   const [deletingSaranItems, setDeletingSaranItems] = React.useState<
     ManualSaranRecord[]
   >([])
@@ -68,7 +68,9 @@ export function useSaranPage(
       nextFilters.to &&
       nextFilters.from > nextFilters.to
     ) {
-      setLoadError('From date must be on or before To date.')
+      showErrorToast('From date must be on or before To date.', {
+        id: 'saran-load-error',
+      })
       return null
     }
 
@@ -76,7 +78,6 @@ export function useSaranPage(
     // Selection is page-scoped: any list reload invalidates it.
     setSelectedIds(new Set())
     setIsLoading(true)
-    setLoadError(null)
 
     const payload: ListSaranInput = {
       scope,
@@ -91,7 +92,9 @@ export function useSaranPage(
       return result
     } catch (error) {
       if (requestId === requestSeqRef.current) {
-        setLoadError(getErrorMessage(error, 'Failed to load Saran.'))
+        showErrorToast(getErrorMessage(error, 'Failed to load Saran.'), {
+          id: 'saran-load-error',
+        })
       }
       return null
     } finally {
@@ -161,7 +164,6 @@ export function useSaranPage(
     setSearchInput,
     filters,
     isLoading,
-    loadError,
     deletingSaranItems,
     setDeletingSaranItems,
     isDeletePending,

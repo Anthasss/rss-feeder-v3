@@ -1,4 +1,5 @@
 import * as React from 'react'
+import { showErrorToast } from '@/components/error-toast'
 import { getErrorMessage } from '@/lib/error'
 
 interface RunSummary {
@@ -50,7 +51,6 @@ export function useRunBrowser<TRun extends RunSummary, TRuns extends RunPage>({
   const [notFoundRunId, setNotFoundRunId] = React.useState<number | null>(
     requestedRunId !== undefined && initialRun === null ? requestedRunId : null,
   )
-  const [loadError, setLoadError] = React.useState<string | null>(null)
   const [isShowingHistory, setIsShowingHistory] = React.useState(false)
   const requestSeqRef = React.useRef(0)
   const resolvedRunIdRef = React.useRef<number | undefined>(
@@ -86,7 +86,6 @@ export function useRunBrowser<TRun extends RunSummary, TRuns extends RunPage>({
     (runIdToFetch: number) => {
       const requestId = ++requestSeqRef.current
       setIsLoadingRun(true)
-      setLoadError(null)
       setNotFoundRunId(null)
 
       return fetchRunRef
@@ -100,7 +99,9 @@ export function useRunBrowser<TRun extends RunSummary, TRuns extends RunPage>({
         })
         .catch((error: unknown) => {
           if (requestId === requestSeqRef.current) {
-            setLoadError(getErrorMessage(error, loadRunError))
+            showErrorToast(getErrorMessage(error, loadRunError), {
+              id: 'run-browser-error',
+            })
           }
         })
         .finally(() => {
@@ -141,7 +142,6 @@ export function useRunBrowser<TRun extends RunSummary, TRuns extends RunPage>({
     }
 
     setIsLoadingMore(true)
-    setLoadError(null)
 
     try {
       const nextPage = await listRunsRef.current(runs.page + 1)
@@ -151,7 +151,9 @@ export function useRunBrowser<TRun extends RunSummary, TRuns extends RunPage>({
         return { ...nextPage, items: [...current.items, ...appended] }
       })
     } catch (error) {
-      setLoadError(getErrorMessage(error, loadMoreError))
+      showErrorToast(getErrorMessage(error, loadMoreError), {
+        id: 'run-browser-error',
+      })
     } finally {
       setIsLoadingMore(false)
     }
@@ -164,7 +166,6 @@ export function useRunBrowser<TRun extends RunSummary, TRuns extends RunPage>({
     isLoadingRun,
     isLoadingMore,
     notFoundRunId,
-    loadError,
     isShowingHistory,
     setIsShowingHistory,
     hasMore: runs.page < runs.totalPages,

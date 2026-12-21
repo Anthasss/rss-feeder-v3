@@ -1,4 +1,5 @@
 import * as React from 'react'
+import { showErrorToast } from '@/components/error-toast'
 import { Button } from '@/components/ui/button'
 import { DialogShell } from '@/components/ui/dialog-shell'
 import { Input } from '@/components/ui/input'
@@ -25,7 +26,6 @@ export function EditFeedDialog({
   const [title, setTitle] = React.useState('')
   const [url, setUrl] = React.useState('')
   const [description, setDescription] = React.useState('')
-  const [error, setError] = React.useState<string | null>(null)
   const [isSaving, setIsSaving] = React.useState(false)
 
   React.useEffect(() => {
@@ -33,12 +33,10 @@ export function EditFeedDialog({
     setTitle(feed.title)
     setUrl(feed.url)
     setDescription(feed.description ?? '')
-    setError(null)
   }, [feed])
 
   function handleClose() {
     if (isSaving) return
-    setError(null)
     onClose()
   }
 
@@ -48,17 +46,16 @@ export function EditFeedDialog({
 
     const urlError = validateHttpUrl(url)
     if (urlError) {
-      setError(urlError)
+      showErrorToast(urlError, { id: 'edit-feed-error' })
       return
     }
 
     const trimmedTitle = title.trim()
     if (!trimmedTitle && url.trim() === feed.url) {
-      setError('Feed title is required.')
+      showErrorToast('Feed title is required.', { id: 'edit-feed-error' })
       return
     }
 
-    setError(null)
     setIsSaving(true)
 
     try {
@@ -74,8 +71,9 @@ export function EditFeedDialog({
       onUpdated(updated)
       onClose()
     } catch (err) {
-      setError(
+      showErrorToast(
         getErrorMessage(err, 'Unable to update Feed. Please check your input.'),
+        { id: 'edit-feed-error' },
       )
     } finally {
       setIsSaving(false)
@@ -150,15 +148,6 @@ export function EditFeedDialog({
               disabled={isSaving}
             />
           </div>
-
-          {error && (
-            <p
-              role="alert"
-              className="border border-destructive/50 bg-destructive/10 px-3 py-2 text-xs text-destructive"
-            >
-              {error}
-            </p>
-          )}
 
           <div className="flex items-center justify-end gap-2 border-t border-border pt-4">
             <Button

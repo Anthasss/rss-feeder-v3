@@ -58,7 +58,6 @@ export function ArticlesPage({
     articlesResult,
     filters,
     isLoading,
-    listError,
     selectedArticle,
     setSelectedArticle,
     handleFiltersChange,
@@ -91,7 +90,6 @@ export function ArticlesPage({
           <ArticleList
             articlesResult={articlesResult}
             isLoading={isLoading}
-            listError={listError}
             onSelectArticle={setSelectedArticle}
             onPageChange={handlePageChange}
           />

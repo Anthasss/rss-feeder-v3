@@ -100,7 +100,6 @@ export function SaranPage({
     setSearchInput,
     filters,
     isLoading,
-    loadError,
     deletingSaranItems,
     setDeletingSaranItems,
     isDeletePending,
@@ -120,16 +119,6 @@ export function SaranPage({
     <div className="space-y-6">
       {/* NOTE: Page header at the top */}
       <SaranHeader totalCount={saranData.totalCount} isLoading={isLoading} />
-
-      {/* NOTE: Load error banner below the header */}
-      {loadError && (
-        <div
-          role="alert"
-          className="border border-destructive bg-destructive/10 px-4 py-3 text-sm text-destructive"
-        >
-          {loadError}
-        </div>
-      )}
 
       {/* NOTE: Filters + Saran table filling the rest of the page */}
       <Card>

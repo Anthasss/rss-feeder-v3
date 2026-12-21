@@ -32,7 +32,6 @@ interface DashboardPageProps {
 export function DashboardPage({ initialData }: DashboardPageProps) {
   const {
     data,
-    refreshError,
     progressByFeedId,
     isBulkFetching,
     isBatchGeneratingSaran,
@@ -61,16 +60,6 @@ export function DashboardPage({ initialData }: DashboardPageProps) {
           onFetchAllActive={() => void handleFetchAllActive()}
         />
       </PageHeader>
-
-      {/* NOTE: Refresh error banner below the header */}
-      {refreshError && (
-        <p
-          role="alert"
-          className="shrink-0 border border-destructive/50 bg-destructive/10 px-3 py-2 text-xs text-destructive"
-        >
-          {refreshError}
-        </p>
-      )}
 
       {/* NOTE: The 4 summary cards below the header */}
       <DashboardSummaryCards metrics={data.metrics} />

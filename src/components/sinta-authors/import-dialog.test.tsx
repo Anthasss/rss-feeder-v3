@@ -4,6 +4,12 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import type { ImportSintaAuthorsResult } from '@/server/sinta-authors-core'
 
 const mockImportSintaAuthorsFn = vi.fn()
+const mockShowErrorToast = vi.fn()
+
+vi.mock('@/components/error-toast', () => ({
+  showErrorToast: (message: string, options?: unknown) =>
+    mockShowErrorToast(message, options),
+}))
 
 vi.mock('@/server/sinta-authors', () => ({
   importSintaAuthorsFn: ({ data }: { data: FormData }) => mockImportSintaAuthorsFn(data),
@@ -92,12 +98,11 @@ describe('ImportDialog', () => {
     fireEvent.click(submitButton)
 
     await waitFor(() => {
-      expect(screen.getByRole('alert')).toBeInTheDocument()
+      expect(mockShowErrorToast).toHaveBeenCalledWith(
+        'Invalid CSV format',
+        expect.objectContaining({ id: 'import-authors-error' }),
+      )
     })
-
-    const errorElement = screen.getByRole('alert')
-    // getErrorMessage returns the error message when it's an Error with non-empty message
-    expect(errorElement).toHaveTextContent('Invalid CSV format')
   })
 
   it('shows loading state during import', async () => {

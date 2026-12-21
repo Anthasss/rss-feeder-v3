@@ -11,6 +11,12 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import type { ManualSaranRecord } from '@/server/saran-core'
 
 const mockDeleteSaranFn = vi.fn()
+const mockShowErrorToast = vi.fn()
+
+vi.mock('@/components/error-toast', () => ({
+  showErrorToast: (message: string, options?: unknown) =>
+    mockShowErrorToast(message, options),
+}))
 
 vi.mock('@/server/saran', () => ({
   deleteSaranFn: (args: unknown) => mockDeleteSaranFn(args),
@@ -169,9 +175,12 @@ describe('DeleteSaranDialog', () => {
         name: /delete saran/i,
       }),
     )
-    expect(await screen.findByRole('alert')).toHaveTextContent(
-      'Saran deletion failed',
-    )
+    await waitFor(() => {
+      expect(mockShowErrorToast).toHaveBeenCalledWith(
+        'Saran deletion failed',
+        expect.objectContaining({ id: 'delete-saran-error' }),
+      )
+    })
 
     // Reopening hands the dialog a new items array for the same row.
     rerender(
@@ -194,9 +203,12 @@ describe('DeleteSaranDialog', () => {
       }),
     )
 
-    expect(await screen.findByRole('alert')).toHaveTextContent(
-      'Saran deletion failed',
-    )
+    await waitFor(() => {
+      expect(mockShowErrorToast).toHaveBeenCalledWith(
+        'Saran deletion failed',
+        expect.objectContaining({ id: 'delete-saran-error' }),
+      )
+    })
     expect(screen.getByRole('dialog')).toBeInTheDocument()
     expect(onClose).not.toHaveBeenCalled()
     expect(onDeleted).not.toHaveBeenCalled()

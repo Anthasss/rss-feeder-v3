@@ -1,4 +1,5 @@
 import * as React from 'react'
+import { showErrorToast } from '@/components/error-toast'
 import {
   DEFAULT_FETCH_RUN_FILTERS,
   type FetchRunFilterState,
@@ -21,7 +22,6 @@ export function useFetchRunHistory(initialHistory: ListFetchRunsResult) {
     () => new Set(),
   )
   const [isLoading, setIsLoading] = React.useState(false)
-  const [loadError, setLoadError] = React.useState<string | null>(null)
   const requestSeqRef = React.useRef(0)
 
   const hasActiveFilters =
@@ -34,7 +34,6 @@ export function useFetchRunHistory(initialHistory: ListFetchRunsResult) {
   async function loadPage(nextFilters: FetchRunFilterState, page: number) {
     const requestId = ++requestSeqRef.current
     setIsLoading(true)
-    setLoadError(null)
 
     try {
       const result = await listFetchRunsFn({
@@ -53,7 +52,10 @@ export function useFetchRunHistory(initialHistory: ListFetchRunsResult) {
       }
     } catch (error) {
       if (requestId === requestSeqRef.current) {
-        setLoadError(getErrorMessage(error, 'Failed to load Fetch Runs.'))
+        showErrorToast(
+          getErrorMessage(error, 'Failed to load Fetch Runs.'),
+          { id: 'history-load-error' },
+        )
       }
     } finally {
       if (requestId === requestSeqRef.current) {
@@ -101,7 +103,6 @@ export function useFetchRunHistory(initialHistory: ListFetchRunsResult) {
     filters,
     expandedRunIds,
     isLoading,
-    loadError,
     hasActiveFilters,
     loadPage,
     toggleExpandedRun,

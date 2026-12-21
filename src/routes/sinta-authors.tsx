@@ -67,7 +67,6 @@ export function SintaAuthorsPage({
     setSearchInput,
     filters,
     isLoading,
-    loadError,
     departments,
     hasActiveFilters,
     isImportDialogOpen,
@@ -103,16 +102,6 @@ export function SintaAuthorsPage({
           <span className="font-mono text-xs text-primary">Loading...</span>
         )}
       </PageHeader>
-
-      {/* NOTE: Load error banner below the header */}
-      {loadError && (
-        <div
-          role="alert"
-          className="border border-destructive bg-destructive/10 px-4 py-3 text-sm text-destructive"
-        >
-          {loadError}
-        </div>
-      )}
 
       {/* NOTE: Filters + author table in the main content area */}
       <Card>

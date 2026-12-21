@@ -1,6 +1,7 @@
 import * as React from 'react'
 import { ExternalLink, X } from 'lucide-react'
 import { ArticleSaranSection } from '@/components/article-saran-section'
+import { showErrorToast } from '@/components/error-toast'
 import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
 import type { SaranStatus } from '@/db/schema'
@@ -36,18 +37,12 @@ export function ArticleDetailDrawer({
   const [articleDetail, setArticleDetail] =
     React.useState<ArticleDetail | null>(null)
   const [isDetailLoading, setIsDetailLoading] = React.useState(true)
-  const [detailError, setDetailError] = React.useState<string | null>(null)
   const [isGeneratingSaran, setIsGeneratingSaran] = React.useState(false)
-  const [saranActionError, setSaranActionError] = React.useState<string | null>(
-    null,
-  )
   const detailSeqRef = React.useRef(0)
 
   React.useEffect(() => {
     const requestId = ++detailSeqRef.current
     setArticleDetail(null)
-    setDetailError(null)
-    setSaranActionError(null)
     setIsGeneratingSaran(false)
     setIsDetailLoading(true)
 
@@ -59,8 +54,9 @@ export function ArticleDetailDrawer({
       })
       .catch((error: unknown) => {
         if (requestId === detailSeqRef.current) {
-          setDetailError(
+          showErrorToast(
             getErrorMessage(error, 'Failed to load Article content.'),
+            { id: 'article-detail-error' },
           )
         }
       })
@@ -88,7 +84,6 @@ export function ArticleDetailDrawer({
   async function handleGenerateSaran(articleId: number, retry = false) {
     const requestId = detailSeqRef.current
     setIsGeneratingSaran(true)
-    setSaranActionError(null)
 
     try {
       const result = await generateArticleSaranFn({
@@ -110,8 +105,9 @@ export function ArticleDetailDrawer({
       onSaranStatusUpdated(articleId, result.status)
     } catch (error) {
       if (requestId !== detailSeqRef.current) return
-      setSaranActionError(
+      showErrorToast(
         getErrorMessage(error, 'Failed to generate Saran for this Article.'),
+        { id: 'article-saran-error' },
       )
       try {
         const refreshed = await getArticleFn({ data: { id: articleId } })
@@ -206,16 +202,7 @@ export function ArticleDetailDrawer({
             </p>
           )}
 
-          {detailError && (
-            <p
-              role="alert"
-              className="border border-destructive/50 bg-destructive/10 px-3 py-2 text-xs text-destructive"
-            >
-              {detailError}
-            </p>
-          )}
-
-          {!isDetailLoading && !detailError && articleDetail && (
+          {!isDetailLoading && articleDetail && (
             <div className="space-y-6">
               <ArticleSaranSection
                 articleId={articleDetail.id}
@@ -223,7 +210,6 @@ export function ArticleDetailDrawer({
                 saranError={articleDetail.saranError}
                 saran={articleDetail.saran}
                 isGenerating={isGeneratingSaran}
-                actionError={saranActionError}
                 onGenerate={(articleId, retry) =>
                   void handleGenerateSaran(articleId, retry)
                 }

@@ -4,6 +4,12 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import type { ImportSintaPublicationsResult, SintaPublicationImport } from '@/server/sinta-authors-core'
 
 const mockImportSintaPublicationsFn = vi.fn()
+const mockShowErrorToast = vi.fn()
+
+vi.mock('@/components/error-toast', () => ({
+  showErrorToast: (message: string, options?: unknown) =>
+    mockShowErrorToast(message, options),
+}))
 
 vi.mock('@/server/sinta-authors', () => ({
   importSintaPublicationsFn: ({ data }: { data: FormData }) => mockImportSintaPublicationsFn(data),
@@ -118,7 +124,10 @@ describe('ImportPublicationsDialog', () => {
     fireEvent.click(submitButton)
 
     await waitFor(() => {
-      expect(screen.getByText(/file too large/i)).toBeInTheDocument()
+      expect(mockShowErrorToast).toHaveBeenCalledWith(
+        'File too large',
+        expect.objectContaining({ id: 'import-publications-error' }),
+      )
     })
   })
 

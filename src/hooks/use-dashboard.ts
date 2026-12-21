@@ -1,4 +1,5 @@
 import * as React from 'react'
+import { showErrorToast } from '@/components/error-toast'
 import { useFanoutFetchOptional } from '@/components/fanout-fetch-provider'
 import { useSaranBatchOptional } from '@/components/saran-batch-provider'
 import { useFanoutFetch } from '@/hooks/use-fanout-fetch'
@@ -15,7 +16,6 @@ import {
  */
 export function useDashboard(initialData: DashboardData) {
   const [data, setData] = React.useState<DashboardData>(initialData)
-  const [refreshError, setRefreshError] = React.useState<string | null>(null)
 
   React.useEffect(() => {
     setData(initialData)
@@ -38,12 +38,12 @@ export function useDashboard(initialData: DashboardData) {
 
   const refreshDashboard = React.useCallback(async () => {
     try {
-      setRefreshError(null)
       const latest = await getDashboardDataFn()
       setData(latest)
     } catch (error) {
-      setRefreshError(
+      showErrorToast(
         getErrorMessage(error, 'Unable to refresh Dashboard metrics.'),
+        { id: 'dashboard-refresh-error' },
       )
     }
   }, [])
@@ -79,7 +79,6 @@ export function useDashboard(initialData: DashboardData) {
 
   return {
     data,
-    refreshError,
     progressByFeedId,
     isBulkFetching,
     isBatchGeneratingSaran,

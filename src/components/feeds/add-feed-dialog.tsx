@@ -1,5 +1,6 @@
 import * as React from 'react'
 import { Plus } from 'lucide-react'
+import { showErrorToast } from '@/components/error-toast'
 import { Button } from '@/components/ui/button'
 import { DialogShell } from '@/components/ui/dialog-shell'
 import { Input } from '@/components/ui/input'
@@ -22,14 +23,12 @@ export function AddFeedDialog({ open, onClose, onCreated }: AddFeedDialogProps) 
   const [url, setUrl] = React.useState('')
   const [title, setTitle] = React.useState('')
   const [description, setDescription] = React.useState('')
-  const [error, setError] = React.useState<string | null>(null)
   const [isSubmitting, setIsSubmitting] = React.useState(false)
 
   const resetForm = React.useCallback(() => {
     setUrl('')
     setTitle('')
     setDescription('')
-    setError(null)
   }, [])
 
   const handleClose = React.useCallback(() => {
@@ -59,11 +58,10 @@ export function AddFeedDialog({ open, onClose, onCreated }: AddFeedDialogProps) 
     event.preventDefault()
     const urlError = validateHttpUrl(url)
     if (urlError) {
-      setError(urlError)
+      showErrorToast(urlError, { id: 'add-feed-error' })
       return
     }
 
-    setError(null)
     setIsSubmitting(true)
 
     try {
@@ -80,8 +78,9 @@ export function AddFeedDialog({ open, onClose, onCreated }: AddFeedDialogProps) 
       resetForm()
       onClose()
     } catch (err) {
-      setError(
+      showErrorToast(
         getErrorMessage(err, 'Unable to add Feed. Please check the URL.'),
+        { id: 'add-feed-error' },
       )
     } finally {
       setIsSubmitting(false)
@@ -162,15 +161,6 @@ export function AddFeedDialog({ open, onClose, onCreated }: AddFeedDialogProps) 
               disabled={isSubmitting}
             />
           </div>
-
-          {error && (
-            <p
-              role="alert"
-              className="border border-destructive/50 bg-destructive/10 px-3 py-2 text-xs text-destructive"
-            >
-              {error}
-            </p>
-          )}
 
           <div className="flex items-center justify-end gap-2 border-t border-border pt-4">
             <Button
