@@ -6,6 +6,7 @@ import {
   type FetchRunFilterState,
 } from '@/components/history/fetch-run-filter-bar'
 import { FetchRunTable } from '@/components/history/fetch-run-table'
+import { PageHeader } from '@/components/page-header'
 import { Card, CardHeader } from '@/components/ui/card'
 import type { Feed } from '@/db/schema'
 import { getErrorMessage } from '@/lib/error'
@@ -132,23 +133,19 @@ export function HistoryPage({
 
   return (
     <div className="space-y-6">
-      <div className="flex flex-wrap items-baseline justify-between gap-2 border-b border-border pb-4">
-        <div>
-          <h1 className="text-2xl font-semibold tracking-tight">History</h1>
-          <p className="text-sm text-muted-foreground">
-            Audit manual and scheduled Fetch Runs, timings, and Article counts.
-          </p>
-        </div>
-        <div className="flex items-baseline gap-2.5 text-sm text-muted-foreground">
-          <span>
-            {history.totalCount} Fetch{' '}
-            {history.totalCount === 1 ? 'Run' : 'Runs'} recorded
-          </span>
-          {isLoading && (
-            <span className="font-mono text-xs text-primary">Loading...</span>
-          )}
-        </div>
-      </div>
+      <PageHeader
+        title="History"
+        description="Audit manual and scheduled Fetch Runs, timings, and Article counts."
+        actionsClassName="items-baseline"
+      >
+        <span>
+          {history.totalCount} Fetch{' '}
+          {history.totalCount === 1 ? 'Run' : 'Runs'} recorded
+        </span>
+        {isLoading && (
+          <span className="font-mono text-xs text-primary">Loading...</span>
+        )}
+      </PageHeader>
 
       {loadError && (
         <div

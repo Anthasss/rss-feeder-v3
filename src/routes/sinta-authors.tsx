@@ -1,5 +1,6 @@
 import * as React from 'react'
 import { createFileRoute } from '@tanstack/react-router'
+import { PageHeader } from '@/components/page-header'
 import { Card, CardHeader, CardContent, CardFooter } from '@/components/ui/card'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
@@ -195,23 +196,19 @@ export function SintaAuthorsPage({
 
   return (
     <div className="space-y-6">
-      <div className="flex flex-wrap items-baseline justify-between gap-2 border-b border-border pb-4">
-        <div>
-          <h1 className="text-2xl font-semibold tracking-tight">SINTA Authors</h1>
-          <p className="text-sm text-muted-foreground">
-            Manage SINTA author records imported from the SINTA database.
-          </p>
-        </div>
-        <div className="flex items-baseline gap-2.5 text-sm text-muted-foreground">
-          <span>
-            {authors.totalCount} Author{' '}
-            {authors.totalCount === 1 ? '' : 's'}
-          </span>
-          {isLoading && (
-            <span className="font-mono text-xs text-primary">Loading...</span>
-          )}
-        </div>
-      </div>
+      <PageHeader
+        title="SINTA Authors"
+        description="Manage SINTA author records imported from the SINTA database."
+        actionsClassName="items-baseline"
+      >
+        <span>
+          {authors.totalCount} Author{' '}
+          {authors.totalCount === 1 ? '' : 's'}
+        </span>
+        {isLoading && (
+          <span className="font-mono text-xs text-primary">Loading...</span>
+        )}
+      </PageHeader>
 
       {loadError && (
         <div

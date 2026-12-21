@@ -1,5 +1,6 @@
 import * as React from 'react'
 import { createFileRoute } from '@tanstack/react-router'
+import { PageHeader } from '@/components/page-header'
 import { Button } from '@/components/ui/button'
 import {
   Card,
@@ -293,29 +294,24 @@ export function SimilarityPage({
 
       <div className="grid gap-6 lg:grid-cols-[minmax(0,1fr)_minmax(18rem,22rem)] lg:flex-1 lg:min-h-0">
         <div className="min-w-0 space-y-4 lg:space-y-6 lg:overflow-y-auto lg:pr-1">
-          {/* Page header moved into left column */}
-          <div className="flex flex-wrap items-baseline justify-between gap-2 border-b border-border pb-4">
-            <div>
-              <h1 className="text-2xl font-semibold tracking-tight">Similarity Analysis</h1>
-              <p className="text-sm text-muted-foreground">
-                Browse saved Similarity Runs and inspect the settings behind each one.
-              </p>
-            </div>
-            <div className="flex items-center gap-3">
-              {isLoadingRun && (
-                <span className="font-mono text-xs text-primary">Loading...</span>
-              )}
-              <Button
-                type="button"
-                variant="outline"
-                size="sm"
-                onClick={handleRefresh}
-                disabled={selectedRunId === undefined || isLoadingRun}
-              >
-                Refresh
-              </Button>
-            </div>
-          </div>
+          <PageHeader
+            title="Similarity Analysis"
+            description="Browse saved Similarity Runs and inspect the settings behind each one."
+            actionsClassName="gap-3"
+          >
+            {isLoadingRun && (
+              <span className="font-mono text-xs text-primary">Loading...</span>
+            )}
+            <Button
+              type="button"
+              variant="outline"
+              size="sm"
+              onClick={handleRefresh}
+              disabled={selectedRunId === undefined || isLoadingRun}
+            >
+              Refresh
+            </Button>
+          </PageHeader>
 
           {renderMainContent()}
         </div>

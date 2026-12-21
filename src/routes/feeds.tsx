@@ -4,6 +4,7 @@ import { AddFeedDialog } from '@/components/feeds/add-feed-dialog'
 import { DeleteFeedDialog } from '@/components/feeds/delete-feed-dialog'
 import { EditFeedDialog } from '@/components/feeds/edit-feed-dialog'
 import { FeedsListCard } from '@/components/feeds/feeds-list-card'
+import { PageHeader } from '@/components/page-header'
 import type { Feed } from '@/db/schema'
 import { useFanoutFetch } from '@/hooks/use-fanout-fetch'
 import { selectBulkProgressItems } from '@/lib/fanout-fetch'
@@ -93,13 +94,10 @@ export function FeedsPage({ initialFeeds = [] }: FeedsPageProps) {
 
   return (
     <div className="space-y-6">
-      <div className="border-b border-border pb-4">
-        <h1 className="text-2xl font-semibold tracking-tight">Feeds</h1>
-        <p className="text-sm text-muted-foreground">
-          Subscribe to RSS and Atom Feeds, manage active status, and edit Feed
-          details.
-        </p>
-      </div>
+      <PageHeader
+        title="Feeds"
+        description="Subscribe to RSS and Atom Feeds, manage active status, and edit Feed details."
+      />
 
       <FeedsListCard
         feeds={feeds}
