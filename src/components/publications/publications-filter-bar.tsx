@@ -1,28 +1,16 @@
 import type * as React from 'react'
+import {
+  PUBLICATION_SORT_KEYS,
+  PUBLICATION_SORT_KEY_LABELS,
+  PUBLICATION_SORT_ORDERS,
+  PUBLICATION_SORT_ORDER_LABELS,
+  type PublicationSortKey,
+  type PublicationSortOrder,
+  type PublicationsFilterState,
+} from '@/lib/publication-filters'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
 import { Select } from '@/components/ui/select'
-
-export type PublicationsSortBy = 'author' | 'year' | 'department'
-export type PublicationsSortOrder = 'asc' | 'desc'
-
-export interface PublicationsFilterState {
-  query: string
-  department: string | null
-  year: number | null
-  sortBy: PublicationsSortBy
-  sortOrder: PublicationsSortOrder
-}
-
-export function defaultPublicationsFilters(): PublicationsFilterState {
-  return {
-    query: '',
-    department: null,
-    year: null,
-    sortBy: 'author',
-    sortOrder: 'asc',
-  }
-}
 
 interface PublicationsFilterBarProps {
   searchInput: string
@@ -125,15 +113,14 @@ export function PublicationsFilterBar({
         className="w-auto"
         value={filters.sortBy}
         onChange={(event) =>
-          onFilterChange(
-            'sortBy',
-            event.target.value as PublicationsSortBy,
-          )
+          onFilterChange('sortBy', event.target.value as PublicationSortKey)
         }
       >
-        <option value="author">Sort by Author</option>
-        <option value="year">Sort by Year</option>
-        <option value="department">Sort by Department</option>
+        {PUBLICATION_SORT_KEYS.map((sortKey) => (
+          <option key={sortKey} value={sortKey}>
+            Sort by {PUBLICATION_SORT_KEY_LABELS[sortKey]}
+          </option>
+        ))}
       </Select>
 
       <Select
@@ -145,12 +132,15 @@ export function PublicationsFilterBar({
         onChange={(event) =>
           onFilterChange(
             'sortOrder',
-            event.target.value as PublicationsSortOrder,
+            event.target.value as PublicationSortOrder,
           )
         }
       >
-        <option value="asc">Ascending</option>
-        <option value="desc">Descending</option>
+        {PUBLICATION_SORT_ORDERS.map((sortOrder) => (
+          <option key={sortOrder} value={sortOrder}>
+            {PUBLICATION_SORT_ORDER_LABELS[sortOrder]}
+          </option>
+        ))}
       </Select>
 
       {hasActiveFilters && (

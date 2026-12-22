@@ -5,10 +5,13 @@ import {
   fireEvent,
   render,
   screen,
-  waitFor,
 } from '@testing-library/react'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import type { TitleLanguage } from '@/lib/publication-title'
+import {
+  defaultPublicationsFilters,
+  type PublicationsFilterState,
+} from '@/lib/publication-filters'
 import type {
   ListAllSintaPublicationsResult,
   SintaPublication,
@@ -16,15 +19,11 @@ import type {
 
 const mockListAllSintaPublicationsFn = vi.fn()
 const mockGetSintaPublicationFilterOptionsFn = vi.fn()
-const mockShowErrorToast = vi.fn()
-
-vi.mock('@/components/error-toast', () => ({
-  showErrorToast: (message: string, options?: unknown) =>
-    mockShowErrorToast(message, options),
-}))
 
 vi.mock('@tanstack/react-router', () => ({
   createFileRoute: () => (opts: Record<string, unknown>) => opts,
+  redirect: (options: Record<string, unknown>) =>
+    Object.assign(new Error('redirect'), { options }),
 }))
 
 vi.mock('@/server/sinta-authors', () => ({
@@ -35,14 +34,15 @@ vi.mock('@/server/sinta-authors', () => ({
 }))
 
 import {
-  defaultPublicationsFilters,
-  type PublicationsFilterState,
-} from '@/components/publications/publications-filter-bar'
-import {
   PublicationsPage,
+  applyPublicationFilterChange,
+  clearPublicationFilters,
+  isCanonicalPublicationSearch,
   normalizePublicationsSearch,
   parsePublicationsSearch,
   Route,
+  withPublicationPage,
+  type PublicationsSearch,
 } from './publications'
 
 function makePublication(
@@ -85,10 +85,39 @@ function makePublicationsResult(
   }
 }
 
+interface LoaderTestArgs {
+  deps: Record<string, unknown>
+  location: { search: Record<string, unknown> }
+}
+
+async function runLoader(args: LoaderTestArgs): Promise<unknown> {
+  const loader = (
+    Route as unknown as {
+      loader: (args: LoaderTestArgs) => Promise<unknown>
+    }
+  ).loader
+  return loader(args)
+}
+
+async function runLoaderExpectingRedirect(args: LoaderTestArgs) {
+  try {
+    await runLoader(args)
+  } catch (error) {
+    return error as {
+      options: {
+        to?: string
+        replace?: boolean
+        search?: Record<string, unknown>
+      }
+    }
+  }
+  throw new Error('Expected the loader to throw a redirect')
+}
+
 describe('PublicationsPage', () => {
   beforeEach(() => {
     mockListAllSintaPublicationsFn.mockReset()
-    mockShowErrorToast.mockReset()
+    mockGetSintaPublicationFilterOptionsFn.mockReset()
   })
 
   afterEach(() => {
@@ -160,16 +189,11 @@ describe('PublicationsPage', () => {
     expect(firstRow.querySelector('td:nth-child(7)')?.textContent).toBe('12')
   })
 
-  it('requests the next page and keeps the page number in the URL', async () => {
+  it('requests the next page through the URL instead of fetching it directly', () => {
     const initialPublications = makePublicationsResult(
       [makePublication({ id: 1, title: 'Page 1 Title' })],
       { totalCount: 52, page: 1, totalPages: 3 },
     )
-    const secondPage = makePublicationsResult(
-      [makePublication({ id: 26, title: 'Page 2 Title' })],
-      { totalCount: 52, page: 2, totalPages: 3 },
-    )
-    mockListAllSintaPublicationsFn.mockResolvedValue(secondPage)
     const onPageChange = vi.fn()
 
     render(
@@ -184,16 +208,9 @@ describe('PublicationsPage', () => {
 
     fireEvent.click(screen.getByRole('button', { name: /next/i }))
 
-    await waitFor(() => {
-      expect(mockListAllSintaPublicationsFn).toHaveBeenCalledWith(
-        expect.objectContaining({ page: 2, pageSize: 25 }),
-      )
-    })
-
-    expect(await screen.findByText('Page 2 Title')).toBeInTheDocument()
+    expect(onPageChange).toHaveBeenCalledOnce()
     expect(onPageChange).toHaveBeenCalledWith(2)
-    expect(screen.getByText(/page 2 of 3/i)).toBeInTheDocument()
-    expect(screen.getByRole('button', { name: /previous/i })).toBeEnabled()
+    expect(mockListAllSintaPublicationsFn).not.toHaveBeenCalled()
   })
 
   it('renders an empty state when no publications match', () => {
@@ -206,53 +223,16 @@ describe('PublicationsPage', () => {
     ).toBeInTheDocument()
   })
 
-  it('shows an inline loading state while a page is being fetched', async () => {
-    const initialPublications = makePublicationsResult(
-      [makePublication({ id: 1, title: 'Page 1 Title' })],
-      { totalCount: 52, page: 1, totalPages: 3 },
+  it('shows an inline loading state while the route is fetching', () => {
+    render(
+      <PublicationsPage
+        initialPublications={makePublicationsResult([])}
+        isLoading
+      />,
     )
-    let resolveNextPage!: (value: ListAllSintaPublicationsResult) => void
-    mockListAllSintaPublicationsFn.mockReturnValue(
-      new Promise<ListAllSintaPublicationsResult>((resolve) => {
-        resolveNextPage = resolve
-      }),
-    )
-
-    render(<PublicationsPage initialPublications={initialPublications} />)
-
-    fireEvent.click(screen.getByRole('button', { name: /next/i }))
 
     expect(screen.getByText(/loading\.\.\./i)).toBeInTheDocument()
-
-    resolveNextPage(
-      makePublicationsResult([makePublication({ id: 26, title: 'Page 2 Title' })], {
-        totalCount: 52,
-        page: 2,
-        totalPages: 3,
-      }),
-    )
-    await waitFor(() => {
-      expect(screen.getByText('Page 2 Title')).toBeInTheDocument()
-    })
-  })
-
-  it('shows an error toast when a page fails to load', async () => {
-    const initialPublications = makePublicationsResult(
-      [makePublication({ id: 1, title: 'Page 1 Title' })],
-      { totalCount: 52, page: 1, totalPages: 3 },
-    )
-    mockListAllSintaPublicationsFn.mockRejectedValue(new Error('Network error'))
-
-    render(<PublicationsPage initialPublications={initialPublications} />)
-
-    fireEvent.click(screen.getByRole('button', { name: /next/i }))
-
-    await waitFor(() => {
-      expect(mockShowErrorToast).toHaveBeenCalledWith(
-        expect.stringMatching(/network error/i),
-        expect.objectContaining({ id: 'publications-load-error' }),
-      )
-    })
+    expect(screen.getByText(/loading publications/i)).toBeInTheDocument()
   })
 
   it('renders the title language toggle with Original selected by default', () => {
@@ -504,32 +484,139 @@ describe('PublicationsPage', () => {
     ).toEqual({})
   })
 
-  it('drops stale department and year params before querying in the route loader', async () => {
+  it('recognizes a canonical URL search and rejects redundant or malformed params', () => {
+    expect(isCanonicalPublicationSearch({ page: '2' }, { page: 2 })).toBe(true)
+    expect(
+      isCanonicalPublicationSearch(
+        { page: '2', department: 'Computer Science' },
+        { page: 2, department: 'Computer Science' },
+      ),
+    ).toBe(true)
+    expect(isCanonicalPublicationSearch({ page: '2' }, { page: undefined })).toBe(
+      false,
+    )
+    expect(isCanonicalPublicationSearch({}, { page: 2 })).toBe(false)
+    expect(
+      isCanonicalPublicationSearch({ page: '2', query: '' }, { page: 2 }),
+    ).toBe(false)
+    expect(
+      isCanonicalPublicationSearch({ page: 'abc' }, { page: undefined }),
+    ).toBe(false)
+    expect(isCanonicalPublicationSearch({ unknown: 'value' }, {})).toBe(false)
+  })
+
+  it('redirects to the canonical URL when the loader drops stale department and year params', async () => {
     mockGetSintaPublicationFilterOptionsFn.mockResolvedValue({
       departments: ['Computer Science'],
       years: [2020],
     })
     mockListAllSintaPublicationsFn.mockResolvedValue(makePublicationsResult([]))
 
-    const loader = (
-      Route as unknown as {
-        loader: (args: {
-          deps: Record<string, unknown>
-        }) => Promise<unknown>
-      }
-    ).loader
-    await loader({
+    const redirect = await runLoaderExpectingRedirect({
       deps: {
         page: 4,
         query: 'graph',
         department: 'Deleted Department',
         year: 1999,
       },
+      location: {
+        search: {
+          page: '4',
+          query: 'graph',
+          department: 'Deleted Department',
+          year: '1999',
+        },
+      },
     })
 
     expect(mockListAllSintaPublicationsFn).toHaveBeenLastCalledWith({
       query: 'graph',
     })
+    expect(redirect.options).toMatchObject({
+      to: '/publications',
+      replace: true,
+      search: { query: 'graph' },
+    })
+  })
+
+  it('redirects to the clamped page when the requested page is past the end', async () => {
+    mockGetSintaPublicationFilterOptionsFn.mockResolvedValue({
+      departments: [],
+      years: [],
+    })
+    mockListAllSintaPublicationsFn.mockResolvedValue(
+      makePublicationsResult([makePublication()], {
+        page: 2,
+        totalCount: 26,
+        totalPages: 2,
+      }),
+    )
+
+    const redirect = await runLoaderExpectingRedirect({
+      deps: { page: 9 },
+      location: { search: { page: '9' } },
+    })
+
+    expect(redirect.options).toMatchObject({
+      to: '/publications',
+      replace: true,
+      search: { page: 2 },
+    })
+  })
+
+  it('rewrites malformed and unknown raw search params to the canonical URL while keeping the title language', async () => {
+    mockGetSintaPublicationFilterOptionsFn.mockResolvedValue({
+      departments: [],
+      years: [],
+    })
+    mockListAllSintaPublicationsFn.mockResolvedValue(makePublicationsResult([]))
+
+    const redirect = await runLoaderExpectingRedirect({
+      deps: { page: 1, titleLanguage: 'english' },
+      location: {
+        search: {
+          page: 'abc',
+          sortBy: 'cited',
+          sortOrder: 'sideways',
+          titleLanguage: 'english',
+          unknown: 'value',
+        },
+      },
+    })
+
+    expect(redirect.options).toMatchObject({
+      to: '/publications',
+      replace: true,
+      search: { titleLanguage: 'english' },
+    })
+  })
+
+  it('keeps the URL when the search is already canonical and fetches once', async () => {
+    mockGetSintaPublicationFilterOptionsFn.mockResolvedValue({
+      departments: ['Computer Science'],
+      years: [2020],
+    })
+    const initialPublications = makePublicationsResult([makePublication()], {
+      page: 2,
+      totalCount: 26,
+      totalPages: 2,
+    })
+    mockListAllSintaPublicationsFn.mockResolvedValue(initialPublications)
+
+    await expect(
+      runLoader({
+        deps: { page: 2, department: 'Computer Science' },
+        location: { search: { page: '2', department: 'Computer Science' } },
+      }),
+    ).resolves.toEqual({
+      initialPublications,
+      filterOptions: {
+        departments: ['Computer Science'],
+        years: [2020],
+      },
+    })
+
+    expect(mockListAllSintaPublicationsFn).toHaveBeenCalledTimes(1)
   })
 
   it('lists every distinct department and year in the filter selects', () => {
@@ -567,21 +654,14 @@ describe('PublicationsPage', () => {
     ).toEqual(['Sort by Author', 'Sort by Year', 'Sort by Department'])
   })
 
-  it('submits the search text and requests the first page', async () => {
-    const initialPublications = makePublicationsResult(
-      [makePublication({ id: 1, title: 'Page 2 Title' })],
-      { totalCount: 30, page: 2, totalPages: 2 },
-    )
-    mockListAllSintaPublicationsFn.mockResolvedValue(
-      makePublicationsResult([makePublication({ id: 2, title: 'Filtered Title' })], {
-        totalCount: 1,
-      }),
-    )
+  it('submits the search text by updating the URL without fetching', () => {
     const onFilterChange = vi.fn()
 
     render(
       <PublicationsPage
-        initialPublications={initialPublications}
+        initialPublications={makePublicationsResult([
+          makePublication({ id: 1, title: 'Page 2 Title' }),
+        ])}
         onFilterChange={onFilterChange}
       />,
     )
@@ -592,30 +672,13 @@ describe('PublicationsPage', () => {
     )
     fireEvent.click(screen.getByRole('button', { name: /^search$/i }))
 
-    await waitFor(() => {
-      expect(mockListAllSintaPublicationsFn).toHaveBeenCalledWith(
-        expect.objectContaining({ query: 'deep learning', page: 1 }),
-      )
-    })
-
-    expect(onFilterChange).toHaveBeenCalledWith({
-      query: 'deep learning',
-      department: null,
-      year: null,
-      sortBy: 'author',
-      sortOrder: 'asc',
-    })
-    expect(await screen.findByText('Filtered Title')).toBeInTheDocument()
+    expect(onFilterChange).toHaveBeenCalledTimes(1)
+    expect(onFilterChange).toHaveBeenCalledWith('query', 'deep learning')
+    expect(mockListAllSintaPublicationsFn).not.toHaveBeenCalled()
   })
 
-  it('applies department, year, sort column, and sort order changes and resets to page 1', async () => {
-    mockListAllSintaPublicationsFn.mockResolvedValue(
-      makePublicationsResult([]),
-    )
-    const initialPublications = makePublicationsResult(
-      [makePublication({ id: 1, title: 'Page 2 Title' })],
-      { totalCount: 30, page: 2, totalPages: 2 },
-    )
+  it('applies department, year, sort column, and sort order changes as URL updates', () => {
+    const onFilterChange = vi.fn()
 
     function StatefulPage() {
       const [filters, setFilters] = useState<PublicationsFilterState>(
@@ -623,13 +686,18 @@ describe('PublicationsPage', () => {
       )
       return (
         <PublicationsPage
-          initialPublications={initialPublications}
+          initialPublications={makePublicationsResult([
+            makePublication({ id: 1, title: 'Page 1 Title' }),
+          ])}
           initialFilterOptions={{
             departments: ['Computer Science', 'Mathematics'],
             years: [2021, 2020],
           }}
           filters={filters}
-          onFilterChange={setFilters}
+          onFilterChange={(key, value) => {
+            setFilters((previous) => ({ ...previous, [key]: value }))
+            onFilterChange(key, value)
+          }}
         />
       )
     }
@@ -640,49 +708,85 @@ describe('PublicationsPage', () => {
       screen.getByRole('combobox', { name: /department/i }),
       { target: { value: 'Computer Science' } },
     )
-    await waitFor(() => {
-      expect(mockListAllSintaPublicationsFn).toHaveBeenLastCalledWith(
-        expect.objectContaining({ department: 'Computer Science', page: 1 }),
-      )
-    })
+    expect(onFilterChange).toHaveBeenLastCalledWith(
+      'department',
+      'Computer Science',
+    )
 
     fireEvent.change(screen.getByRole('combobox', { name: /year/i }), {
       target: { value: '2021' },
     })
-    await waitFor(() => {
-      expect(mockListAllSintaPublicationsFn).toHaveBeenLastCalledWith(
-        expect.objectContaining({
-          department: 'Computer Science',
-          year: 2021,
-          page: 1,
-        }),
-      )
-    })
+    expect(onFilterChange).toHaveBeenLastCalledWith('year', 2021)
 
     fireEvent.change(screen.getByRole('combobox', { name: /sort by/i }), {
       target: { value: 'year' },
     })
-    await waitFor(() => {
-      expect(mockListAllSintaPublicationsFn).toHaveBeenLastCalledWith(
-        expect.objectContaining({ sortBy: 'year', page: 1 }),
-      )
-    })
+    expect(onFilterChange).toHaveBeenLastCalledWith('sortBy', 'year')
 
     fireEvent.change(screen.getByRole('combobox', { name: /sort order/i }), {
       target: { value: 'desc' },
     })
-    await waitFor(() => {
-      expect(mockListAllSintaPublicationsFn).toHaveBeenLastCalledWith(
-        expect.objectContaining({ sortBy: 'year', sortOrder: 'desc', page: 1 }),
-      )
+    expect(onFilterChange).toHaveBeenLastCalledWith('sortOrder', 'desc')
+
+    // The stateful parent applied every change, so none was overwritten.
+    expect(
+      screen.getByRole('combobox', { name: /department/i }),
+    ).toHaveValue('Computer Science')
+    expect(screen.getByRole('combobox', { name: /year/i })).toHaveValue('2021')
+    expect(screen.getByRole('combobox', { name: /sort by/i })).toHaveValue(
+      'year',
+    )
+    expect(screen.getByRole('combobox', { name: /sort order/i })).toHaveValue(
+      'desc',
+    )
+    expect(mockListAllSintaPublicationsFn).not.toHaveBeenCalled()
+  })
+
+  it('composes rapid filter changes from the latest search instead of overwriting', () => {
+    let search: PublicationsSearch = {}
+    search = applyPublicationFilterChange(search, 'department', 'Computer Science')
+    search = applyPublicationFilterChange(search, 'year', 2021)
+
+    expect(search).toEqual({
+      department: 'Computer Science',
+      year: 2021,
     })
   })
 
-  it('clears every filter back to the default view', async () => {
-    mockListAllSintaPublicationsFn.mockResolvedValue(
-      makePublicationsResult([]),
-    )
-    const onFilterChange = vi.fn()
+  it('resets the page on a filter change and omits the default page', () => {
+    expect(
+      applyPublicationFilterChange(
+        { query: 'graph', page: 3 },
+        'department',
+        'Computer Science',
+      ),
+    ).toEqual({ query: 'graph', department: 'Computer Science' })
+
+    expect(withPublicationPage({ query: 'graph' }, 2)).toEqual({
+      query: 'graph',
+      page: 2,
+    })
+    expect(withPublicationPage({ query: 'graph', page: 2 }, 1)).toEqual({
+      query: 'graph',
+    })
+  })
+
+  it('clears every filter while keeping the title language', () => {
+    expect(
+      clearPublicationFilters({
+        titleLanguage: 'english',
+        query: 'deep',
+        department: 'Computer Science',
+        year: 2021,
+        sortBy: 'year',
+        sortOrder: 'desc',
+        page: 3,
+      }),
+    ).toEqual({ titleLanguage: 'english' })
+  })
+
+  it('clears every filter back to the default view', () => {
+    const onClearFilters = vi.fn()
 
     render(
       <PublicationsPage
@@ -694,30 +798,16 @@ describe('PublicationsPage', () => {
           sortBy: 'year',
           sortOrder: 'desc',
         }}
-        onFilterChange={onFilterChange}
+        onClearFilters={onClearFilters}
       />,
     )
 
     fireEvent.click(screen.getByRole('button', { name: /clear filters/i }))
 
-    await waitFor(() => {
-      expect(mockListAllSintaPublicationsFn).toHaveBeenLastCalledWith(
-        expect.objectContaining({
-          query: undefined,
-          department: undefined,
-          year: undefined,
-          sortBy: 'author',
-          sortOrder: 'asc',
-          page: 1,
-        }),
-      )
-    })
-    expect(onFilterChange).toHaveBeenLastCalledWith({
-      query: '',
-      department: null,
-      year: null,
-      sortBy: 'author',
-      sortOrder: 'asc',
-    })
+    expect(onClearFilters).toHaveBeenCalledTimes(1)
+    expect(
+      screen.getByRole('searchbox', { name: /search publications/i }),
+    ).toHaveValue('')
+    expect(mockListAllSintaPublicationsFn).not.toHaveBeenCalled()
   })
 })

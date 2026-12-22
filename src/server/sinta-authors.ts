@@ -1,4 +1,8 @@
 import { createServerFn } from '@tanstack/react-start'
+import {
+  isPublicationSortKey,
+  type PublicationSortKey,
+} from '@/lib/publication-filters'
 import { authMiddleware } from './auth'
 import {
   createDrizzleSintaAuthorsRepository,
@@ -63,17 +67,14 @@ function assertSortOrder(value: unknown): 'asc' | 'desc' | undefined {
 
 function assertPublicationSortBy(
   value: unknown,
-): 'author' | 'year' | 'department' | undefined {
+): PublicationSortKey | undefined {
   if (value === undefined || value === null) return undefined
-  if (typeof value !== 'string') {
-    throw new SintaAuthorsValidationError('sortBy must be a string.')
-  }
-  if (!['author', 'year', 'department'].includes(value)) {
+  if (!isPublicationSortKey(value)) {
     throw new SintaAuthorsValidationError(
       'sortBy must be "author", "year", or "department".',
     )
   }
-  return value as 'author' | 'year' | 'department'
+  return value
 }
 
 export const listSintaAuthorsFn = createServerFn({ method: 'GET' })

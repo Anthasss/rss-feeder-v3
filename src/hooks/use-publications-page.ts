@@ -1,12 +1,10 @@
 import * as React from 'react'
-import { showErrorToast } from '@/components/error-toast'
 import {
   defaultPublicationsFilters,
+  hasActivePublicationsFilters,
   type PublicationsFilterState,
-} from '@/components/publications/publications-filter-bar'
-import { getErrorMessage } from '@/lib/error'
+} from '@/lib/publication-filters'
 import { SINTA_PUBLICATIONS_PAGE_SIZE } from '@/lib/page-sizes'
-import { listAllSintaPublicationsFn } from '@/server/sinta-authors'
 import type {
   ListAllSintaPublicationsResult,
   SintaPublicationFilterOptions,
@@ -30,35 +28,29 @@ export interface UsePublicationsPageOptions {
   initialFilterOptions?: SintaPublicationFilterOptions
   /** Current filters; the URL is the source of truth in the route. */
   filters?: PublicationsFilterState
+  /** Mirrors one filter change into the URL; the route loader does the fetch. */
+  onFilterChange?: <K extends keyof PublicationsFilterState>(
+    key: K,
+    value: PublicationsFilterState[K],
+  ) => void
+  onClearFilters?: () => void
   onPageChange?: (page: number) => void
-  /** Called after a filter change loads successfully, so the URL can update. */
-  onFilterChange?: (filters: PublicationsFilterState) => void
-}
-
-function toListInput(filters: PublicationsFilterState, page: number) {
-  return {
-    query: filters.query || undefined,
-    department: filters.department ?? undefined,
-    year: filters.year ?? undefined,
-    sortBy: filters.sortBy,
-    sortOrder: filters.sortOrder,
-    page,
-    pageSize: SINTA_PUBLICATIONS_PAGE_SIZE,
-  }
 }
 
 /**
- * Manages the SINTA Publications list, filters, and server-side pagination.
- * Filter and page changes are mirrored into the URL through the callbacks so
- * the view can be bookmarked and restored.
+ * Manages the SINTA Publications view state: the loaded page, the filter
+ * options, the search box, and the handlers that mirror user changes into the
+ * URL. Fetching belongs to the route loader, which is keyed on the URL, so a
+ * change is applied exactly once no matter how fast changes arrive.
  */
 export function usePublicationsPage(options: UsePublicationsPageOptions = {}) {
   const {
     initialPublications,
     initialFilterOptions,
     filters = defaultPublicationsFilters(),
-    onPageChange,
     onFilterChange,
+    onClearFilters,
+    onPageChange,
   } = options
 
   const [publications, setPublications] =
@@ -70,8 +62,6 @@ export function usePublicationsPage(options: UsePublicationsPageOptions = {}) {
       initialFilterOptions ?? EMPTY_FILTER_OPTIONS,
     )
   const [searchInput, setSearchInput] = React.useState(filters.query)
-  const [isLoading, setIsLoading] = React.useState(false)
-  const requestSeqRef = React.useRef(0)
 
   // Adopt loader data when the route reloads the page (URL change, refresh).
   React.useEffect(() => {
@@ -91,74 +81,29 @@ export function usePublicationsPage(options: UsePublicationsPageOptions = {}) {
     setSearchInput(filters.query)
   }, [filters.query])
 
-  async function loadPublications(
-    nextFilters: PublicationsFilterState,
-    page: number,
-  ): Promise<boolean> {
-    const requestId = ++requestSeqRef.current
-    setIsLoading(true)
-
-    try {
-      const data = await listAllSintaPublicationsFn({
-        data: toListInput(nextFilters, page),
-      })
-      if (requestId === requestSeqRef.current) {
-        setPublications(data)
-        return true
-      }
-    } catch (error) {
-      if (requestId === requestSeqRef.current) {
-        showErrorToast(
-          getErrorMessage(error, 'Failed to load SINTA publications.'),
-          { id: 'publications-load-error' },
-        )
-      }
-    } finally {
-      if (requestId === requestSeqRef.current) {
-        setIsLoading(false)
-      }
-    }
-    return false
-  }
-
-  async function applyFilters(nextFilters: PublicationsFilterState) {
-    const loaded = await loadPublications(nextFilters, 1)
-    if (loaded) {
-      onFilterChange?.(nextFilters)
-    }
-  }
-
   function handleFilterChange<K extends keyof PublicationsFilterState>(
     key: K,
     value: PublicationsFilterState[K],
   ) {
-    void applyFilters({ ...filters, [key]: value })
+    onFilterChange?.(key, value)
   }
 
   function handleSearchSubmit(event: React.FormEvent<HTMLFormElement>) {
     event.preventDefault()
-    void applyFilters({ ...filters, query: searchInput.trim() })
+    onFilterChange?.('query', searchInput.trim())
   }
 
   function handleClearFilters() {
     setSearchInput('')
-    void applyFilters(defaultPublicationsFilters())
+    onClearFilters?.()
   }
 
-  async function handlePageChange(page: number) {
+  function handlePageChange(page: number) {
     if (page === publications.page) return
-    const loaded = await loadPublications(filters, page)
-    if (loaded) {
-      onPageChange?.(page)
-    }
+    onPageChange?.(page)
   }
 
-  const hasActiveFilters =
-    filters.query !== '' ||
-    filters.department !== null ||
-    filters.year !== null ||
-    filters.sortBy !== 'author' ||
-    filters.sortOrder !== 'asc'
+  const hasActiveFilters = hasActivePublicationsFilters(filters)
 
   return {
     publications,
@@ -166,7 +111,6 @@ export function usePublicationsPage(options: UsePublicationsPageOptions = {}) {
     searchInput,
     setSearchInput,
     filters,
-    isLoading,
     hasActiveFilters,
     handleFilterChange,
     handleSearchSubmit,
