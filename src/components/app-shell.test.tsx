@@ -213,8 +213,8 @@ describe('ThemeProvider & AppShell', () => {
       'Feeds',
       'Articles',
       'Saran',
-      'Topics',
       'SINTA Authors',
+      'Topics',
       'Similarity',
       'History',
     ])
