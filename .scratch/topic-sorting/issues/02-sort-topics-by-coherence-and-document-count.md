@@ -4,7 +4,7 @@
 
 **Blocked by:** 01-shared-topic-sorting-and-number-header
 
-**Status:** ready-for-agent
+**Status:** done
 
 - [ ] First click on `Coherence` sorts descending; second ascending; third restores the default
 - [ ] `Docs` behaves identically for document count
