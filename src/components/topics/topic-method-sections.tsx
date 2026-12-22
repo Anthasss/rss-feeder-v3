@@ -22,26 +22,40 @@ const METHOD_LABELS: Record<TopicMethod, string> = {
   full_llm: 'Full LLM',
 }
 
-type SortDirection = 'asc' | 'desc' | null
+type SortKey = 'topicIndex' | 'coherenceScore' | 'docCount'
+type SortDirection = 'asc' | 'desc'
+type SortState = { key: SortKey; direction: SortDirection } | null
 
-const NEXT_SORT_DIRECTION: Record<'default' | 'asc' | 'desc', SortDirection> = {
-  default: 'asc',
-  asc: 'desc',
-  desc: null,
+// The first click on # sorts ascending, while score columns start highest-first.
+const FIRST_SORT_DIRECTION: Record<SortKey, SortDirection> = {
+  topicIndex: 'asc',
+  coherenceScore: 'desc',
+  docCount: 'desc',
 }
 
-const ARIA_SORT: Record<'default' | 'asc' | 'desc', 'none' | 'ascending' | 'descending'> = {
-  default: 'none',
-  asc: 'ascending',
-  desc: 'descending',
+function nextSortState(current: SortState, key: SortKey): SortState {
+  if (current === null || current.key !== key) {
+    return { key, direction: FIRST_SORT_DIRECTION[key] }
+  }
+  if (current.direction === FIRST_SORT_DIRECTION[key]) {
+    return { key, direction: current.direction === 'asc' ? 'desc' : 'asc' }
+  }
+  return null
 }
 
-function sortTopics(topics: Topic[], direction: SortDirection): Topic[] {
-  if (direction === null) return topics
-  const factor = direction === 'asc' ? 1 : -1
-  return [...topics].sort(
-    (a, b) => (a.topicIndex - b.topicIndex) * factor,
-  )
+function sortTopics(topics: Topic[], sort: SortState): Topic[] {
+  if (sort === null) return topics
+  const factor = sort.direction === 'asc' ? 1 : -1
+  return [...topics].sort((a, b) => {
+    const aValue = a[sort.key]
+    const bValue = b[sort.key]
+    // Missing values always sit last, whichever direction is active.
+    if (aValue === null && bValue === null) return a.topicIndex - b.topicIndex
+    if (aValue === null) return 1
+    if (bValue === null) return -1
+    const difference = (aValue - bValue) * factor
+    return difference !== 0 ? difference : a.topicIndex - b.topicIndex
+  })
 }
 
 function formatCoherence(value: number | null): string {
@@ -52,14 +66,18 @@ function formatDocCount(value: number | null): string {
   return value === null ? '—' : String(value)
 }
 
-function SortableTopicNumberHeader({
-  direction,
+function SortableHeader({
+  label,
+  sortKey,
+  sort,
   onSort,
 }: {
-  direction: SortDirection
-  onSort: () => void
+  label: string
+  sortKey: SortKey
+  sort: SortState
+  onSort: (key: SortKey) => void
 }) {
-  const state = direction ?? 'default'
+  const direction = sort?.key === sortKey ? sort.direction : null
   const SortIcon =
     direction === 'asc'
       ? ArrowUp
@@ -68,16 +86,25 @@ function SortableTopicNumberHeader({
         : ChevronsUpDown
 
   return (
-    <th aria-sort={ARIA_SORT[state]} className="px-3 py-2 font-medium">
+    <th
+      aria-sort={
+        direction === 'asc'
+          ? 'ascending'
+          : direction === 'desc'
+            ? 'descending'
+            : 'none'
+      }
+      className="px-3 py-2 font-medium"
+    >
       <Button
         type="button"
         variant="ghost"
         size="sm"
         className="-ml-2 h-8 px-2 text-xs uppercase tracking-wider"
-        onClick={onSort}
-        aria-label="Sort by #"
+        onClick={() => onSort(sortKey)}
+        aria-label={`Sort by ${label}`}
       >
-        #
+        {label}
         <SortIcon aria-hidden="true" />
       </Button>
     </th>
@@ -85,7 +112,7 @@ function SortableTopicNumberHeader({
 }
 
 export function TopicMethodSections({ topics }: { topics: Topic[] }) {
-  const [sortDirection, setSortDirection] = useState<SortDirection>(null)
+  const [sort, setSort] = useState<SortState>(null)
 
   const topicsByMethod = new Map<TopicMethod, Topic[]>(
     TOPIC_METHOD_ORDER.map((method) => [method, []]),
@@ -94,17 +121,15 @@ export function TopicMethodSections({ topics }: { topics: Topic[] }) {
     topicsByMethod.get(topic.method)?.push(topic)
   }
 
-  const handleSort = () =>
-    setSortDirection(
-      (current) => NEXT_SORT_DIRECTION[current ?? 'default'],
-    )
+  const handleSort = (key: SortKey) =>
+    setSort((current) => nextSortState(current, key))
 
   return (
     <div className="space-y-4">
       {TOPIC_METHOD_ORDER.map((method) => {
         const methodTopics = sortTopics(
           topicsByMethod.get(method) ?? [],
-          sortDirection,
+          sort,
         )
         const label = METHOD_LABELS[method]
 
@@ -135,8 +160,10 @@ export function TopicMethodSections({ topics }: { topics: Topic[] }) {
                     <table className="w-full border-collapse text-left text-sm">
                       <thead>
                         <tr className="border-b border-border bg-muted/50 text-xs uppercase tracking-wider text-muted-foreground">
-                          <SortableTopicNumberHeader
-                            direction={sortDirection}
+                          <SortableHeader
+                            label="#"
+                            sortKey="topicIndex"
+                            sort={sort}
                             onSort={handleSort}
                           />
                           <th className="px-3 py-2 font-medium">Label</th>
@@ -144,8 +171,18 @@ export function TopicMethodSections({ topics }: { topics: Topic[] }) {
                             Interpretation
                           </th>
                           <th className="px-3 py-2 font-medium">Keywords</th>
-                          <th className="px-3 py-2 font-medium">Coherence</th>
-                          <th className="px-3 py-2 font-medium">Docs</th>
+                          <SortableHeader
+                            label="Coherence"
+                            sortKey="coherenceScore"
+                            sort={sort}
+                            onSort={handleSort}
+                          />
+                          <SortableHeader
+                            label="Docs"
+                            sortKey="docCount"
+                            sort={sort}
+                            onSort={handleSort}
+                          />
                         </tr>
                       </thead>
                       <tbody className="divide-y divide-border">
