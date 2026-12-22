@@ -4,7 +4,7 @@
 
 **Blocked by:** None (can start immediately)
 
-**Status:** ready-for-agent
+**Status:** done
 
 - [ ] Clicking `#` in any method section reorders all method sections at once
 - [ ] Clicking cycles ascending -> descending -> default

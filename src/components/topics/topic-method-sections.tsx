@@ -1,5 +1,7 @@
-import { ChevronDown } from 'lucide-react'
+import { useState } from 'react'
+import { ArrowDown, ArrowUp, ArrowUpDown, ChevronDown } from 'lucide-react'
 import { Badge } from '@/components/ui/badge'
+import { Button } from '@/components/ui/button'
 import { Card, CardContent, CardHeader } from '@/components/ui/card'
 import {
   Collapsible,
@@ -15,6 +17,57 @@ const METHOD_LABELS: Record<TopicMethod, string> = {
   full_llm: 'Full LLM',
 }
 
+type SortKey = 'topicIndex' | 'coherenceScore' | 'docCount'
+type SortDirection = 'asc' | 'desc'
+type SortState = { key: SortKey; direction: SortDirection } | null
+
+// The first click on # sorts ascending, while score columns start highest-first.
+const FIRST_SORT_DIRECTION: Record<SortKey, SortDirection> = {
+  topicIndex: 'asc',
+  coherenceScore: 'desc',
+  docCount: 'desc',
+}
+
+// Restoring the default means sorting by # ascending, not the input order.
+const DEFAULT_SORT: SortState = { key: 'topicIndex', direction: 'asc' }
+
+const SORT_ICON: Record<SortDirection, typeof ArrowUp> = {
+  asc: ArrowUp,
+  desc: ArrowDown,
+}
+
+const ARIA_SORT: Record<SortDirection, 'ascending' | 'descending'> = {
+  asc: 'ascending',
+  desc: 'descending',
+}
+
+function nextSortState(current: SortState, key: SortKey): SortState {
+  if (current === null || current.key !== key) {
+    return { key, direction: FIRST_SORT_DIRECTION[key] }
+  }
+  if (current.direction === FIRST_SORT_DIRECTION[key]) {
+    return { key, direction: current.direction === 'asc' ? 'desc' : 'asc' }
+  }
+  return DEFAULT_SORT
+}
+
+const byTopicIndex = (a: Topic, b: Topic) => a.topicIndex - b.topicIndex
+
+function sortTopics(topics: Topic[], sort: SortState): Topic[] {
+  if (sort === null) return topics
+  const factor = sort.direction === 'asc' ? 1 : -1
+  return [...topics].sort((a, b) => {
+    const aValue = a[sort.key]
+    const bValue = b[sort.key]
+    // Missing values always sit last, whichever direction is active.
+    if (aValue === null && bValue === null) return byTopicIndex(a, b)
+    if (aValue === null) return 1
+    if (bValue === null) return -1
+    const difference = (aValue - bValue) * factor
+    return difference !== 0 ? difference : byTopicIndex(a, b)
+  })
+}
+
 function formatCoherence(value: number | null): string {
   return value === null ? '—' : value.toFixed(3)
 }
@@ -23,7 +76,46 @@ function formatDocCount(value: number | null): string {
   return value === null ? '—' : String(value)
 }
 
+type SortControl = {
+  sort: SortState
+  onSort: (key: SortKey) => void
+}
+
+function SortableHeader({
+  label,
+  sortKey,
+  sorting: { sort, onSort },
+}: {
+  label: string
+  sortKey: SortKey
+  sorting: SortControl
+}) {
+  const direction = sort?.key === sortKey ? sort.direction : null
+  const SortIcon = direction === null ? ArrowUpDown : SORT_ICON[direction]
+
+  return (
+    <th
+      aria-sort={direction === null ? 'none' : ARIA_SORT[direction]}
+      className="px-3 py-2 font-medium"
+    >
+      <Button
+        type="button"
+        variant="ghost"
+        size="sm"
+        className="-ml-2 h-8 px-2 text-xs uppercase tracking-wider"
+        onClick={() => onSort(sortKey)}
+        aria-label={`Sort by ${label}`}
+      >
+        {label}
+        <SortIcon aria-hidden="true" />
+      </Button>
+    </th>
+  )
+}
+
 export function TopicMethodSections({ topics }: { topics: Topic[] }) {
+  const [sort, setSort] = useState<SortState>(null)
+
   const topicsByMethod = new Map<TopicMethod, Topic[]>(
     TOPIC_METHOD_ORDER.map((method) => [method, []]),
   )
@@ -31,10 +123,18 @@ export function TopicMethodSections({ topics }: { topics: Topic[] }) {
     topicsByMethod.get(topic.method)?.push(topic)
   }
 
+  const sorting: SortControl = {
+    sort,
+    onSort: (key) => setSort((current) => nextSortState(current, key)),
+  }
+
   return (
     <div className="space-y-4">
       {TOPIC_METHOD_ORDER.map((method) => {
-        const methodTopics = topicsByMethod.get(method) ?? []
+        const methodTopics = sortTopics(
+          topicsByMethod.get(method) ?? [],
+          sort,
+        )
         const label = METHOD_LABELS[method]
 
         return (
@@ -64,14 +164,26 @@ export function TopicMethodSections({ topics }: { topics: Topic[] }) {
                     <table className="w-full border-collapse text-left text-sm">
                       <thead>
                         <tr className="border-b border-border bg-muted/50 text-xs uppercase tracking-wider text-muted-foreground">
-                          <th className="px-3 py-2 font-medium">#</th>
+                          <SortableHeader
+                            label="#"
+                            sortKey="topicIndex"
+                            sorting={sorting}
+                          />
                           <th className="px-3 py-2 font-medium">Label</th>
                           <th className="px-3 py-2 font-medium">
                             Interpretation
                           </th>
                           <th className="px-3 py-2 font-medium">Keywords</th>
-                          <th className="px-3 py-2 font-medium">Coherence</th>
-                          <th className="px-3 py-2 font-medium">Docs</th>
+                          <SortableHeader
+                            label="Coherence"
+                            sortKey="coherenceScore"
+                            sorting={sorting}
+                          />
+                          <SortableHeader
+                            label="Docs"
+                            sortKey="docCount"
+                            sorting={sorting}
+                          />
                         </tr>
                       </thead>
                       <tbody className="divide-y divide-border">
