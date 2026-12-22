@@ -11,6 +11,7 @@ import {
 } from '@/db'
 import type { Topic, TopicMethod, TitleLanguage } from '@/db/schema'
 import { SIMILARITY_RUNS_PAGE_SIZE } from '@/lib/page-sizes'
+import { resolvePublicationTitle } from '@/lib/publication-title'
 
 export interface SimilarityRunSummary {
   id: number
@@ -37,26 +38,6 @@ export interface SimilarityRankingLecturer {
   department: string
   shrunkScore: number
   supportingPublications: SimilaritySupportingPublication[]
-}
-
-export function resolvePublicationTitle(
-  publication: {
-    title: string
-    titleIndonesian: string | null
-    titleEnglish: string | null
-  },
-  titleLanguage: TitleLanguage,
-): string {
-  // Treat null and empty-string translations as missing, like the notebook.
-  const preferred =
-    titleLanguage === 'indonesian'
-      ? publication.titleIndonesian
-      : titleLanguage === 'english'
-        ? publication.titleEnglish
-        : publication.title
-  return preferred !== null && preferred !== undefined && preferred !== ''
-    ? preferred
-    : publication.title
 }
 
 export type SimilarityTopicDetail = Topic & {
