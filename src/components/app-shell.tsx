@@ -25,7 +25,6 @@ import {
   SidebarContent,
   SidebarGroup,
   SidebarGroupContent,
-  SidebarGroupLabel,
   SidebarHeader,
   SidebarInset,
   SidebarMenu,
@@ -56,7 +55,7 @@ function Brand() {
       to="/"
       className="flex items-center gap-2.5 font-semibold tracking-tight text-foreground transition-colors hover:text-primary group-data-[collapsible=icon]:justify-center"
     >
-      <span className="flex h-7 w-7 shrink-0 items-center justify-center bg-primary text-primary-foreground group-data-[collapsible=icon]:h-8 group-data-[collapsible=icon]:w-8">
+      <span className="flex h-7 w-7 shrink-0 items-center justify-center bg-primary text-primary-foreground">
         <Rss className="h-4 w-4" aria-hidden="true" />
       </span>
       <span className="text-sm group-data-[collapsible=icon]:hidden">
@@ -166,7 +165,6 @@ export function AppShell({ children }: { children: React.ReactNode }) {
 
           <SidebarContent>
             <SidebarGroup>
-              <SidebarGroupLabel>Workspace</SidebarGroupLabel>
               <SidebarGroupContent>
                 <nav aria-label="Primary navigation">
                   <SidebarMenu>
@@ -193,7 +191,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
               <ThemeToggle className="size-8" />
               <Button
                 type="button"
-                variant="outline"
+                variant="destructive"
                 size="sm"
                 onClick={handleLogout}
                 disabled={isLoggingOut}
