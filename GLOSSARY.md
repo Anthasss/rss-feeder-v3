@@ -43,3 +43,7 @@ _Avoid_: Researcher, scholar, profile
 **SINTA Publication**:
 A scholarly publication record from the SINTA database linked to a **SINTA Author** via foreign key. Contains bibliographic metadata including the original title, optional Indonesian and English title translations (`title_indonesian`, `title_english`), year, venue, citation count, quartile ranking, source (e.g., Google Scholar), URL, and pagination. Only publications whose SINTA ID matches an existing **SINTA Author** are imported. Stored in the `sinta_publications` table.
 _Avoid_: Paper, article (use **Article** for feed-collected content), document
+
+**Title Language**:
+The language variant of a **SINTA Publication** title shown to a reader: the original title, or its Indonesian or English translation. A translation that is missing or empty falls back to the original title, so a title is always shown.
+_Avoid_: Language filter, locale

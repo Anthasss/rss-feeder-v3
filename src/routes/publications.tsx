@@ -3,6 +3,7 @@ import { createFileRoute } from '@tanstack/react-router'
 
 // NOTE: Components
 import { PublicationsTable } from '@/components/publications/publications-table'
+import { TitleLanguageToggle } from '@/components/publications/title-language-toggle'
 import { PageHeader } from '@/components/page-header'
 import { Card } from '@/components/ui/card'
 
@@ -11,29 +12,45 @@ import { usePublicationsPage } from '@/hooks/use-publications-page'
 
 // NOTE: Libraries, server functions & types
 import { parsePositiveInt } from '@/lib/parse-positive-int'
+import type { TitleLanguage } from '@/lib/publication-title'
 import { listAllSintaPublicationsFn } from '@/server/sinta-authors'
 import type { ListAllSintaPublicationsResult } from '@/server/sinta-authors-core'
 
 export interface PublicationsSearch {
   page?: number
+  titleLanguage?: Exclude<TitleLanguage, 'original'>
+}
+
+function parsePageSearchParam(value: unknown): number | undefined {
+  if (typeof value === 'number') {
+    return Number.isInteger(value) && value > 0 ? value : undefined
+  }
+  if (typeof value === 'string') {
+    return parsePositiveInt(value)
+  }
+  return undefined
+}
+
+function parseTitleLanguageSearchParam(
+  value: unknown,
+): Exclude<TitleLanguage, 'original'> | undefined {
+  return value === 'indonesian' || value === 'english' ? value : undefined
 }
 
 /**
- * Normalizes the Publications page URL search params. Page 1 is the default,
- * so it is represented by an absent `page` param; invalid values are dropped.
+ * Normalizes the Publications page URL search params. Defaults are represented
+ * by absent params: page 1 and the original title language. Invalid values are
+ * dropped so stale links still open a sensible view.
  */
 export function parsePublicationsSearch(
   search: Record<string, unknown>,
 ): PublicationsSearch {
-  const raw = search.page
-  if (typeof raw === 'number') {
-    return Number.isInteger(raw) && raw > 0 ? { page: raw } : {}
-  }
-  if (typeof raw === 'string') {
-    const page = parsePositiveInt(raw)
-    return page === undefined ? {} : { page }
-  }
-  return {}
+  const result: PublicationsSearch = {}
+  const page = parsePageSearchParam(search.page)
+  if (page !== undefined) result.page = page
+  const titleLanguage = parseTitleLanguageSearchParam(search.titleLanguage)
+  if (titleLanguage !== undefined) result.titleLanguage = titleLanguage
+  return result
 }
 
 export const Route = createFileRoute('/publications')({
@@ -51,13 +68,24 @@ export const Route = createFileRoute('/publications')({
 
 function PublicationsRouteComponent() {
   const { initialPublications } = Route.useLoaderData()
+  const search = Route.useSearch()
   const navigate = Route.useNavigate()
 
   return (
     <PublicationsPage
       initialPublications={initialPublications}
+      titleLanguage={search.titleLanguage ?? 'original'}
       onPageChange={(page) => {
-        void navigate({ search: page <= 1 ? {} : { page } })
+        void navigate({ search: { ...search, page: page <= 1 ? undefined : page } })
+      }}
+      onTitleLanguageChange={(titleLanguage) => {
+        void navigate({
+          search: {
+            ...search,
+            titleLanguage:
+              titleLanguage === 'original' ? undefined : titleLanguage,
+          },
+        })
       }}
     />
   )
@@ -65,12 +93,16 @@ function PublicationsRouteComponent() {
 
 export interface PublicationsPageProps {
   initialPublications?: ListAllSintaPublicationsResult
+  titleLanguage?: TitleLanguage
   onPageChange?: (page: number) => void
+  onTitleLanguageChange?: (titleLanguage: TitleLanguage) => void
 }
 
 export function PublicationsPage({
   initialPublications,
+  titleLanguage = 'original',
   onPageChange,
+  onTitleLanguageChange,
 }: PublicationsPageProps) {
   const { publications, isLoading, handlePageChange } = usePublicationsPage(
     initialPublications,
@@ -94,10 +126,20 @@ export function PublicationsPage({
         )}
       </PageHeader>
 
+      {/* NOTE: Display controls: title language only changes how rows render */}
+      <div className="flex flex-wrap items-center gap-2">
+        <span className="text-sm text-muted-foreground">Title language</span>
+        <TitleLanguageToggle
+          value={titleLanguage}
+          onChange={(next) => onTitleLanguageChange?.(next)}
+        />
+      </div>
+
       {/* NOTE: Publications table in the main content area */}
       <Card>
         <PublicationsTable
           publications={publications}
+          titleLanguage={titleLanguage}
           isLoading={isLoading}
           onPageChange={handlePageChange}
         />

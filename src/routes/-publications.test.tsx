@@ -1,4 +1,5 @@
 import '@testing-library/jest-dom/vitest'
+import { useState } from 'react'
 import {
   cleanup,
   fireEvent,
@@ -7,6 +8,7 @@ import {
   waitFor,
 } from '@testing-library/react'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import type { TitleLanguage } from '@/lib/publication-title'
 import type {
   ListAllSintaPublicationsResult,
   SintaPublication,
@@ -242,6 +244,36 @@ describe('PublicationsPage', () => {
     })
   })
 
+  it('renders the title language toggle with Original selected by default', () => {
+    const initialPublications = makePublicationsResult([
+      makePublication({
+        id: 1,
+        title: 'Original Title',
+        titleIndonesian: 'Judul Indonesia',
+        titleEnglish: 'English Title',
+      }),
+    ])
+
+    render(<PublicationsPage initialPublications={initialPublications} />)
+
+    expect(
+      screen.getByRole('radiogroup', { name: /title language/i }),
+    ).toBeInTheDocument()
+    expect(screen.getByRole('radio', { name: 'Original' })).toHaveAttribute(
+      'aria-checked',
+      'true',
+    )
+    expect(screen.getByRole('radio', { name: 'Indonesian' })).toHaveAttribute(
+      'aria-checked',
+      'false',
+    )
+    expect(screen.getByRole('radio', { name: 'English' })).toHaveAttribute(
+      'aria-checked',
+      'false',
+    )
+    expect(screen.getByText('Original Title')).toBeInTheDocument()
+  })
+
   it('parses the page search param and drops invalid values', () => {
     expect(parsePublicationsSearch({})).toEqual({})
     expect(parsePublicationsSearch({ page: 3 })).toEqual({ page: 3 })
@@ -250,5 +282,96 @@ describe('PublicationsPage', () => {
     expect(parsePublicationsSearch({ page: 0 })).toEqual({})
     expect(parsePublicationsSearch({ page: -1 })).toEqual({})
     expect(parsePublicationsSearch({ page: 1.5 })).toEqual({})
+  })
+
+  it('switches every title to the chosen language without refetching', () => {
+    const initialPublications = makePublicationsResult([
+      makePublication({
+        id: 1,
+        title: 'Original Title',
+        titleIndonesian: 'Judul Indonesia',
+        titleEnglish: 'English Title',
+      }),
+      makePublication({
+        id: 2,
+        title: 'Second Original',
+        titleIndonesian: 'Judul Kedua',
+        titleEnglish: 'Second English',
+      }),
+    ])
+    const onTitleLanguageChange = vi.fn()
+
+    function StatefulPage() {
+      const [titleLanguage, setTitleLanguage] =
+        useState<TitleLanguage>('original')
+      return (
+        <PublicationsPage
+          initialPublications={initialPublications}
+          titleLanguage={titleLanguage}
+          onTitleLanguageChange={(next) => {
+            setTitleLanguage(next)
+            onTitleLanguageChange(next)
+          }}
+        />
+      )
+    }
+
+    render(<StatefulPage />)
+
+    fireEvent.click(screen.getByRole('radio', { name: 'Indonesian' }))
+
+    expect(screen.getByText('Judul Indonesia')).toBeInTheDocument()
+    expect(screen.getByText('Judul Kedua')).toBeInTheDocument()
+    expect(screen.queryByText('Original Title')).not.toBeInTheDocument()
+    expect(onTitleLanguageChange).toHaveBeenCalledWith('indonesian')
+
+    fireEvent.click(screen.getByRole('radio', { name: 'English' }))
+
+    expect(screen.getByText('English Title')).toBeInTheDocument()
+    expect(screen.getByText('Second English')).toBeInTheDocument()
+    expect(onTitleLanguageChange).toHaveBeenLastCalledWith('english')
+    expect(mockListAllSintaPublicationsFn).not.toHaveBeenCalled()
+  })
+
+  it('falls back to the original title when the selected translation is missing or empty', () => {
+    const initialPublications = makePublicationsResult([
+      makePublication({
+        id: 1,
+        title: 'No Indonesian Title',
+        titleIndonesian: null,
+        titleEnglish: 'English Title',
+      }),
+      makePublication({
+        id: 2,
+        title: 'Empty English Title',
+        titleIndonesian: 'Judul Ada',
+        titleEnglish: '',
+      }),
+    ])
+
+    render(
+      <PublicationsPage
+        initialPublications={initialPublications}
+        titleLanguage="english"
+      />,
+    )
+
+    expect(screen.getByText('English Title')).toBeInTheDocument()
+    expect(screen.getByText('Empty English Title')).toBeInTheDocument()
+    expect(screen.getByRole('radio', { name: 'English' })).toHaveAttribute(
+      'aria-checked',
+      'true',
+    )
+  })
+
+  it('parses the title language search param and drops invalid values', () => {
+    expect(parsePublicationsSearch({ titleLanguage: 'indonesian' })).toEqual({
+      titleLanguage: 'indonesian',
+    })
+    expect(
+      parsePublicationsSearch({ titleLanguage: 'english', page: 2 }),
+    ).toEqual({ titleLanguage: 'english', page: 2 })
+    expect(parsePublicationsSearch({ titleLanguage: 'original' })).toEqual({})
+    expect(parsePublicationsSearch({ titleLanguage: 'klingon' })).toEqual({})
   })
 })
