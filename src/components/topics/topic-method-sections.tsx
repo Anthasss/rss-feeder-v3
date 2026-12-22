@@ -1,10 +1,5 @@
 import { useState } from 'react'
-import {
-  ArrowDown,
-  ArrowUp,
-  ChevronDown,
-  ChevronsUpDown,
-} from 'lucide-react'
+import { ArrowDown, ArrowUp, ArrowUpDown, ChevronDown } from 'lucide-react'
 import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
 import { Card, CardContent, CardHeader } from '@/components/ui/card'
@@ -33,6 +28,19 @@ const FIRST_SORT_DIRECTION: Record<SortKey, SortDirection> = {
   docCount: 'desc',
 }
 
+// Restoring the default means sorting by # ascending, not the input order.
+const DEFAULT_SORT: SortState = { key: 'topicIndex', direction: 'asc' }
+
+const SORT_ICON: Record<SortDirection, typeof ArrowUp> = {
+  asc: ArrowUp,
+  desc: ArrowDown,
+}
+
+const ARIA_SORT: Record<SortDirection, 'ascending' | 'descending'> = {
+  asc: 'ascending',
+  desc: 'descending',
+}
+
 function nextSortState(current: SortState, key: SortKey): SortState {
   if (current === null || current.key !== key) {
     return { key, direction: FIRST_SORT_DIRECTION[key] }
@@ -40,8 +48,10 @@ function nextSortState(current: SortState, key: SortKey): SortState {
   if (current.direction === FIRST_SORT_DIRECTION[key]) {
     return { key, direction: current.direction === 'asc' ? 'desc' : 'asc' }
   }
-  return null
+  return DEFAULT_SORT
 }
+
+const byTopicIndex = (a: Topic, b: Topic) => a.topicIndex - b.topicIndex
 
 function sortTopics(topics: Topic[], sort: SortState): Topic[] {
   if (sort === null) return topics
@@ -50,11 +60,11 @@ function sortTopics(topics: Topic[], sort: SortState): Topic[] {
     const aValue = a[sort.key]
     const bValue = b[sort.key]
     // Missing values always sit last, whichever direction is active.
-    if (aValue === null && bValue === null) return a.topicIndex - b.topicIndex
+    if (aValue === null && bValue === null) return byTopicIndex(a, b)
     if (aValue === null) return 1
     if (bValue === null) return -1
     const difference = (aValue - bValue) * factor
-    return difference !== 0 ? difference : a.topicIndex - b.topicIndex
+    return difference !== 0 ? difference : byTopicIndex(a, b)
   })
 }
 
@@ -66,34 +76,26 @@ function formatDocCount(value: number | null): string {
   return value === null ? '—' : String(value)
 }
 
+type SortControl = {
+  sort: SortState
+  onSort: (key: SortKey) => void
+}
+
 function SortableHeader({
   label,
   sortKey,
-  sort,
-  onSort,
+  sorting: { sort, onSort },
 }: {
   label: string
   sortKey: SortKey
-  sort: SortState
-  onSort: (key: SortKey) => void
+  sorting: SortControl
 }) {
   const direction = sort?.key === sortKey ? sort.direction : null
-  const SortIcon =
-    direction === 'asc'
-      ? ArrowUp
-      : direction === 'desc'
-        ? ArrowDown
-        : ChevronsUpDown
+  const SortIcon = direction === null ? ArrowUpDown : SORT_ICON[direction]
 
   return (
     <th
-      aria-sort={
-        direction === 'asc'
-          ? 'ascending'
-          : direction === 'desc'
-            ? 'descending'
-            : 'none'
-      }
+      aria-sort={direction === null ? 'none' : ARIA_SORT[direction]}
       className="px-3 py-2 font-medium"
     >
       <Button
@@ -121,8 +123,10 @@ export function TopicMethodSections({ topics }: { topics: Topic[] }) {
     topicsByMethod.get(topic.method)?.push(topic)
   }
 
-  const handleSort = (key: SortKey) =>
-    setSort((current) => nextSortState(current, key))
+  const sorting: SortControl = {
+    sort,
+    onSort: (key) => setSort((current) => nextSortState(current, key)),
+  }
 
   return (
     <div className="space-y-4">
@@ -163,8 +167,7 @@ export function TopicMethodSections({ topics }: { topics: Topic[] }) {
                           <SortableHeader
                             label="#"
                             sortKey="topicIndex"
-                            sort={sort}
-                            onSort={handleSort}
+                            sorting={sorting}
                           />
                           <th className="px-3 py-2 font-medium">Label</th>
                           <th className="px-3 py-2 font-medium">
@@ -174,14 +177,12 @@ export function TopicMethodSections({ topics }: { topics: Topic[] }) {
                           <SortableHeader
                             label="Coherence"
                             sortKey="coherenceScore"
-                            sort={sort}
-                            onSort={handleSort}
+                            sorting={sorting}
                           />
                           <SortableHeader
                             label="Docs"
                             sortKey="docCount"
-                            sort={sort}
-                            onSort={handleSort}
+                            sorting={sorting}
                           />
                         </tr>
                       </thead>
