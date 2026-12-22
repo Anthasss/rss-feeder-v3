@@ -42,8 +42,10 @@ function parsePositiveIntSearchParam(value: unknown): number | undefined {
   if (typeof value === 'number') {
     return Number.isInteger(value) && value > 0 ? value : undefined
   }
-  if (typeof value === 'string') {
-    return parsePositiveInt(value)
+  // NOTE: Require a bare integer so partially numeric values like "2abc" or
+  // "2.5" are treated as malformed instead of being truncated.
+  if (typeof value === 'string' && /^\d+$/.test(value.trim())) {
+    return parsePositiveInt(value.trim())
   }
   return undefined
 }
@@ -75,28 +77,56 @@ function parseSortOrderSearchParam(
 /**
  * Normalizes the Publications page URL search params. Defaults are represented
  * by absent params: page 1, original title language, no search text, no
- * department or year, sorted by author ascending. Invalid values are dropped
- * so stale links still open a sensible view.
+ * department or year, sorted by author ascending. Invalid values are returned
+ * as explicit `undefined`: the router merges this result over the raw URL
+ * search, so an omitted key would otherwise survive with its invalid value and
+ * reach the loader or the page controls.
  */
 export function parsePublicationsSearch(
   search: Record<string, unknown>,
 ): PublicationsSearch {
-  const result: PublicationsSearch = {}
-  const page = parsePositiveIntSearchParam(search.page)
-  if (page !== undefined) result.page = page
-  const titleLanguage = parseTitleLanguageSearchParam(search.titleLanguage)
-  if (titleLanguage !== undefined) result.titleLanguage = titleLanguage
-  const query = parseStringSearchParam(search.query)
-  if (query !== undefined) result.query = query
-  const department = parseStringSearchParam(search.department)
-  if (department !== undefined) result.department = department
-  const year = parsePositiveIntSearchParam(search.year)
-  if (year !== undefined) result.year = year
-  const sortBy = parseSortBySearchParam(search.sortBy)
-  if (sortBy !== undefined) result.sortBy = sortBy
-  const sortOrder = parseSortOrderSearchParam(search.sortOrder)
-  if (sortOrder !== undefined) result.sortOrder = sortOrder
-  return result
+  return {
+    page: parsePositiveIntSearchParam(search.page),
+    titleLanguage: parseTitleLanguageSearchParam(search.titleLanguage),
+    query: parseStringSearchParam(search.query),
+    department: parseStringSearchParam(search.department),
+    year: parsePositiveIntSearchParam(search.year),
+    sortBy: parseSortBySearchParam(search.sortBy),
+    sortOrder: parseSortOrderSearchParam(search.sortOrder),
+  }
+}
+
+/**
+ * Drops department and year filters that no longer exist in the data (for
+ * example a department that was deleted after the link was shared), so a stale
+ * URL opens the default view instead of a confusing empty list. When a filter
+ * is dropped the page is reset too, because the result set changed underneath
+ * the requested page.
+ */
+export function normalizePublicationsSearch(
+  search: PublicationsSearch,
+  filterOptions: SintaPublicationFilterOptions,
+): PublicationsSearch {
+  const normalized: PublicationsSearch = { ...search }
+  let droppedFilter = false
+  if (
+    normalized.department !== undefined &&
+    !filterOptions.departments.includes(normalized.department)
+  ) {
+    delete normalized.department
+    droppedFilter = true
+  }
+  if (
+    normalized.year !== undefined &&
+    !filterOptions.years.includes(normalized.year)
+  ) {
+    delete normalized.year
+    droppedFilter = true
+  }
+  if (droppedFilter) {
+    delete normalized.page
+  }
+  return normalized
 }
 
 /**
@@ -140,10 +170,19 @@ export const Route = createFileRoute('/publications')({
     sortOrder: search.sortOrder,
   }),
   loader: async ({ deps }) => {
-    const [initialPublications, filterOptions] = await Promise.all([
+    const [listedPublications, filterOptions] = await Promise.all([
       listAllSintaPublicationsFn({ data: deps }),
       getSintaPublicationFilterOptionsFn(),
     ])
+    // NOTE: Re-query only when the URL carried stale department/year values,
+    // keeping the common path parallel.
+    const normalizedSearch = normalizePublicationsSearch(deps, filterOptions)
+    const isStale =
+      normalizedSearch.department !== deps.department ||
+      normalizedSearch.year !== deps.year
+    const initialPublications = isStale
+      ? await listAllSintaPublicationsFn({ data: normalizedSearch })
+      : listedPublications
     return { initialPublications, filterOptions }
   },
   component: PublicationsRouteComponent,
@@ -159,7 +198,9 @@ function PublicationsRouteComponent() {
       initialPublications={initialPublications}
       initialFilterOptions={filterOptions}
       titleLanguage={search.titleLanguage ?? 'original'}
-      filters={publicationsFiltersFromSearch(search)}
+      filters={publicationsFiltersFromSearch(
+        normalizePublicationsSearch(search, filterOptions),
+      )}
       onFilterChange={(filters) => {
         void navigate({
           search: {

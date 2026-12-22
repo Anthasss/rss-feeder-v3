@@ -4,11 +4,11 @@
 
 **Blocked by:** 01 (shared helper), 02 (the page it toggles)
 
-**Status:** ready-for-agent
+**Status:** done
 
-- [ ] The shadcn toggle-group component is installed and renders the three Title Language options
-- [ ] The selected language is validated from the URL, defaults to Original, and updates the URL when changed
-- [ ] Every row title is resolved with the shared helper; null or empty translations fall back to the original title
-- [ ] Toggling language causes no server request
-- [ ] `GLOSSARY.md` gains a **Title Language** entry (no implementation details)
-- [ ] Route tests cover switching the toggle and the fallback for an untranslated publication
+- [x] The shadcn toggle-group component is installed and renders the three Title Language options
+- [x] The selected language is validated from the URL, defaults to Original, and updates the URL when changed
+- [x] Every row title is resolved with the shared helper; null or empty translations fall back to the original title
+- [x] Toggling language causes no server request
+- [x] `GLOSSARY.md` gains a **Title Language** entry (no implementation details)
+- [x] Route tests cover switching the toggle and the fallback for an untranslated publication

@@ -38,7 +38,12 @@ import {
   defaultPublicationsFilters,
   type PublicationsFilterState,
 } from '@/components/publications/publications-filter-bar'
-import { PublicationsPage, parsePublicationsSearch } from './publications'
+import {
+  PublicationsPage,
+  normalizePublicationsSearch,
+  parsePublicationsSearch,
+  Route,
+} from './publications'
 
 function makePublication(
   overrides: Partial<SintaPublication> = {},
@@ -285,6 +290,9 @@ describe('PublicationsPage', () => {
     expect(parsePublicationsSearch({ page: 3 })).toEqual({ page: 3 })
     expect(parsePublicationsSearch({ page: '2' })).toEqual({ page: 2 })
     expect(parsePublicationsSearch({ page: 'abc' })).toEqual({})
+    expect(parsePublicationsSearch({ page: '2abc' })).toEqual({})
+    expect(parsePublicationsSearch({ page: '2.5' })).toEqual({})
+    expect(parsePublicationsSearch({ page: '' })).toEqual({})
     expect(parsePublicationsSearch({ page: 0 })).toEqual({})
     expect(parsePublicationsSearch({ page: -1 })).toEqual({})
     expect(parsePublicationsSearch({ page: 1.5 })).toEqual({})
@@ -393,6 +401,8 @@ describe('PublicationsPage', () => {
     expect(parsePublicationsSearch({ year: '2021' })).toEqual({ year: 2021 })
     expect(parsePublicationsSearch({ year: 2021 })).toEqual({ year: 2021 })
     expect(parsePublicationsSearch({ year: 'abc' })).toEqual({})
+    expect(parsePublicationsSearch({ year: '2020abc' })).toEqual({})
+    expect(parsePublicationsSearch({ year: '-2020' })).toEqual({})
     expect(parsePublicationsSearch({ year: 0 })).toEqual({})
     expect(parsePublicationsSearch({ sortBy: 'year' })).toEqual({
       sortBy: 'year',
@@ -425,6 +435,100 @@ describe('PublicationsPage', () => {
       year: 2020,
       sortBy: 'department',
       sortOrder: 'desc',
+    })
+  })
+
+  it('overrides invalid raw URL values before they reach the loader', () => {
+    // The router merges the raw search with the validateSearch result, so
+    // invalid values must be returned as explicit undefined to be dropped.
+    const rawSearch = {
+      page: '-5',
+      year: 'abc',
+      titleLanguage: 'klingon',
+      sortBy: 'cited',
+      sortOrder: 'sideways',
+      query: '',
+      department: '   ',
+    }
+
+    expect({ ...rawSearch, ...parsePublicationsSearch(rawSearch) }).toStrictEqual({
+      page: undefined,
+      year: undefined,
+      titleLanguage: undefined,
+      sortBy: undefined,
+      sortOrder: undefined,
+      query: undefined,
+      department: undefined,
+    })
+  })
+
+  it('normalizes stale department and year params against the available options', () => {
+    const filterOptions = {
+      departments: ['Computer Science'],
+      years: [2020],
+    }
+
+    // Dropping a stale filter also resets the page: the result set changed.
+    expect(
+      normalizePublicationsSearch(
+        {
+          department: 'Deleted Department',
+          year: 1999,
+          query: 'graph',
+          page: 2,
+        },
+        filterOptions,
+      ),
+    ).toEqual({ query: 'graph' })
+
+    expect(
+      normalizePublicationsSearch(
+        {
+          department: 'Computer Science',
+          year: 2020,
+          sortBy: 'year',
+        },
+        filterOptions,
+      ),
+    ).toEqual({
+      department: 'Computer Science',
+      year: 2020,
+      sortBy: 'year',
+    })
+
+    expect(
+      normalizePublicationsSearch({ department: 'Anything' }, {
+        departments: [],
+        years: [],
+      }),
+    ).toEqual({})
+  })
+
+  it('drops stale department and year params before querying in the route loader', async () => {
+    mockGetSintaPublicationFilterOptionsFn.mockResolvedValue({
+      departments: ['Computer Science'],
+      years: [2020],
+    })
+    mockListAllSintaPublicationsFn.mockResolvedValue(makePublicationsResult([]))
+
+    const loader = (
+      Route as unknown as {
+        loader: (args: {
+          deps: Record<string, unknown>
+        }) => Promise<unknown>
+      }
+    ).loader
+    await loader({
+      deps: {
+        page: 4,
+        query: 'graph',
+        department: 'Deleted Department',
+        year: 1999,
+      },
+    })
+
+    expect(mockListAllSintaPublicationsFn).toHaveBeenLastCalledWith({
+      query: 'graph',
     })
   })
 

@@ -842,7 +842,9 @@ export interface ListAllSintaPublicationsResult {
 }
 
 /**
- * Returns every SINTA publication paginated, ordered by author name.
+ * Returns every SINTA publication paginated, ordered by author name. A page
+ * past the end (stale URL, deleted records) is clamped to the last page so the
+ * caller always gets a sensible view instead of an empty table.
  */
 export async function listAllSintaPublications(
   input: ListAllSintaPublicationsInput,
@@ -859,22 +861,29 @@ export async function listAllSintaPublications(
   const sortBy = input.sortBy ?? 'author'
   const sortOrder = input.sortOrder ?? 'asc'
 
-  const { items, totalCount } = await deps.repo.listPublications({
-    query,
-    department,
-    year,
-    sortBy,
-    sortOrder,
-    limit: pageSize,
-    offset: (page - 1) * pageSize,
-  })
+  const listPage = (requestedPage: number) =>
+    deps.repo.listPublications({
+      query,
+      department,
+      year,
+      sortBy,
+      sortOrder,
+      limit: pageSize,
+      offset: (requestedPage - 1) * pageSize,
+    })
+
+  const firstResult = await listPage(page)
+  const totalPages = Math.ceil(firstResult.totalCount / pageSize)
+  const effectivePage = totalPages === 0 ? 1 : Math.min(page, totalPages)
+  const { items, totalCount } =
+    effectivePage === page ? firstResult : await listPage(effectivePage)
 
   return {
     items,
     totalCount,
-    page,
+    page: effectivePage,
     pageSize,
-    totalPages: Math.ceil(totalCount / pageSize),
+    totalPages,
   }
 }
 
