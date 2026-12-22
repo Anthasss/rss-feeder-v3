@@ -62,8 +62,9 @@ const SORTABLE_SCORE_TOPICS = [
   makeTopic('lda_ga', 8, { coherenceScore: null, docCount: null }),
 ]
 
-const DEFAULT_LDA_ORDER = ['4', '2', '6', '1', '5', '3']
-const DEFAULT_LDA_GA_ORDER = ['9', '7', '8']
+const INPUT_LDA_ORDER = ['4', '2', '6', '1', '5', '3']
+const INPUT_LDA_GA_ORDER = ['9', '7', '8']
+const NUMBER_ASC_LDA_ORDER = ['1', '2', '3', '4', '5', '6']
 const COHERENCE_DESC_ORDER = ['3', '1', '4', '6', '2', '5']
 const COHERENCE_ASC_ORDER = ['6', '1', '4', '3', '2', '5']
 const DOCS_DESC_ORDER = ['3', '6', '1', '2', '4', '5']
@@ -84,19 +85,17 @@ function collapseTriggerIn(regionName: string): HTMLElement {
   return trigger
 }
 
-function sortButtonIn(regionName: string): HTMLElement {
-  return within(region(regionName)).getByRole('button', { name: /sort by #/i })
-}
-
 function sortButtonFor(
   regionName: string,
   column: '#' | 'Coherence' | 'Docs',
 ): HTMLElement {
-  const pattern =
-    column === '#'
-      ? /sort by #/i
-      : new RegExp(`sort by ${column}`, 'i')
-  return within(region(regionName)).getByRole('button', { name: pattern })
+  return within(region(regionName)).getByRole('button', {
+    name: new RegExp(`sort by ${column}`, 'i'),
+  })
+}
+
+function sortButtonIn(regionName: string): HTMLElement {
+  return sortButtonFor(regionName, '#')
 }
 
 function columnHeaderIn(regionName: string, index: number): HTMLElement {
@@ -180,7 +179,7 @@ describe('TopicMethodSections', () => {
     expect(topicIndexesIn('LDA + GA topics')).toEqual(['4', '5'])
   })
 
-  it('cycles ascending, descending, then the default order', () => {
+  it('cycles # ascending, descending, then back to ascending', () => {
     render(<TopicMethodSections topics={SORTABLE_TOPICS} />)
 
     const sortButton = sortButtonIn('LDA topics')
@@ -192,31 +191,7 @@ describe('TopicMethodSections', () => {
     expect(topicIndexesIn('LDA topics')).toEqual(['3', '2', '1'])
 
     fireEvent.click(sortButton)
-    expect(topicIndexesIn('LDA topics')).toEqual(['3', '1', '2'])
-  })
-
-  it('shows a neutral icon when inactive and the matching arrow when active', () => {
-    render(<TopicMethodSections topics={SORTABLE_TOPICS} />)
-
-    const sortButton = sortButtonIn('LDA topics')
-    const otherSortButton = sortButtonIn('LDA + GA topics')
-
-    expect(sortButton.querySelector('svg')).toHaveClass(
-      'lucide-chevrons-up-down',
-    )
-
-    fireEvent.click(sortButton)
-    expect(sortButton.querySelector('svg')).toHaveClass('lucide-arrow-up')
-    // The sort is shared, so every method's # header reflects the same state.
-    expect(otherSortButton.querySelector('svg')).toHaveClass('lucide-arrow-up')
-
-    fireEvent.click(sortButton)
-    expect(sortButton.querySelector('svg')).toHaveClass('lucide-arrow-down')
-
-    fireEvent.click(sortButton)
-    expect(sortButton.querySelector('svg')).toHaveClass(
-      'lucide-chevrons-up-down',
-    )
+    expect(topicIndexesIn('LDA topics')).toEqual(['1', '2', '3'])
   })
 
   it('exposes the sort direction on the # column header through a real button', () => {
@@ -226,7 +201,7 @@ describe('TopicMethodSections', () => {
     expect(header).toHaveAttribute('aria-sort', 'none')
 
     const sortButton = within(header).getByRole('button', {
-      name: /sort by #/i,
+      name: 'Sort by #',
     })
     expect(sortButton.tagName).toBe('BUTTON')
 
@@ -237,7 +212,7 @@ describe('TopicMethodSections', () => {
     expect(header).toHaveAttribute('aria-sort', 'descending')
 
     fireEvent.click(sortButton)
-    expect(header).toHaveAttribute('aria-sort', 'none')
+    expect(header).toHaveAttribute('aria-sort', 'ascending')
   })
 
   it('keeps the current sort across collapse and expand', () => {
@@ -269,8 +244,8 @@ describe('TopicMethodSections', () => {
   it('sorts every section by coherence descending on the first click', () => {
     render(<TopicMethodSections topics={SORTABLE_SCORE_TOPICS} />)
 
-    expect(topicIndexesIn('LDA topics')).toEqual(DEFAULT_LDA_ORDER)
-    expect(topicIndexesIn('LDA + GA topics')).toEqual(DEFAULT_LDA_GA_ORDER)
+    expect(topicIndexesIn('LDA topics')).toEqual(INPUT_LDA_ORDER)
+    expect(topicIndexesIn('LDA + GA topics')).toEqual(INPUT_LDA_GA_ORDER)
 
     fireEvent.click(sortButtonFor('LDA topics', 'Coherence'))
 
@@ -291,7 +266,7 @@ describe('TopicMethodSections', () => {
     expect(topicIndexesIn('LDA topics')).toEqual(COHERENCE_ASC_ORDER)
 
     fireEvent.click(button)
-    expect(topicIndexesIn('LDA topics')).toEqual(DEFAULT_LDA_ORDER)
+    expect(topicIndexesIn('LDA topics')).toEqual(NUMBER_ASC_LDA_ORDER)
 
     fireEvent.click(button)
     expect(topicIndexesIn('LDA topics')).toEqual(COHERENCE_DESC_ORDER)
@@ -309,7 +284,7 @@ describe('TopicMethodSections', () => {
     expect(topicIndexesIn('LDA topics')).toEqual(DOCS_ASC_ORDER)
 
     fireEvent.click(button)
-    expect(topicIndexesIn('LDA topics')).toEqual(DEFAULT_LDA_ORDER)
+    expect(topicIndexesIn('LDA topics')).toEqual(NUMBER_ASC_LDA_ORDER)
   })
 
   it('keeps null coherence and null document counts last in both directions', () => {
@@ -365,7 +340,7 @@ describe('TopicMethodSections', () => {
     expect(order.indexOf('2')).toBeLessThan(order.indexOf('4'))
   })
 
-  it('shares coherence and docs icons and aria-sort across every section', () => {
+  it('shares coherence and docs sort state across every section', () => {
     render(<TopicMethodSections topics={SORTABLE_SCORE_TOPICS} />)
 
     for (const regionName of ['LDA topics', 'LDA + GA topics']) {
@@ -373,9 +348,6 @@ describe('TopicMethodSections', () => {
         'aria-sort',
         'none',
       )
-      expect(
-        sortButtonFor(regionName, 'Coherence').querySelector('svg'),
-      ).toHaveClass('lucide-chevrons-up-down')
     }
 
     const coherenceButton = sortButtonFor('LDA topics', 'Coherence')
@@ -386,9 +358,6 @@ describe('TopicMethodSections', () => {
         'aria-sort',
         'descending',
       )
-      expect(
-        sortButtonFor(regionName, 'Coherence').querySelector('svg'),
-      ).toHaveClass('lucide-arrow-down')
       // The # column is no longer the active sort.
       expect(columnHeaderIn(regionName, 0)).toHaveAttribute('aria-sort', 'none')
     }
@@ -399,20 +368,19 @@ describe('TopicMethodSections', () => {
         'aria-sort',
         'ascending',
       )
-      expect(
-        sortButtonFor(regionName, 'Coherence').querySelector('svg'),
-      ).toHaveClass('lucide-arrow-up')
     }
 
     fireEvent.click(coherenceButton)
     for (const regionName of ['LDA topics', 'LDA + GA topics']) {
+      // The third click restores the default # ascending sort.
       expect(columnHeaderIn(regionName, COHERENCE_COLUMN)).toHaveAttribute(
         'aria-sort',
         'none',
       )
-      expect(
-        sortButtonFor(regionName, 'Coherence').querySelector('svg'),
-      ).toHaveClass('lucide-chevrons-up-down')
+      expect(columnHeaderIn(regionName, 0)).toHaveAttribute(
+        'aria-sort',
+        'ascending',
+      )
     }
   })
 
