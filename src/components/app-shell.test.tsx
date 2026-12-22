@@ -144,6 +144,20 @@ describe('ThemeProvider & AppShell', () => {
     mockLogoutFn.mockResolvedValue({ ok: true })
     window.localStorage.clear()
     document.documentElement.classList.remove('dark')
+    window.innerWidth = 1024
+    Object.defineProperty(window, 'matchMedia', {
+      writable: true,
+      value: (query: string) => ({
+        matches: false,
+        media: query,
+        onchange: null,
+        addListener: vi.fn(),
+        removeListener: vi.fn(),
+        addEventListener: vi.fn(),
+        removeEventListener: vi.fn(),
+        dispatchEvent: vi.fn(),
+      }),
+    })
   })
 
   afterEach(async () => {
@@ -239,7 +253,8 @@ describe('ThemeProvider & AppShell', () => {
     )
   })
 
-  it('supports mobile menu toggle and hides workspace nav on /login', () => {
+  it('opens the navigation sheet on mobile and hides workspace chrome on /login', () => {
+    window.innerWidth = 500
     const { rerender } = render(
       <ThemeProvider>
         <AppShell>
@@ -248,11 +263,15 @@ describe('ThemeProvider & AppShell', () => {
       </ThemeProvider>,
     )
 
-    const menuButton = screen.getByRole('button', { name: /open menu/i })
-    fireEvent.click(menuButton)
+    // Mobile starts with the sidebar behind a sheet trigger.
+    expect(
+      screen.queryByRole('navigation', { name: /primary navigation/i }),
+    ).not.toBeInTheDocument()
+
+    fireEvent.click(screen.getByRole('button', { name: /toggle sidebar/i }))
 
     expect(
-      screen.getByRole('navigation', { name: /mobile navigation/i }),
+      screen.getByRole('navigation', { name: /primary navigation/i }),
     ).toBeInTheDocument()
 
     mockRouterState = {
@@ -336,11 +355,9 @@ describe('ThemeProvider & AppShell', () => {
     expect(loadingStatus).toBeInTheDocument()
     expect(loadingStatus.querySelector('svg')).toHaveClass('animate-spin')
 
-    // Open mobile menu to verify both desktop and mobile nav links reflect pending state
-    fireEvent.click(screen.getByRole('button', { name: /open menu/i }))
-
+    // The sidebar nav reflects the pending destination
     const feedsLinks = screen.getAllByRole('link', { name: /feeds/i })
-    expect(feedsLinks).toHaveLength(2)
+    expect(feedsLinks).toHaveLength(1)
     for (const link of feedsLinks) {
       expect(link).toHaveAttribute('aria-busy', 'true')
       expect(link.querySelector('svg')).toHaveClass('animate-spin')
@@ -898,15 +915,15 @@ describe('ThemeProvider & AppShell', () => {
     )
 
     const mainOnDashboard = screen.getByRole('main')
-    const shellOnDashboard = mainOnDashboard.parentElement
-    expect(shellOnDashboard).toHaveClass(
-      'min-h-screen',
-      'lg:h-screen',
+    const providerOnDashboard = mainOnDashboard.parentElement
+    expect(providerOnDashboard).toHaveClass(
+      'min-h-svh',
+      'lg:h-svh',
       'lg:overflow-hidden',
     )
     expect(mainOnDashboard).toHaveClass('lg:min-h-0')
 
-    for (const pathname of ['/feeds', '/articles', '/history', '/login']) {
+    for (const pathname of ['/feeds', '/articles', '/history']) {
       mockRouterState = {
         location: { pathname },
         resolvedLocation: { pathname },
@@ -922,12 +939,29 @@ describe('ThemeProvider & AppShell', () => {
       )
 
       const main = screen.getByRole('main')
-      const shell = main.parentElement
-      expect(shell).toHaveClass('min-h-screen')
-      expect(shell).not.toHaveClass('lg:h-screen')
-      expect(shell).not.toHaveClass('lg:overflow-hidden')
+      const provider = main.parentElement
+      expect(provider).toHaveClass('min-h-svh')
+      expect(provider).not.toHaveClass('lg:h-svh')
+      expect(provider).not.toHaveClass('lg:overflow-hidden')
       expect(main).not.toHaveClass('lg:min-h-0')
     }
+
+    // /login renders outside the workspace shell entirely
+    mockRouterState = {
+      location: { pathname: '/login' },
+      resolvedLocation: { pathname: '/login' },
+      status: 'idle',
+      isLoading: false,
+    }
+    rerender(
+      <ThemeProvider>
+        <AppShell>
+          <div>Login body</div>
+        </AppShell>
+      </ThemeProvider>,
+    )
+    expect(screen.queryByRole('main')).not.toBeInTheDocument()
+    expect(screen.getByText('Login body')).toBeInTheDocument()
   })
 
   it('stacks Bulk Fetch Progress and Saran batch progress toasts vertically in a shared bottom-right container without overlap', async () => {

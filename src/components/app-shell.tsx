@@ -10,19 +10,32 @@ import {
   LayoutDashboard,
   Loader2,
   LogOut,
-  Menu,
-  Moon,
   Newspaper,
   Rss,
   ScanSearch,
   Sparkles,
-  Sun,
   Tags,
   Users,
-  X,
 } from 'lucide-react'
 import { Toaster } from 'sonner'
+import { ThemeToggle } from '@/components/theme-toggle'
 import { Button } from '@/components/ui/button'
+import {
+  Sidebar,
+  SidebarContent,
+  SidebarFooter,
+  SidebarGroup,
+  SidebarGroupContent,
+  SidebarGroupLabel,
+  SidebarHeader,
+  SidebarInset,
+  SidebarMenu,
+  SidebarMenuButton,
+  SidebarMenuItem,
+  SidebarProvider,
+  SidebarRail,
+  SidebarTrigger,
+} from '@/components/ui/sidebar'
 import { useTheme } from '@/components/theme-provider'
 import { cn } from '@/lib/utils'
 import { logoutFn } from '@/server/auth'
@@ -38,16 +51,36 @@ const NAV_ITEMS = [
   { to: '/sinta-authors', label: 'SINTA Authors', icon: Users },
 ] as const
 
+function Brand({ compact = false }: { compact?: boolean }) {
+  return (
+    <Link
+      to="/"
+      className="flex items-center gap-2.5 font-semibold tracking-tight text-foreground transition-colors hover:text-primary"
+    >
+      <span className="flex h-7 w-7 shrink-0 items-center justify-center bg-primary text-primary-foreground">
+        <Rss className="h-4 w-4" aria-hidden="true" />
+      </span>
+      <span
+        className={cn(
+          'text-sm',
+          compact && 'md:hidden',
+          !compact && 'group-data-[collapsible=icon]:hidden',
+        )}
+      >
+        RSS Collector
+      </span>
+    </Link>
+  )
+}
+
 function NavLinks({
   pathname,
   resolvedPathname,
   isNavigating,
-  variant,
 }: {
   pathname: string
   resolvedPathname?: string
   isNavigating: boolean
-  variant: 'desktop' | 'mobile'
 }) {
   const activePathname = resolvedPathname ?? pathname
 
@@ -55,39 +88,30 @@ function NavLinks({
     <>
       {NAV_ITEMS.map(({ to, label, icon: Icon }) => {
         const isActive =
-          to === '/'
-            ? activePathname === '/'
-            : activePathname.startsWith(to)
+          to === '/' ? activePathname === '/' : activePathname.startsWith(to)
         const isPendingDestination =
           isNavigating &&
           (to === '/' ? pathname === '/' : pathname.startsWith(to))
 
         return (
-          <Link
-            key={to}
-            to={to}
-            aria-busy={isPendingDestination ? true : undefined}
-            className={cn(
-              'flex items-center text-sm font-medium transition-colors',
-              variant === 'desktop'
-                ? 'gap-2 px-3 py-2 border-b-2'
-                : 'gap-3 px-4 py-3 border-l-4',
-              isActive
-                ? variant === 'desktop'
-                  ? 'border-primary text-foreground bg-secondary/60'
-                  : 'border-primary bg-secondary text-foreground'
-                : isPendingDestination
-                  ? 'border-transparent text-foreground bg-secondary/40'
-                  : 'border-transparent text-muted-foreground hover:text-foreground hover:bg-secondary/40',
-            )}
-          >
-            {isPendingDestination ? (
-              <Loader2 className="h-4 w-4 animate-spin" aria-hidden="true" />
-            ) : (
-              <Icon className="h-4 w-4" aria-hidden="true" />
-            )}
-            <span>{label}</span>
-          </Link>
+          <SidebarMenuItem key={to}>
+            <SidebarMenuButton
+              asChild
+              isActive={isActive}
+              tooltip={label}
+              aria-busy={isPendingDestination ? true : undefined}
+              className="data-[active=true]:shadow-[inset_2px_0_0_var(--primary)]"
+            >
+              <Link to={to}>
+                {isPendingDestination ? (
+                  <Loader2 className="animate-spin" aria-hidden="true" />
+                ) : (
+                  <Icon aria-hidden="true" />
+                )}
+                <span>{label}</span>
+              </Link>
+            </SidebarMenuButton>
+          </SidebarMenuItem>
         )
       })}
     </>
@@ -95,10 +119,9 @@ function NavLinks({
 }
 
 export function AppShell({ children }: { children: React.ReactNode }) {
-  const { theme, toggleTheme } = useTheme()
+  const { theme } = useTheme()
   const navigate = useNavigate()
   const router = useRouter()
-  const [mobileMenuOpen, setMobileMenuOpen] = React.useState(false)
   const [isLoggingOut, setIsLoggingOut] = React.useState(false)
   const pathname = useRouterState({
     select: (s) => s.location.pathname,
@@ -116,10 +139,6 @@ export function AppShell({ children }: { children: React.ReactNode }) {
   const isSimilarityRoute = pathname.startsWith('/similarity')
   const isFullHeightRoute = isDashboardRoute || isTopicsRoute || isSimilarityRoute
 
-  React.useEffect(() => {
-    setMobileMenuOpen(false)
-  }, [pathname])
-
   async function handleLogout() {
     setIsLoggingOut(true)
     try {
@@ -131,156 +150,112 @@ export function AppShell({ children }: { children: React.ReactNode }) {
     }
   }
 
+  // The login page owns its full-viewport chrome; no sidebar or workspace nav.
+  if (isLoginRoute) {
+    return <>{children}</>
+  }
+
   return (
-    <div
-      className={cn(
-        'min-h-screen flex flex-col bg-background text-foreground',
-        isFullHeightRoute && 'lg:h-screen lg:overflow-hidden',
-      )}
-    >
-      <header className="sticky top-0 z-40 border-b border-border bg-card">
-        <div className="mx-auto flex h-14 max-w-7xl items-center justify-between px-4 sm:px-6">
-          <div className="flex items-center gap-6">
-            <Link
-              to="/"
-              className="flex items-center gap-2.5 font-semibold tracking-tight text-foreground hover:text-primary transition-colors"
-            >
-              <span className="flex h-7 w-7 items-center justify-center bg-primary text-primary-foreground">
-                <Rss className="h-4 w-4" />
-              </span>
-              <span className="text-sm sm:text-base">RSS Collector</span>
-            </Link>
+    <>
+      <SidebarProvider
+        className={cn(isFullHeightRoute && 'lg:h-svh lg:overflow-hidden')}
+      >
+        <Sidebar collapsible="icon">
+          <SidebarHeader>
+            <SidebarMenu>
+              <SidebarMenuItem>
+                <SidebarMenuButton size="lg" asChild tooltip="RSS Collector">
+                  <Brand />
+                </SidebarMenuButton>
+              </SidebarMenuItem>
+            </SidebarMenu>
+          </SidebarHeader>
 
-            {!isLoginRoute && (
-              <nav
-                aria-label="Primary navigation"
-                className="hidden md:flex items-center gap-1"
-              >
-                <NavLinks
-                  pathname={pathname}
-                  resolvedPathname={resolvedPathname}
-                  isNavigating={isNavigating}
-                  variant="desktop"
-                />
-              </nav>
-            )}
-          </div>
+          <SidebarContent>
+            <SidebarGroup>
+              <SidebarGroupLabel>Workspace</SidebarGroupLabel>
+              <SidebarGroupContent>
+                <nav aria-label="Primary navigation">
+                  <SidebarMenu>
+                    <NavLinks
+                      pathname={pathname}
+                      resolvedPathname={resolvedPathname}
+                      isNavigating={isNavigating}
+                    />
+                  </SidebarMenu>
+                </nav>
+              </SidebarGroupContent>
+            </SidebarGroup>
+          </SidebarContent>
 
-          <div className="flex items-center gap-2">
-            <Button
-              type="button"
-              variant="outline"
-              size="icon"
-              onClick={toggleTheme}
-              aria-label={
-                theme === 'dark'
-                  ? 'Switch to light mode'
-                  : 'Switch to dark mode'
-              }
-              title={
-                theme === 'dark'
-                  ? 'Switch to light mode'
-                  : 'Switch to dark mode'
-              }
-            >
-              {theme === 'dark' ? (
-                <Sun className="h-4 w-4 text-primary" />
-              ) : (
-                <Moon className="h-4 w-4" />
-              )}
-            </Button>
-
-            {!isLoginRoute && (
+          <SidebarFooter>
+            <div className="flex items-center gap-2 group-data-[collapsible=icon]:flex-col">
+              <ThemeToggle className="group-data-[collapsible=icon]:size-8" />
               <Button
                 type="button"
                 variant="outline"
-                size="sm"
                 onClick={handleLogout}
                 disabled={isLoggingOut}
                 aria-label="Logout"
-                className="gap-1.5"
+                className="flex-1 justify-start gap-1.5 group-data-[collapsible=icon]:size-8 group-data-[collapsible=icon]:flex-none group-data-[collapsible=icon]:px-0"
               >
-                <LogOut className="h-4 w-4" />
-                <span className="hidden sm:inline">
+                <LogOut className="h-4 w-4" aria-hidden="true" />
+                <span className="group-data-[collapsible=icon]:hidden">
                   {isLoggingOut ? 'Logging out...' : 'Logout'}
                 </span>
               </Button>
-            )}
-
-            {!isLoginRoute && (
-              <Button
-                type="button"
-                variant="outline"
-                size="icon"
-                className="md:hidden"
-                onClick={() => setMobileMenuOpen((open) => !open)}
-                aria-label={mobileMenuOpen ? 'Close menu' : 'Open menu'}
-                aria-expanded={mobileMenuOpen}
-              >
-                {mobileMenuOpen ? (
-                  <X className="h-4 w-4" />
-                ) : (
-                  <Menu className="h-4 w-4" />
-                )}
-              </Button>
-            )}
-          </div>
-        </div>
-
-        {!isLoginRoute && mobileMenuOpen && (
-          <nav
-            aria-label="Mobile navigation"
-            className="border-t border-border bg-card md:hidden"
-          >
-            <div className="flex flex-col divide-y divide-border">
-              <NavLinks
-                pathname={pathname}
-                resolvedPathname={resolvedPathname}
-                isNavigating={isNavigating}
-                variant="mobile"
-              />
             </div>
-          </nav>
-        )}
-      </header>
+          </SidebarFooter>
 
-      <main
-        className={cn(
-          'flex-1 flex flex-col mx-auto w-full max-w-7xl px-4 py-6 sm:px-6',
-          isFullHeightRoute && 'lg:min-h-0',
-        )}
-      >
-        {isNavigating ? (
+          <SidebarRail />
+        </Sidebar>
+
+        <SidebarInset
+          className={cn(isFullHeightRoute && 'lg:min-h-0')}
+        >
+          <header className="sticky top-0 z-40 flex h-14 items-center gap-2 border-b border-border bg-card px-4 md:hidden">
+            <SidebarTrigger />
+            <Brand compact />
+          </header>
+
           <div
-            role="status"
-            aria-label="Loading page..."
-            className="flex flex-1 items-center justify-center"
+            className={cn(
+              'mx-auto flex w-full max-w-7xl flex-1 flex-col px-4 py-6 sm:px-6',
+              isFullHeightRoute && 'lg:min-h-0',
+            )}
           >
-            <Loader2
-              className="h-8 w-8 animate-spin text-muted-foreground"
-              aria-hidden="true"
-            />
-            <span className="sr-only">Loading page...</span>
+            {isNavigating ? (
+              <div
+                role="status"
+                aria-label="Loading page..."
+                className="flex flex-1 items-center justify-center"
+              >
+                <Loader2
+                  className="h-8 w-8 animate-spin text-muted-foreground"
+                  aria-hidden="true"
+                />
+                <span className="sr-only">Loading page...</span>
+              </div>
+            ) : (
+              children
+            )}
           </div>
-        ) : (
-          children
-        )}
-      </main>
+        </SidebarInset>
+      </SidebarProvider>
 
-      {!isLoginRoute && (
-        <Toaster
-          position="bottom-right"
-          theme={theme}
-          expand
-          gap={8}
-          offset={16}
-          toastOptions={{
-            classNames: {
-              toast: '!flex !justify-end !bg-transparent !border-0 !shadow-none !p-0',
-            },
-          }}
-        />
-      )}
-    </div>
+      <Toaster
+        position="bottom-right"
+        theme={theme}
+        expand
+        gap={8}
+        offset={16}
+        toastOptions={{
+          classNames: {
+            toast:
+              '!flex !justify-end !bg-transparent !border-0 !shadow-none !p-0',
+          },
+        }}
+      />
+    </>
   )
 }
