@@ -19,6 +19,9 @@ function makeTopicRun(overrides: Partial<TopicRun> = {}): TopicRun {
     nTopWords: 5,
     llmModel: 'gemini-3.5-flash-lite',
     hyperparameters: { jumlah_topik: 10, alpha: 0.1 },
+    notebook: 'Pemodelan_Topik_Saran_v2_Basa_DB',
+    notebookUrl:
+      'https://colab.research.google.com/drive/abc123?usp=sharing#scrollTo=def456',
     ...overrides,
   }
 }
@@ -72,6 +75,8 @@ function createInMemoryTopicRunsRepo(
       const detail: TopicRunDetail = {
         ...toSummary(run),
         hyperparameters: run.hyperparameters as TopicRunDetail['hyperparameters'],
+        notebook: run.notebook,
+        notebookUrl: run.notebookUrl,
         topics: topicRows.filter((topic) => topic.runId === runId),
       }
       return detail
@@ -105,6 +110,8 @@ describe('listTopicRuns', () => {
     })
     expect(result.items[0]).not.toHaveProperty('hyperparameters')
     expect(result.items[0]).not.toHaveProperty('topics')
+    expect(result.items[0]).not.toHaveProperty('notebook')
+    expect(result.items[0]).not.toHaveProperty('notebookUrl')
   })
 
   it('returns an empty list with zero total pages when no Topic Run exists', async () => {
@@ -214,6 +221,23 @@ describe('getTopicRun', () => {
       hyperparameters: { jumlah_topik: 10, alpha: 0.1 },
     })
     expect(detail?.topics.map((topic) => topic.id)).toEqual([1, 2])
+  })
+
+  it('returns the notebook name and URL on the detail', async () => {
+    const run = makeTopicRun({
+      id: 7,
+      notebook: 'Pemodelan_Topik_Saran_v2_Basa_DB',
+      notebookUrl: 'https://example.com/notebooks/Pemodelan_Topik_Saran_v2_Basa_DB.ipynb',
+    })
+    const repo = createInMemoryTopicRunsRepo([run])
+
+    const detail = await getTopicRun({ runId: 7 }, { repo })
+
+    expect(detail).toMatchObject({
+      notebook: 'Pemodelan_Topik_Saran_v2_Basa_DB',
+      notebookUrl:
+        'https://example.com/notebooks/Pemodelan_Topik_Saran_v2_Basa_DB.ipynb',
+    })
   })
 
   it('orders topics by method (lda, lda_ga, full_llm) then index, regardless of repository row order', async () => {

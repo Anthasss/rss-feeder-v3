@@ -58,6 +58,8 @@ function makeDetail(overrides: Partial<TopicRunDetail> = {}): TopicRunDetail {
       patience: 5,
     },
     topics: [],
+    notebook: 'Pemodelan_Topik_Saran_v2_Basa_DB',
+    notebookUrl: 'https://example.com/notebooks/topic-modeling.ipynb',
     ...overrides,
   }
 }
@@ -301,6 +303,104 @@ describe('TopicsPage', () => {
     expect(within(metadata).getByText(/\[\s*1,\s*2\s*\]/)).toBeInTheDocument()
     expect(within(metadata).getByText('population')).toBeInTheDocument()
     expect(within(metadata).getByText('20')).toBeInTheDocument()
+  })
+
+  it('shows the notebook name as the metadata header and lists the metadata rows', () => {
+    const run = makeDetail({
+      id: 7,
+      notebook: 'Pemodelan_Topik_Saran_v2_Basa_DB',
+      notebookUrl: 'https://example.com/notebooks/topic-modeling.ipynb',
+    })
+
+    render(
+      <TopicsPage
+        initialRuns={makeListResult([makeRun({ id: 7 })])}
+        runId={7}
+        initialRun={run}
+      />,
+    )
+
+    const metadata = screen.getByRole('region', {
+      name: /topic run metadata/i,
+    })
+    expect(
+      within(metadata).getByText('Pemodelan_Topik_Saran_v2_Basa_DB'),
+    ).toBeInTheDocument()
+
+    const labels = ['Created', 'URL', 'Saran', 'Topics', 'Top words', 'LLM model']
+    for (const label of labels) {
+      expect(within(metadata).getByText(label)).toBeInTheDocument()
+    }
+  })
+
+  it('falls back to the Topic Run id as the metadata header when the notebook name is missing', () => {
+    const run = makeDetail({ id: 7, notebook: '' })
+
+    render(
+      <TopicsPage
+        initialRuns={makeListResult([makeRun({ id: 7 })])}
+        runId={7}
+        initialRun={run}
+      />,
+    )
+
+    const metadata = screen.getByRole('region', {
+      name: /topic run metadata/i,
+    })
+    expect(within(metadata).getByText('Topic Run #7')).toBeInTheDocument()
+  })
+
+  it('renders the notebook URL as a wrapping underlined link that opens in a new tab with an external-link hint', () => {
+    const notebookUrl =
+      'https://colab.research.google.com/drive/abc123?usp=sharing#scrollTo=def456'
+    const run = makeDetail({ id: 7, notebookUrl })
+
+    render(
+      <TopicsPage
+        initialRuns={makeListResult([makeRun({ id: 7 })])}
+        runId={7}
+        initialRun={run}
+      />,
+    )
+
+    const metadata = screen.getByRole('region', {
+      name: /topic run metadata/i,
+    })
+    const link = within(metadata).getByRole('link')
+    expect(link).toHaveTextContent(notebookUrl)
+    expect(link).toHaveAttribute('href', notebookUrl)
+    expect(link).toHaveAttribute('target', '_blank')
+    expect(link).toHaveAttribute('rel', 'noreferrer')
+    expect(link).toHaveClass('break-all', 'underline', 'underline-offset-2')
+
+    const icon = link.querySelector('svg')
+    expect(icon).not.toBeNull()
+    expect(icon).toHaveAttribute('aria-hidden', 'true')
+    expect(icon).toHaveClass('ml-1', 'inline-block', 'h-3.5', 'w-3.5')
+
+    expect(within(link).getByText(/\(opens in new tab\)/)).toHaveClass(
+      'sr-only',
+    )
+  })
+
+  it('shows No URL without a link or icon when the notebook URL is missing', () => {
+    const run = makeDetail({ id: 7, notebookUrl: '' })
+
+    render(
+      <TopicsPage
+        initialRuns={makeListResult([makeRun({ id: 7 })])}
+        runId={7}
+        initialRun={run}
+      />,
+    )
+
+    const metadata = screen.getByRole('region', {
+      name: /topic run metadata/i,
+    })
+    const noUrl = within(metadata).getByText('No URL')
+    expect(noUrl).toBeInTheDocument()
+    expect(within(metadata).queryByRole('link')).not.toBeInTheDocument()
+    expect(noUrl.closest('dd')?.querySelector('svg')).toBeNull()
   })
 
   it('groups Topics into LDA, LDA + GA, and Full LLM sections with row details and em-dash metrics', () => {

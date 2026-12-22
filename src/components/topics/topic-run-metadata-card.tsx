@@ -1,3 +1,6 @@
+import type { ReactNode } from 'react'
+import { ExternalLink } from 'lucide-react'
+import { Badge } from '@/components/ui/badge'
 import {
   Card,
   CardContent,
@@ -57,14 +60,28 @@ function HyperparameterValue({ value }: { value: unknown }) {
   )
 }
 
-function MetadataItem({ label, value }: { label: string; value: string }) {
+function MetadataRow({
+  label,
+  children,
+}: {
+  label: string
+  children: ReactNode
+}) {
   return (
-    <div className="space-y-1">
+    <div className="flex flex-wrap items-baseline justify-between gap-2">
       <dt className="text-xs uppercase tracking-wide text-muted-foreground">
         {label}
       </dt>
-      <dd className="text-sm font-medium">{value}</dd>
+      <dd className="text-sm font-medium">{children}</dd>
     </div>
+  )
+}
+
+function SectionHeader({ id, children }: { id: string; children: ReactNode }) {
+  return (
+    <h2 id={id}>
+      <Badge>{children}</Badge>
+    </h2>
   )
 }
 
@@ -90,16 +107,44 @@ export function TopicRunMetadataCard({ run, hideHeader = false }: TopicRunMetada
       )}
 
       <CardContent className={cn("space-y-6 pt-5", hideHeader && "p-4")}>
-        <dl className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
-          <MetadataItem
-            label="Created"
-            value={formatGmt8Timestamp(run.createdAt)}
-          />
-          <MetadataItem label="Saran" value={String(run.saranCount)} />
-          <MetadataItem label="Topics" value={String(run.numTopics)} />
-          <MetadataItem label="Top words" value={String(run.nTopWords)} />
-          <MetadataItem label="LLM model" value={run.llmModel} />
-        </dl>
+        <section
+          aria-labelledby="topic-run-notebook-name"
+          className="space-y-3"
+        >
+          <SectionHeader id="topic-run-notebook-name">
+            {run.notebook || `Topic Run #${run.id}`}
+          </SectionHeader>
+          <dl className="space-y-2">
+            <MetadataRow label="Created">
+              {formatGmt8Timestamp(run.createdAt)}
+            </MetadataRow>
+            <MetadataRow label="URL">
+              {run.notebookUrl ? (
+                <a
+                  href={run.notebookUrl}
+                  target="_blank"
+                  rel="noreferrer"
+                  className="break-all underline underline-offset-2"
+                >
+                  {run.notebookUrl}
+                  <ExternalLink
+                    className="ml-1 inline-block h-3.5 w-3.5"
+                    aria-hidden="true"
+                  />
+                  <span className="sr-only"> (opens in new tab)</span>
+                </a>
+              ) : (
+                'No URL'
+              )}
+            </MetadataRow>
+            <MetadataRow label="Saran">{String(run.saranCount)}</MetadataRow>
+            <MetadataRow label="Topics">{String(run.numTopics)}</MetadataRow>
+            <MetadataRow label="Top words">
+              {String(run.nTopWords)}
+            </MetadataRow>
+            <MetadataRow label="LLM model">{run.llmModel}</MetadataRow>
+          </dl>
+        </section>
 
         <TopicCoherenceChart topics={run.topics} />
 

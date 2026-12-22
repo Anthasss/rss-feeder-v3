@@ -182,7 +182,7 @@ describe('Database schema', () => {
     expect(indexNames).toContain('generated_saran_article_id_idx')
   })
 
-  it('defines topic_runs table with run metadata and created_at index', () => {
+  it('defines topic_runs table with run metadata, notebook identity, and created_at index', () => {
     const config = getTableConfig(topicRuns)
     expect(config.name).toBe('topic_runs')
 
@@ -195,11 +195,21 @@ describe('Database schema', () => {
       'n_top_words',
       'llm_model',
       'hyperparameters',
+      'notebook',
+      'notebook_url',
     ])
 
     const createdAt = config.columns.find((c) => c.name === 'created_at')
     expect(createdAt?.notNull).toBe(true)
     expect(createdAt?.hasDefault).toBe(true)
+
+    const notebook = config.columns.find((c) => c.name === 'notebook')
+    expect(notebook?.notNull).toBe(true)
+    expect(notebook?.default).toBe('')
+
+    const notebookUrl = config.columns.find((c) => c.name === 'notebook_url')
+    expect(notebookUrl?.notNull).toBe(true)
+    expect(notebookUrl?.default).toBe('')
 
     const notNullColumns = config.columns
       .filter((c) => c.notNull)

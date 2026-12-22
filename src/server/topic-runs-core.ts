@@ -23,6 +23,8 @@ type JsonValue =
 
 export interface TopicRunDetail extends TopicRunSummary {
   hyperparameters: JsonValue
+  notebook: string
+  notebookUrl: string
   topics: Topic[]
 }
 
@@ -122,6 +124,8 @@ export function createDrizzleTopicRunsRepository(
         nTopWords: run.nTopWords,
         llmModel: run.llmModel,
         hyperparameters: toHyperparameters(run.hyperparameters),
+        notebook: run.notebook,
+        notebookUrl: run.notebookUrl,
         topics: topicRows,
       }
     },

@@ -162,6 +162,8 @@ export const topicRuns = pgTable(
     nTopWords: integer('n_top_words').notNull(),
     llmModel: text('llm_model').notNull(),
     hyperparameters: jsonb('hyperparameters').notNull(),
+    notebook: text('notebook').notNull().default(''),
+    notebookUrl: text('notebook_url').notNull().default(''),
   },
   (table) => [index('topic_runs_created_at_idx').on(table.createdAt)],
 )
