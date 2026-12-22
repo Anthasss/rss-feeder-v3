@@ -1,4 +1,5 @@
 import type { ReactNode } from 'react'
+import { ExternalLink } from 'lucide-react'
 import { Badge } from '@/components/ui/badge'
 import { formatGmt8Timestamp } from '@/lib/date-time'
 import type { SimilarityRunDetail } from '@/server/similarity-runs-core'
@@ -41,25 +42,38 @@ export function SimilarityRunMetadataCard({
       aria-label="Similarity Run metadata"
       className="divide-y divide-border"
     >
-      <div className="space-y-3 p-4">
-        {run.notebookUrl ? (
-          <a
-            href={run.notebookUrl}
-            target="_blank"
-            rel="noreferrer"
-            className="break-all bg-primary text-on-primary text-sm font-medium underline underline-offset-2"
-          >
-            <SectionHeader id="similarity-notebook-name">{run.notebook}</SectionHeader>
-          </a>
-        ) : (
-          <SectionHeader id="similarity-notebook-name">{run.notebook}</SectionHeader>
-          /* <span className="break-all bg-primary text-on-primary text-sm font-medium">{run.notebook}</span> */
-        )}
-
-        <MetadataRow label="Created">
-          {formatGmt8Timestamp(run.createdAt)}
-        </MetadataRow>
-      </div>
+      <section
+        aria-labelledby="similarity-notebook-name"
+        className="space-y-3 p-4"
+      >
+        <SectionHeader id="similarity-notebook-name">
+          {run.notebook}
+        </SectionHeader>
+        <dl className="space-y-2">
+          <MetadataRow label="Created">
+            {formatGmt8Timestamp(run.createdAt)}
+          </MetadataRow>
+          <MetadataRow label="URL">
+            {run.notebookUrl ? (
+              <a
+                href={run.notebookUrl}
+                target="_blank"
+                rel="noreferrer"
+                className="break-all underline underline-offset-2"
+              >
+                {run.notebookUrl}
+                <ExternalLink
+                  className="ml-1 inline-block h-3.5 w-3.5"
+                  aria-hidden="true"
+                />
+                <span className="sr-only"> (opens in new tab)</span>
+              </a>
+            ) : (
+              'No URL'
+            )}
+          </MetadataRow>
+        </dl>
+      </section>
 
       <section
         aria-labelledby="similarity-run-parameters"

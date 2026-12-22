@@ -355,7 +355,7 @@ describe('SimilarityPage', () => {
     }
   })
 
-  it('links the Notebook name to the Notebook URL when recorded', () => {
+  it('links the Notebook URL when recorded', () => {
     const run = makeDetail({
       id: 7,
       notebookUrl: 'https://example.com/notebooks/similarity_analysis.ipynb',
@@ -372,8 +372,11 @@ describe('SimilarityPage', () => {
     const metadata = screen.getByRole('region', {
       name: /similarity run metadata/i,
     })
+    expect(
+      within(metadata).getByText('similarity_analysis.ipynb'),
+    ).toBeInTheDocument()
     const link = within(metadata).getByRole('link', {
-      name: 'similarity_analysis.ipynb',
+      name: /https:\/\/example\.com\/notebooks\/similarity_analysis\.ipynb/,
     })
     expect(link).toHaveAttribute(
       'href',
@@ -383,7 +386,7 @@ describe('SimilarityPage', () => {
     expect(link).toHaveAttribute('rel', 'noreferrer')
   })
 
-  it('renders the Notebook name as plain text when no Notebook URL is recorded', () => {
+  it('shows No URL when no Notebook URL is recorded', () => {
     const run = makeDetail({ id: 7, notebookUrl: '' })
 
     render(
@@ -397,10 +400,13 @@ describe('SimilarityPage', () => {
     const metadata = screen.getByRole('region', {
       name: /similarity run metadata/i,
     })
-    expect(within(metadata).getByText('similarity_analysis.ipynb')).toBeInTheDocument()
+    expect(
+      within(metadata).getByText('similarity_analysis.ipynb'),
+    ).toBeInTheDocument()
+    expect(within(metadata).getByText('No URL')).toBeInTheDocument()
     expect(
       within(metadata).queryByRole('link', {
-        name: 'similarity_analysis.ipynb',
+        name: /https?:\/\//,
       }),
     ).not.toBeInTheDocument()
   })
