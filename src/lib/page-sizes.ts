@@ -7,3 +7,4 @@ export const FETCH_RUNS_PAGE_SIZE = 25
 export const SARAN_PAGE_SIZE = 25
 export const TOPIC_RUNS_PAGE_SIZE = 25
 export const SIMILARITY_RUNS_PAGE_SIZE = 25
+export const SINTA_PUBLICATIONS_PAGE_SIZE = 25

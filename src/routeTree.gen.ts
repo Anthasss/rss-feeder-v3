@@ -14,6 +14,7 @@ import { Route as ArticlesRouteImport } from './routes/articles'
 import { Route as FeedHistoryRouteImport } from './routes/feed-history'
 import { Route as FeedsRouteImport } from './routes/feeds'
 import { Route as LoginRouteImport } from './routes/login'
+import { Route as PublicationsRouteImport } from './routes/publications'
 import { Route as SaranRouteImport } from './routes/saran'
 import { Route as SimilarityRouteImport } from './routes/similarity'
 import { Route as SintaAuthorsRouteImport } from './routes/sinta-authors'
@@ -44,6 +45,11 @@ const FeedsRoute = FeedsRouteImport.update({
 const LoginRoute = LoginRouteImport.update({
   id: '/login',
   path: '/login',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const PublicationsRoute = PublicationsRouteImport.update({
+  id: '/publications',
+  path: '/publications',
   getParentRoute: () => rootRouteImport,
 } as any)
 const SaranRoute = SaranRouteImport.update({
@@ -83,6 +89,7 @@ export interface FileRoutesByFullPath {
   '/feed-history': typeof FeedHistoryRoute
   '/feeds': typeof FeedsRoute
   '/login': typeof LoginRoute
+  '/publications': typeof PublicationsRoute
   '/saran': typeof SaranRoute
   '/similarity': typeof SimilarityRoute
   '/sinta-authors': typeof SintaAuthorsRoute
@@ -96,6 +103,7 @@ export interface FileRoutesByTo {
   '/feed-history': typeof FeedHistoryRoute
   '/feeds': typeof FeedsRoute
   '/login': typeof LoginRoute
+  '/publications': typeof PublicationsRoute
   '/saran': typeof SaranRoute
   '/similarity': typeof SimilarityRoute
   '/sinta-authors': typeof SintaAuthorsRoute
@@ -110,6 +118,7 @@ export interface FileRoutesById {
   '/feed-history': typeof FeedHistoryRoute
   '/feeds': typeof FeedsRoute
   '/login': typeof LoginRoute
+  '/publications': typeof PublicationsRoute
   '/saran': typeof SaranRoute
   '/similarity': typeof SimilarityRoute
   '/sinta-authors': typeof SintaAuthorsRoute
@@ -125,6 +134,7 @@ export interface FileRouteTypes {
     | '/feed-history'
     | '/feeds'
     | '/login'
+    | '/publications'
     | '/saran'
     | '/similarity'
     | '/sinta-authors'
@@ -138,6 +148,7 @@ export interface FileRouteTypes {
     | '/feed-history'
     | '/feeds'
     | '/login'
+    | '/publications'
     | '/saran'
     | '/similarity'
     | '/sinta-authors'
@@ -151,6 +162,7 @@ export interface FileRouteTypes {
     | '/feed-history'
     | '/feeds'
     | '/login'
+    | '/publications'
     | '/saran'
     | '/similarity'
     | '/sinta-authors'
@@ -165,6 +177,7 @@ export interface RootRouteChildren {
   FeedHistoryRoute: typeof FeedHistoryRoute
   FeedsRoute: typeof FeedsRoute
   LoginRoute: typeof LoginRoute
+  PublicationsRoute: typeof PublicationsRoute
   SaranRoute: typeof SaranRoute
   SimilarityRoute: typeof SimilarityRoute
   SintaAuthorsRoute: typeof SintaAuthorsRoute
@@ -208,6 +221,13 @@ declare module '@tanstack/react-router' {
       path: '/login'
       fullPath: '/login'
       preLoaderRoute: typeof LoginRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/publications': {
+      id: '/publications'
+      path: '/publications'
+      fullPath: '/publications'
+      preLoaderRoute: typeof PublicationsRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/saran': {
@@ -261,6 +281,7 @@ const rootRouteChildren: RootRouteChildren = {
   FeedHistoryRoute: FeedHistoryRoute,
   FeedsRoute: FeedsRoute,
   LoginRoute: LoginRoute,
+  PublicationsRoute: PublicationsRoute,
   SaranRoute: SaranRoute,
   SimilarityRoute: SimilarityRoute,
   SintaAuthorsRoute: SintaAuthorsRoute,

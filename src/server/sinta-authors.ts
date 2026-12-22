@@ -8,8 +8,10 @@ import {
   listSintaAuthors,
   importSintaPublications,
   listSintaPublications,
+  listAllSintaPublications,
   getLastPublicationImport,
   SintaAuthorsValidationError,
+  type ListAllSintaPublicationsInput,
   type ListSintaAuthorsInput,
   type ListSintaPublicationsInput,
 } from './sinta-authors-core'
@@ -138,6 +140,26 @@ export const listSintaPublicationsFn = createServerFn({ method: 'GET' })
   })
   .handler(async ({ data }) => {
     return listSintaPublications(data, { repo: createDrizzleSintaPublicationsRepository() })
+  })
+
+export const listAllSintaPublicationsFn = createServerFn({ method: 'GET' })
+  .middleware([authMiddleware])
+  .validator((data?: ListAllSintaPublicationsInput) => {
+    if (data === undefined || data === null) {
+      return {}
+    }
+    if (typeof data !== 'object') {
+      throw new SintaAuthorsValidationError('Invalid query payload.')
+    }
+    return {
+      page: assertPositiveInt(data.page, 'page'),
+      pageSize: assertPositiveInt(data.pageSize, 'pageSize'),
+    }
+  })
+  .handler(async ({ data }) => {
+    return listAllSintaPublications(data, {
+      repo: createDrizzleSintaPublicationsRepository(),
+    })
   })
 
 export const importSintaPublicationsFn = createServerFn({ method: 'POST' })

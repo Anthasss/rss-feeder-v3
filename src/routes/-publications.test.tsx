@@ -1,0 +1,254 @@
+import '@testing-library/jest-dom/vitest'
+import {
+  cleanup,
+  fireEvent,
+  render,
+  screen,
+  waitFor,
+} from '@testing-library/react'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import type {
+  ListAllSintaPublicationsResult,
+  SintaPublication,
+} from '@/server/sinta-authors-core'
+
+const mockListAllSintaPublicationsFn = vi.fn()
+const mockShowErrorToast = vi.fn()
+
+vi.mock('@/components/error-toast', () => ({
+  showErrorToast: (message: string, options?: unknown) =>
+    mockShowErrorToast(message, options),
+}))
+
+vi.mock('@tanstack/react-router', () => ({
+  createFileRoute: () => (opts: Record<string, unknown>) => opts,
+}))
+
+vi.mock('@/server/sinta-authors', () => ({
+  listAllSintaPublicationsFn: (opts?: { data?: unknown }) =>
+    mockListAllSintaPublicationsFn(opts?.data),
+}))
+
+import { PublicationsPage, parsePublicationsSearch } from './publications'
+
+function makePublication(
+  overrides: Partial<SintaPublication> = {},
+): SintaPublication {
+  return {
+    id: 1,
+    authorId: 1,
+    sintaId: 1001,
+    authorName: 'John Doe',
+    department: 'Computer Science',
+    source: 'Google Scholar',
+    title: 'Original Title',
+    titleIndonesian: null,
+    titleEnglish: null,
+    year: 2020,
+    venue: 'Journal of Testing',
+    cited: '12',
+    quartile: 'Q1',
+    url: 'https://example.com/publication/1',
+    meta: null,
+    page: null,
+    createdAt: new Date('2026-01-01T00:00:00.000Z'),
+    updatedAt: new Date('2026-01-01T00:00:00.000Z'),
+    ...overrides,
+  }
+}
+
+function makePublicationsResult(
+  items: SintaPublication[],
+  overrides: Partial<ListAllSintaPublicationsResult> = {},
+): ListAllSintaPublicationsResult {
+  return {
+    items,
+    totalCount: items.length,
+    page: 1,
+    pageSize: 25,
+    totalPages: items.length === 0 ? 0 : 1,
+    ...overrides,
+  }
+}
+
+describe('PublicationsPage', () => {
+  beforeEach(() => {
+    mockListAllSintaPublicationsFn.mockReset()
+    mockShowErrorToast.mockReset()
+  })
+
+  afterEach(() => {
+    cleanup()
+  })
+
+  it('renders publication rows with the agreed columns and links titles that have a URL', () => {
+    const initialPublications = makePublicationsResult([
+      makePublication({
+        id: 1,
+        title: 'Linked Title',
+        authorName: 'John Doe',
+        department: 'Computer Science',
+        year: 2020,
+        venue: 'Journal of Testing',
+        quartile: 'Q1',
+        cited: '12',
+        url: 'https://example.com/publication/1',
+      }),
+      makePublication({
+        id: 2,
+        title: 'Plain Title',
+        authorName: 'Jane Smith',
+        url: null,
+      }),
+    ])
+
+    render(<PublicationsPage initialPublications={initialPublications} />)
+
+    const table = screen.getByRole('table')
+    expect(table).toBeInTheDocument()
+
+    const headers = [...table.querySelectorAll('thead th')].map((th) =>
+      th.textContent?.trim(),
+    )
+    expect(headers).toEqual([
+      'Title',
+      'Author',
+      'Department',
+      'Year',
+      'Venue',
+      'Quartile',
+      'Citations',
+    ])
+
+    const rows = table.querySelectorAll('tbody tr')
+    expect(rows).toHaveLength(2)
+
+    const linkedTitle = screen.getByRole('link', { name: 'Linked Title' })
+    expect(linkedTitle).toHaveAttribute('href', 'https://example.com/publication/1')
+    expect(linkedTitle).toHaveAttribute('target', '_blank')
+    expect(linkedTitle).toHaveAttribute('rel', expect.stringContaining('noopener'))
+
+    expect(screen.getByText('Plain Title')).toBeInTheDocument()
+    expect(
+      screen.queryByRole('link', { name: 'Plain Title' }),
+    ).not.toBeInTheDocument()
+
+    const firstRow = rows[0]
+    expect(firstRow.querySelector('td:nth-child(2)')?.textContent).toBe('John Doe')
+    expect(firstRow.querySelector('td:nth-child(3)')?.textContent).toBe(
+      'Computer Science',
+    )
+    expect(firstRow.querySelector('td:nth-child(4)')?.textContent).toBe('2020')
+    expect(firstRow.querySelector('td:nth-child(5)')?.textContent).toBe(
+      'Journal of Testing',
+    )
+    expect(firstRow.querySelector('td:nth-child(6)')?.textContent).toBe('Q1')
+    expect(firstRow.querySelector('td:nth-child(7)')?.textContent).toBe('12')
+  })
+
+  it('requests the next page and keeps the page number in the URL', async () => {
+    const initialPublications = makePublicationsResult(
+      [makePublication({ id: 1, title: 'Page 1 Title' })],
+      { totalCount: 52, page: 1, totalPages: 3 },
+    )
+    const secondPage = makePublicationsResult(
+      [makePublication({ id: 26, title: 'Page 2 Title' })],
+      { totalCount: 52, page: 2, totalPages: 3 },
+    )
+    mockListAllSintaPublicationsFn.mockResolvedValue(secondPage)
+    const onPageChange = vi.fn()
+
+    render(
+      <PublicationsPage
+        initialPublications={initialPublications}
+        onPageChange={onPageChange}
+      />,
+    )
+
+    expect(screen.getByText(/page 1 of 3/i)).toBeInTheDocument()
+    expect(screen.getByRole('button', { name: /previous/i })).toBeDisabled()
+
+    fireEvent.click(screen.getByRole('button', { name: /next/i }))
+
+    await waitFor(() => {
+      expect(mockListAllSintaPublicationsFn).toHaveBeenCalledWith({
+        page: 2,
+        pageSize: 25,
+      })
+    })
+
+    expect(await screen.findByText('Page 2 Title')).toBeInTheDocument()
+    expect(onPageChange).toHaveBeenCalledWith(2)
+    expect(screen.getByText(/page 2 of 3/i)).toBeInTheDocument()
+    expect(screen.getByRole('button', { name: /previous/i })).toBeEnabled()
+  })
+
+  it('renders an empty state when no publications match', () => {
+    render(
+      <PublicationsPage initialPublications={makePublicationsResult([])} />,
+    )
+
+    expect(
+      screen.getByText(/no publications found/i),
+    ).toBeInTheDocument()
+  })
+
+  it('shows an inline loading state while a page is being fetched', async () => {
+    const initialPublications = makePublicationsResult(
+      [makePublication({ id: 1, title: 'Page 1 Title' })],
+      { totalCount: 52, page: 1, totalPages: 3 },
+    )
+    let resolveNextPage!: (value: ListAllSintaPublicationsResult) => void
+    mockListAllSintaPublicationsFn.mockReturnValue(
+      new Promise<ListAllSintaPublicationsResult>((resolve) => {
+        resolveNextPage = resolve
+      }),
+    )
+
+    render(<PublicationsPage initialPublications={initialPublications} />)
+
+    fireEvent.click(screen.getByRole('button', { name: /next/i }))
+
+    expect(screen.getByText(/loading\.\.\./i)).toBeInTheDocument()
+
+    resolveNextPage(
+      makePublicationsResult([makePublication({ id: 26, title: 'Page 2 Title' })], {
+        totalCount: 52,
+        page: 2,
+        totalPages: 3,
+      }),
+    )
+    await waitFor(() => {
+      expect(screen.getByText('Page 2 Title')).toBeInTheDocument()
+    })
+  })
+
+  it('shows an error toast when a page fails to load', async () => {
+    const initialPublications = makePublicationsResult(
+      [makePublication({ id: 1, title: 'Page 1 Title' })],
+      { totalCount: 52, page: 1, totalPages: 3 },
+    )
+    mockListAllSintaPublicationsFn.mockRejectedValue(new Error('Network error'))
+
+    render(<PublicationsPage initialPublications={initialPublications} />)
+
+    fireEvent.click(screen.getByRole('button', { name: /next/i }))
+
+    await waitFor(() => {
+      expect(mockShowErrorToast).toHaveBeenCalledWith(
+        expect.stringMatching(/network error/i),
+        expect.objectContaining({ id: 'publications-load-error' }),
+      )
+    })
+  })
+
+  it('parses the page search param and drops invalid values', () => {
+    expect(parsePublicationsSearch({})).toEqual({})
+    expect(parsePublicationsSearch({ page: 3 })).toEqual({ page: 3 })
+    expect(parsePublicationsSearch({ page: '2' })).toEqual({ page: 2 })
+    expect(parsePublicationsSearch({ page: 'abc' })).toEqual({})
+    expect(parsePublicationsSearch({ page: 0 })).toEqual({})
+    expect(parsePublicationsSearch({ page: -1 })).toEqual({})
+    expect(parsePublicationsSearch({ page: 1.5 })).toEqual({})
+  })
+})

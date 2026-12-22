@@ -1,5 +1,10 @@
 import { describe, expect, it } from 'vitest'
 import type { SintaAuthor, SintaImport, SintaImportStatus } from '@/db/schema'
+import {
+  createInMemoryPublicationsRepo,
+  listAllSintaPublications,
+  type NewSintaPublicationInput,
+} from './sinta-authors-core'
 
 interface SintaAuthorsRepository {
   listAuthors: (filters: SintaAuthorsListFilters) => Promise<{
@@ -247,5 +252,82 @@ describe('SINTA Authors core', () => {
     expect(lastImport?.rowCount).toBe(0)
     expect(lastImport?.status).toBe('error')
     expect(lastImport?.errorMessage).toBe('CSV parse failed')
+  })
+})
+
+function makePublicationInput(
+  index: number,
+  overrides: Partial<NewSintaPublicationInput> = {},
+): NewSintaPublicationInput {
+  return {
+    authorId: index,
+    sintaId: 1000 + index,
+    authorName: `Author ${String(index).padStart(2, '0')}`,
+    title: `Publication ${index}`,
+    year: 2020,
+    ...overrides,
+  }
+}
+
+describe('listAllSintaPublications', () => {
+  it('paginates publications and reports the total count', async () => {
+    const repo = createInMemoryPublicationsRepo()
+    await repo.bulkInsertPublications(
+      Array.from({ length: 30 }, (_, index) => makePublicationInput(index + 1)),
+    )
+
+    const firstPage = await listAllSintaPublications(
+      { page: 1, pageSize: 25 },
+      { repo },
+    )
+    expect(firstPage.items).toHaveLength(25)
+    expect(firstPage.totalCount).toBe(30)
+    expect(firstPage.page).toBe(1)
+    expect(firstPage.pageSize).toBe(25)
+    expect(firstPage.totalPages).toBe(2)
+
+    const secondPage = await listAllSintaPublications(
+      { page: 2, pageSize: 25 },
+      { repo },
+    )
+    expect(secondPage.items).toHaveLength(5)
+    expect(secondPage.totalCount).toBe(30)
+    expect(secondPage.page).toBe(2)
+    expect(secondPage.totalPages).toBe(2)
+
+    const beyondLastPage = await listAllSintaPublications(
+      { page: 3, pageSize: 25 },
+      { repo },
+    )
+    expect(beyondLastPage.items).toHaveLength(0)
+    expect(beyondLastPage.totalCount).toBe(30)
+    expect(beyondLastPage.totalPages).toBe(2)
+  })
+
+  it('orders by author name with an id tiebreaker that is stable across pages', async () => {
+    const repo = createInMemoryPublicationsRepo()
+    await repo.bulkInsertPublications([
+      makePublicationInput(1, { authorName: 'Zeta' }),
+      makePublicationInput(2, { authorName: 'Same' }),
+      makePublicationInput(3, { authorName: 'Alpha' }),
+      makePublicationInput(4, { authorName: 'Same' }),
+    ])
+
+    const firstPage = await listAllSintaPublications(
+      { page: 1, pageSize: 3 },
+      { repo },
+    )
+    expect(firstPage.items.map((item) => item.authorName)).toEqual([
+      'Alpha',
+      'Same',
+      'Same',
+    ])
+    expect(firstPage.items.slice(1).map((item) => item.id)).toEqual([2, 4])
+
+    const secondPage = await listAllSintaPublications(
+      { page: 2, pageSize: 3 },
+      { repo },
+    )
+    expect(secondPage.items.map((item) => item.authorName)).toEqual(['Zeta'])
   })
 })
