@@ -42,8 +42,6 @@ function makeRun(overrides: Partial<SimilarityRunSummary> = {}): SimilarityRunSu
   return {
     id: 1,
     createdAt: new Date('2026-03-15T10:30:00.000Z'),
-    notebook: 'similarity_analysis.ipynb',
-    notebookUrl: 'https://example.com/notebooks/similarity_analysis.ipynb',
     topicRunId: 5,
     method: 'lda',
     titleLanguage: 'indonesian',
@@ -55,6 +53,8 @@ function makeRun(overrides: Partial<SimilarityRunSummary> = {}): SimilarityRunSu
 function makeDetail(overrides: Partial<SimilarityRunDetail> = {}): SimilarityRunDetail {
   return {
     ...makeRun(),
+    notebook: 'similarity_analysis.ipynb',
+    notebookUrl: 'https://example.com/notebooks/similarity_analysis.ipynb',
     topicRunSaranCount: 100,
     topicRunNumTopics: 10,
     topics: [

@@ -50,8 +50,6 @@ function toSummary(run: SimilarityRun): SimilarityRunSummary {
   return {
     id: run.id,
     createdAt: run.createdAt,
-    notebook: run.notebook,
-    notebookUrl: run.notebookUrl,
     topicRunId: run.topicRunId,
     method: run.method,
     titleLanguage: run.titleLanguage,
@@ -172,6 +170,8 @@ function createInMemorySimilarityRunsRepo(
 
       const detail: SimilarityRunDetail = {
         ...toSummary(run),
+        notebook: run.notebook,
+        notebookUrl: run.notebookUrl,
         topicRunSaranCount: 100,
         topicRunNumTopics: 10,
         topics: filteredTopics,
@@ -202,9 +202,10 @@ describe('listSimilarityRuns', () => {
       kTop: 20,
       method: 'lda',
       titleLanguage: 'indonesian',
-      notebookUrl: 'https://example.com/notebooks/similarity_analysis.ipynb',
       createdAt: new Date('2026-01-11T08:30:00.000Z'),
     })
+    expect(result.items[0]).not.toHaveProperty('notebook')
+    expect(result.items[0]).not.toHaveProperty('notebookUrl')
     expect(result.items[0]).not.toHaveProperty('topicPriors')
     expect(result.items[0]).not.toHaveProperty('params')
     expect(result.items[0]).not.toHaveProperty('metrics')

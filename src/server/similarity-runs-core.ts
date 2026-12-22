@@ -15,8 +15,6 @@ import { SIMILARITY_RUNS_PAGE_SIZE } from '@/lib/page-sizes'
 export interface SimilarityRunSummary {
   id: number
   createdAt: Date
-  notebook: string
-  notebookUrl: string
   topicRunId: number
   method: TopicMethod
   titleLanguage: TitleLanguage
@@ -67,6 +65,8 @@ export type SimilarityTopicDetail = Topic & {
 }
 
 export interface SimilarityRunDetail extends SimilarityRunSummary {
+  notebook: string
+  notebookUrl: string
   topicRunSaranCount: number
   topicRunNumTopics: number
   topics: SimilarityTopicDetail[]
@@ -122,8 +122,6 @@ export function createDrizzleSimilarityRunsRepository(
           .select({
             id: similarityRuns.id,
             createdAt: similarityRuns.createdAt,
-            notebook: similarityRuns.notebook,
-            notebookUrl: similarityRuns.notebookUrl,
             topicRunId: similarityRuns.topicRunId,
             method: similarityRuns.method,
             titleLanguage: similarityRuns.titleLanguage,
