@@ -68,6 +68,6 @@ describe('TopicMethodSections', () => {
 
     const header = screen.getAllByRole('button')[0].closest('.sticky')
     expect(header).not.toBeNull()
-    expect(header).toHaveClass('top-14', 'z-10', 'bg-card', 'md:top-0')
+    expect(header).toHaveClass('top-14', 'z-10', 'bg-card', 'lg:top-0')
   })
 })

@@ -23,7 +23,6 @@ import { Button } from '@/components/ui/button'
 import {
   Sidebar,
   SidebarContent,
-  SidebarFooter,
   SidebarGroup,
   SidebarGroupContent,
   SidebarGroupLabel,
@@ -55,13 +54,10 @@ function Brand({ compact = false }: { compact?: boolean }) {
   return (
     <Link
       to="/"
-      className="flex items-center gap-2.5 font-semibold tracking-tight text-foreground transition-colors hover:text-primary"
+      className="flex items-center gap-2.5 font-semibold tracking-tight text-foreground transition-colors hover:text-primary group-data-[collapsible=icon]:justify-center"
     >
-      <span className="flex h-7 w-7 shrink-0 items-center justify-center bg-primary text-primary-foreground group-data-[collapsible=icon]:h-4 group-data-[collapsible=icon]:w-4">
-        <Rss
-          className="h-4 w-4 group-data-[collapsible=icon]:h-3 group-data-[collapsible=icon]:w-3"
-          aria-hidden="true"
-        />
+      <span className="flex h-7 w-7 shrink-0 items-center justify-center bg-primary text-primary-foreground group-data-[collapsible=icon]:h-8 group-data-[collapsible=icon]:w-8">
+        <Rss className="h-4 w-4" aria-hidden="true" />
       </span>
       <span
         className={cn(
@@ -167,12 +163,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
           <SidebarHeader>
             <SidebarMenu>
               <SidebarMenuItem>
-                <SidebarMenuButton
-                  size="lg"
-                  asChild
-                  tooltip="RSS Collector"
-                  className="group-data-[collapsible=icon]:justify-center"
-                >
+                <SidebarMenuButton size="lg" asChild tooltip="RSS Collector">
                   <Brand />
                 </SidebarMenuButton>
               </SidebarMenuItem>
@@ -196,34 +187,32 @@ export function AppShell({ children }: { children: React.ReactNode }) {
             </SidebarGroup>
           </SidebarContent>
 
-          <SidebarFooter>
-            <div className="flex flex-col gap-2 group-data-[collapsible=icon]:items-center">
-              <ThemeToggle className="group-data-[collapsible=icon]:size-8" />
-              <Button
-                type="button"
-                variant="destructive"
-                onClick={handleLogout}
-                disabled={isLoggingOut}
-                aria-label="Logout"
-                className="w-full justify-start gap-1.5 group-data-[collapsible=icon]:size-8 group-data-[collapsible=icon]:justify-center group-data-[collapsible=icon]:px-0"
-              >
-                <LogOut className="h-4 w-4 shrink-0" aria-hidden="true" />
-                <span className="group-data-[collapsible=icon]:hidden">
-                  {isLoggingOut ? 'Logging out...' : 'Logout'}
-                </span>
-              </Button>
-            </div>
-          </SidebarFooter>
-
           <SidebarRail />
         </Sidebar>
 
         <SidebarInset
           className={cn(isFullHeightRoute && 'lg:min-h-0')}
         >
-          <header className="sticky top-0 z-40 flex h-14 items-center gap-2 border-b border-border bg-card px-4 md:hidden">
+          <header className="sticky top-0 z-40 flex h-14 items-center gap-2 border-b border-border bg-card px-4 sm:px-6">
             <SidebarTrigger />
             <Brand compact />
+            <div className="ml-auto flex items-center gap-2">
+              <ThemeToggle />
+              <Button
+                type="button"
+                variant="outline"
+                size="sm"
+                onClick={handleLogout}
+                disabled={isLoggingOut}
+                aria-label="Logout"
+                className="gap-1.5"
+              >
+                <LogOut className="h-4 w-4" aria-hidden="true" />
+                <span className="hidden sm:inline">
+                  {isLoggingOut ? 'Logging out...' : 'Logout'}
+                </span>
+              </Button>
+            </div>
           </header>
 
           <div
