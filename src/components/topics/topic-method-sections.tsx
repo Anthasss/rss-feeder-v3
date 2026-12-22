@@ -40,7 +40,7 @@ export function TopicMethodSections({ topics }: { topics: Topic[] }) {
         return (
           <Collapsible key={method} defaultOpen>
             <Card role="region" aria-label={`${label} topics`}>
-              <CardHeader className="sticky top-14 z-10 border-b border-border bg-card p-0 lg:top-0">
+              <CardHeader className="sticky top-12 z-10 border-b border-border bg-card p-0 lg:top-0">
                 <h2 className="text-sm font-semibold leading-none tracking-tight">
                   <CollapsibleTrigger className="group flex w-full cursor-pointer items-center justify-between gap-3 px-5 py-4 text-left transition-colors hover:bg-muted/50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring">
                     <span className="flex flex-wrap items-baseline gap-x-2 gap-y-1">

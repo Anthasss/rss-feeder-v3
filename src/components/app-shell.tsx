@@ -50,7 +50,7 @@ const NAV_ITEMS = [
   { to: '/sinta-authors', label: 'SINTA Authors', icon: Users },
 ] as const
 
-function Brand({ compact = false }: { compact?: boolean }) {
+function Brand() {
   return (
     <Link
       to="/"
@@ -59,13 +59,7 @@ function Brand({ compact = false }: { compact?: boolean }) {
       <span className="flex h-7 w-7 shrink-0 items-center justify-center bg-primary text-primary-foreground group-data-[collapsible=icon]:h-8 group-data-[collapsible=icon]:w-8">
         <Rss className="h-4 w-4" aria-hidden="true" />
       </span>
-      <span
-        className={cn(
-          'text-sm',
-          compact && 'md:hidden',
-          !compact && 'group-data-[collapsible=icon]:hidden',
-        )}
-      >
+      <span className="text-sm group-data-[collapsible=icon]:hidden">
         RSS Collector
       </span>
     </Link>
@@ -193,11 +187,10 @@ export function AppShell({ children }: { children: React.ReactNode }) {
         <SidebarInset
           className={cn(isFullHeightRoute && 'lg:min-h-0')}
         >
-          <header className="sticky top-0 z-40 flex h-14 items-center gap-2 border-b border-border bg-card px-4 sm:px-6">
+          <header className="sticky top-0 z-40 flex h-12 items-center gap-2 border-b border-border bg-card px-4 sm:px-6">
             <SidebarTrigger />
-            <Brand compact />
             <div className="ml-auto flex items-center gap-2">
-              <ThemeToggle />
+              <ThemeToggle className="size-8" />
               <Button
                 type="button"
                 variant="outline"
