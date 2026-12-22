@@ -214,9 +214,9 @@ describe('ThemeProvider & AppShell', () => {
       'Articles',
       'Saran',
       'Topics',
+      'SINTA Authors',
       'Similarity',
       'History',
-      'SINTA Authors',
     ])
 
     expect(screen.getByRole('link', { name: /dashboard/i })).toHaveAttribute(

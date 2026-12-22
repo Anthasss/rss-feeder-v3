@@ -44,9 +44,9 @@ const NAV_ITEMS = [
   { to: '/articles', label: 'Articles', icon: Newspaper },
   { to: '/saran', label: 'Saran', icon: Sparkles },
   { to: '/topics', label: 'Topics', icon: Tags },
+  { to: '/sinta-authors', label: 'SINTA Authors', icon: Users },
   { to: '/similarity', label: 'Similarity', icon: ScanSearch },
   { to: '/history', label: 'History', icon: History },
-  { to: '/sinta-authors', label: 'SINTA Authors', icon: Users },
 ] as const
 
 function Brand() {
