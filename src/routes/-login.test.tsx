@@ -16,6 +16,7 @@ vi.mock('@/server/auth', () => ({
   loginFn: (args: { data: { password: string } }) => mockLoginFn(args),
 }))
 
+import { ThemeProvider } from '@/components/theme-provider'
 import { LoginPage } from './login'
 
 describe('LoginPage', () => {
@@ -34,7 +35,11 @@ describe('LoginPage', () => {
   it('submits the password and redirects to / on success', async () => {
     mockLoginFn.mockResolvedValue({ ok: true })
 
-    render(<LoginPage />)
+    render(
+      <ThemeProvider>
+        <LoginPage />
+      </ThemeProvider>,
+    )
 
     const input = screen.getByLabelText(/password/i)
     fireEvent.change(input, { target: { value: 'sretomorozsk' } })
@@ -57,7 +62,11 @@ describe('LoginPage', () => {
       error: 'Invalid workspace password.',
     })
 
-    render(<LoginPage />)
+    render(
+      <ThemeProvider>
+        <LoginPage />
+      </ThemeProvider>,
+    )
 
     const input = screen.getByLabelText(/password/i)
     fireEvent.change(input, { target: { value: 'wrong' } })

@@ -1,12 +1,7 @@
 import type * as React from 'react'
 import { Button } from '@/components/ui/button'
-import {
-  Card,
-  CardContent,
-  CardDescription,
-  CardHeader,
-  CardTitle,
-} from '@/components/ui/card'
+import { Field, FieldError, FieldLabel } from '@/components/ui/field'
+import { Input } from '@/components/ui/input'
 
 interface LoginCardProps {
   password: string
@@ -17,7 +12,7 @@ interface LoginCardProps {
 }
 
 /**
- * Workspace password form card.
+ * Workspace password form: heading, a single password field, and submit.
  */
 export function LoginCard({
   password,
@@ -27,50 +22,39 @@ export function LoginCard({
   onSubmit,
 }: LoginCardProps) {
   return (
-    <Card className="w-full">
-      <CardHeader>
-        <CardTitle className="text-xl">Workspace Login</CardTitle>
-        <CardDescription>
-          Enter the workspace password to access your Feeds, Articles, and Fetch
-          Runs.
-        </CardDescription>
-      </CardHeader>
-      <CardContent>
-        <form className="space-y-4" onSubmit={onSubmit}>
-          <div className="space-y-1.5">
-            <label
-              htmlFor="workspace-password"
-              className="text-xs font-medium uppercase tracking-wider text-muted-foreground"
-            >
-              Password
-            </label>
-            <input
-              id="workspace-password"
-              name="password"
-              type="password"
-              autoComplete="current-password"
-              value={password}
-              onChange={(e) => onPasswordChange(e.target.value)}
-              placeholder="••••••••"
-              disabled={isSubmitting}
-              className="flex h-9 w-full rounded-none border border-input bg-background px-3 py-1 text-sm text-foreground placeholder:text-muted-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring disabled:opacity-50"
-            />
-          </div>
+    <div className="flex flex-col gap-6">
+      <div className="flex flex-col gap-1.5">
+        <h1 className="text-xl font-semibold tracking-tight">
+          Workspace login
+        </h1>
+        <p className="text-sm text-balance text-muted-foreground">
+          Enter the workspace password to open your feeds, articles, and fetch
+          runs.
+        </p>
+      </div>
 
-          {error && (
-            <p
-              role="alert"
-              className="border border-destructive/50 bg-destructive/10 px-3 py-2 text-xs text-destructive"
-            >
-              {error}
-            </p>
-          )}
+      <form className="flex flex-col gap-5" onSubmit={onSubmit} noValidate>
+        <Field>
+          <FieldLabel htmlFor="workspace-password">Password</FieldLabel>
+          <Input
+            id="workspace-password"
+            name="password"
+            type="password"
+            autoComplete="current-password"
+            autoFocus
+            value={password}
+            onChange={(e) => onPasswordChange(e.target.value)}
+            placeholder="••••••••"
+            disabled={isSubmitting}
+            aria-invalid={error ? true : undefined}
+          />
+          {error && <FieldError>{error}</FieldError>}
+        </Field>
 
-          <Button type="submit" className="w-full" disabled={isSubmitting}>
-            {isSubmitting ? 'Unlocking...' : 'Unlock Workspace'}
-          </Button>
-        </form>
-      </CardContent>
-    </Card>
+        <Button type="submit" className="w-full" disabled={isSubmitting}>
+          {isSubmitting ? 'Unlocking...' : 'Unlock workspace'}
+        </Button>
+      </form>
+    </div>
   )
 }
