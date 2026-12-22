@@ -30,6 +30,13 @@ export interface SintaPublicationsRepository {
     items: SintaPublication[]
     totalCount: number
   }>
+  listPublications: (filters: {
+    limit: number
+    offset: number
+  }) => Promise<{
+    items: SintaPublication[]
+    totalCount: number
+  }>
   bulkInsertPublications: (
     publications: NewSintaPublicationInput[],
   ) => Promise<number>
@@ -58,6 +65,20 @@ export function createInMemoryPublicationsRepo(): SintaPublicationsRepository {
       items = items.slice(filters.offset, filters.offset + filters.limit)
 
       return { items, totalCount }
+    },
+
+    async listPublications(filters) {
+      const items = [...publicationsStore.values()].sort((a, b) => {
+        const byAuthor = a.authorName.localeCompare(b.authorName)
+        return byAuthor !== 0 ? byAuthor : a.id - b.id
+      })
+
+      const totalCount = items.length
+
+      return {
+        items: items.slice(filters.offset, filters.offset + filters.limit),
+        totalCount,
+      }
     },
 
     async bulkInsertPublications(publications) {
@@ -267,6 +288,26 @@ export function createDrizzleSintaPublicationsRepository(
       }
     },
 
+    async listPublications(filters) {
+      const [items, countRows] = await Promise.all([
+        db
+          .select()
+          .from(sintaPublications)
+          .orderBy(
+            asc(sintaPublications.authorName),
+            asc(sintaPublications.id),
+          )
+          .limit(filters.limit)
+          .offset(filters.offset),
+        db.select({ count: sql<number>`count(*)::int` }).from(sintaPublications),
+      ])
+
+      return {
+        items,
+        totalCount: Number(countRows[0]?.count ?? 0),
+      }
+    },
+
     async bulkInsertPublications(publications) {
       if (publications.length === 0) return 0
 
@@ -452,7 +493,10 @@ export async function listSintaAuthors(
   }
 }
 
-function parsePageAndSize(input: ListSintaAuthorsInput): { page: number; pageSize: number } {
+function parsePageAndSize(input: {
+  page?: number | null
+  pageSize?: number | null
+}): { page: number; pageSize: number } {
   const page = input.page ?? 1
   if (typeof page !== 'number' || !Number.isInteger(page) || page <= 0) {
     throw new SintaAuthorsValidationError('Page must be a positive integer.')
@@ -645,6 +689,42 @@ export interface ListSintaPublicationsResult {
   page: number
   pageSize: number
   totalPages: number
+}
+
+export interface ListAllSintaPublicationsInput {
+  page?: number | null
+  pageSize?: number | null
+}
+
+export interface ListAllSintaPublicationsResult {
+  items: SintaPublication[]
+  totalCount: number
+  page: number
+  pageSize: number
+  totalPages: number
+}
+
+/**
+ * Returns every SINTA publication paginated, ordered by author name.
+ */
+export async function listAllSintaPublications(
+  input: ListAllSintaPublicationsInput,
+  deps: SintaPublicationsDeps,
+): Promise<ListAllSintaPublicationsResult> {
+  const { page, pageSize } = parsePageAndSize(input)
+
+  const { items, totalCount } = await deps.repo.listPublications({
+    limit: pageSize,
+    offset: (page - 1) * pageSize,
+  })
+
+  return {
+    items,
+    totalCount,
+    page,
+    pageSize,
+    totalPages: Math.ceil(totalCount / pageSize),
+  }
 }
 
 export interface ImportSintaPublicationsInput {

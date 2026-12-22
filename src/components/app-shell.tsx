@@ -6,6 +6,7 @@ import {
   useRouterState,
 } from '@tanstack/react-router'
 import {
+  BookOpen,
   History,
   LayoutDashboard,
   Loader2,
@@ -46,6 +47,7 @@ const NAV_ITEMS = [
   { to: '/feed-history', label: 'Feed History', icon: History },
   { to: '/saran', label: 'Saran', icon: Sparkles },
   { to: '/sinta-authors', label: 'SINTA Authors', icon: Users },
+  { to: '/publications', label: 'Publications', icon: BookOpen },
   { to: '/topics', label: 'Topics', icon: Tags },
   { to: '/similarity', label: 'Similarity', icon: ScanSearch },
 ] as const

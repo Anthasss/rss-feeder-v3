@@ -197,7 +197,7 @@ describe('ThemeProvider & AppShell', () => {
     expect(window.localStorage.getItem('rss-collector-theme')).toBe('dark')
   })
 
-  it('renders persistent navigation links to /, /feeds, /articles, /feed-history, /saran, /topics, /similarity, and /sinta-authors in order', () => {
+  it('renders persistent navigation links to /, /feeds, /articles, /feed-history, /saran, /topics, /similarity, /sinta-authors, and /publications in order', () => {
     render(
       <ThemeProvider>
         <AppShell>
@@ -215,6 +215,7 @@ describe('ThemeProvider & AppShell', () => {
       'Feed History',
       'Saran',
       'SINTA Authors',
+      'Publications',
       'Topics',
       'Similarity',
     ])
@@ -249,6 +250,10 @@ describe('ThemeProvider & AppShell', () => {
     expect(screen.getByRole('link', { name: /sinta authors/i })).toHaveAttribute(
       'href',
       '/sinta-authors',
+    )
+    expect(screen.getByRole('link', { name: /publications/i })).toHaveAttribute(
+      'href',
+      '/publications',
     )
   })
 
