@@ -1,4 +1,4 @@
-import { and, asc, desc, eq, ilike, sql, type SQL } from 'drizzle-orm'
+import { and, asc, desc, eq, ilike, or, sql, type SQL } from 'drizzle-orm'
 import { getDb, sintaAuthors, sintaImports, sintaPublications, sintaPublicationImports, type SintaAuthor, type SintaImport, type SintaImportStatus, type SintaPublication, type SintaPublicationImport } from '@/db'
 
 export type { SintaImport, SintaPublication, SintaPublicationImport }
@@ -30,13 +30,12 @@ export interface SintaPublicationsRepository {
     items: SintaPublication[]
     totalCount: number
   }>
-  listPublications: (filters: {
-    limit: number
-    offset: number
-  }) => Promise<{
+  listPublications: (filters: SintaPublicationsListFilters) => Promise<{
     items: SintaPublication[]
     totalCount: number
   }>
+  listDistinctDepartments: () => Promise<string[]>
+  listDistinctYears: () => Promise<number[]>
   bulkInsertPublications: (
     publications: NewSintaPublicationInput[],
   ) => Promise<number>
@@ -68,9 +67,54 @@ export function createInMemoryPublicationsRepo(): SintaPublicationsRepository {
     },
 
     async listPublications(filters) {
-      const items = [...publicationsStore.values()].sort((a, b) => {
-        const byAuthor = a.authorName.localeCompare(b.authorName)
-        return byAuthor !== 0 ? byAuthor : a.id - b.id
+      let items = [...publicationsStore.values()]
+
+      if (filters.query) {
+        const needle = filters.query.toLowerCase()
+        items = items.filter((publication) =>
+          [
+            publication.title,
+            publication.titleIndonesian,
+            publication.titleEnglish,
+            publication.authorName,
+          ].some((value) => value?.toLowerCase().includes(needle)),
+        )
+      }
+
+      if (filters.department) {
+        items = items.filter(
+          (publication) => publication.department === filters.department,
+        )
+      }
+
+      if (filters.year !== undefined) {
+        items = items.filter((publication) => publication.year === filters.year)
+      }
+
+      const sortBy = filters.sortBy ?? 'author'
+      const sortOrder = filters.sortOrder ?? 'asc'
+      const sortValue = (publication: SintaPublication) =>
+        sortBy === 'year'
+          ? publication.year
+          : sortBy === 'department'
+            ? publication.department
+            : publication.authorName
+
+      items.sort((a, b) => {
+        const aValue = sortValue(a)
+        const bValue = sortValue(b)
+        const aMissing = aValue === null || aValue === undefined
+        const bMissing = bValue === null || bValue === undefined
+        if (aMissing || bMissing) {
+          if (aMissing && bMissing) return a.id - b.id
+          return aMissing ? 1 : -1
+        }
+        const cmp =
+          typeof aValue === 'number' && typeof bValue === 'number'
+            ? aValue - bValue
+            : String(aValue).localeCompare(String(bValue))
+        if (cmp !== 0) return sortOrder === 'asc' ? cmp : -cmp
+        return a.id - b.id
       })
 
       const totalCount = items.length
@@ -79,6 +123,26 @@ export function createInMemoryPublicationsRepo(): SintaPublicationsRepository {
         items: items.slice(filters.offset, filters.offset + filters.limit),
         totalCount,
       }
+    },
+
+    async listDistinctDepartments() {
+      return [
+        ...new Set(
+          [...publicationsStore.values()]
+            .map((publication) => publication.department)
+            .filter((department): department is string => !!department),
+        ),
+      ]
+    },
+
+    async listDistinctYears() {
+      return [
+        ...new Set(
+          [...publicationsStore.values()]
+            .map((publication) => publication.year)
+            .filter((year): year is number => year !== null),
+        ),
+      ]
     },
 
     async bulkInsertPublications(publications) {
@@ -92,8 +156,8 @@ export function createInMemoryPublicationsRepo(): SintaPublicationsRepository {
           department: pub.department ?? null,
           source: pub.source ?? null,
           title: pub.title,
-          titleIndonesian: null,
-          titleEnglish: null,
+          titleIndonesian: pub.titleIndonesian ?? null,
+          titleEnglish: pub.titleEnglish ?? null,
           year: pub.year ?? null,
           venue: pub.venue ?? null,
           cited: pub.cited ?? null,
@@ -136,6 +200,8 @@ export interface NewSintaPublicationInput {
   department?: string | null
   source?: string | null
   title: string
+  titleIndonesian?: string | null
+  titleEnglish?: string | null
   year?: number | null
   venue?: string | null
   cited?: string | null
@@ -143,6 +209,16 @@ export interface NewSintaPublicationInput {
   url?: string | null
   meta?: string | null
   page?: number | null
+}
+
+export interface SintaPublicationsListFilters {
+  query?: string
+  department?: string
+  year?: number
+  sortBy?: 'author' | 'year' | 'department'
+  sortOrder?: 'asc' | 'desc'
+  limit: number
+  offset: number
 }
 
 export interface CreatePublicationImportInput {
@@ -289,23 +365,79 @@ export function createDrizzleSintaPublicationsRepository(
     },
 
     async listPublications(filters) {
+      const conditions: SQL[] = []
+
+      if (filters.query) {
+        const pattern = `%${filters.query}%`
+        conditions.push(
+          or(
+            ilike(sintaPublications.title, pattern),
+            ilike(sintaPublications.titleIndonesian, pattern),
+            ilike(sintaPublications.titleEnglish, pattern),
+            ilike(sintaPublications.authorName, pattern),
+          )!,
+        )
+      }
+
+      if (filters.department) {
+        conditions.push(eq(sintaPublications.department, filters.department))
+      }
+
+      if (filters.year !== undefined) {
+        conditions.push(eq(sintaPublications.year, filters.year))
+      }
+
+      const whereClause = conditions.length > 0 ? and(...conditions) : undefined
+
+      const sortBy = filters.sortBy ?? 'author'
+      const sortOrder = filters.sortOrder ?? 'asc'
+      const sortColumn =
+        sortBy === 'year'
+          ? sintaPublications.year
+          : sortBy === 'department'
+            ? sintaPublications.department
+            : sintaPublications.authorName
+      const primaryOrder =
+        sortOrder === 'desc'
+          ? sql`${sortColumn} desc nulls last`
+          : sql`${sortColumn} asc nulls last`
+
       const [items, countRows] = await Promise.all([
         db
           .select()
           .from(sintaPublications)
-          .orderBy(
-            asc(sintaPublications.authorName),
-            asc(sintaPublications.id),
-          )
+          .where(whereClause)
+          .orderBy(primaryOrder, asc(sintaPublications.id))
           .limit(filters.limit)
           .offset(filters.offset),
-        db.select({ count: sql<number>`count(*)::int` }).from(sintaPublications),
+        db
+          .select({ count: sql<number>`count(*)::int` })
+          .from(sintaPublications)
+          .where(whereClause),
       ])
 
       return {
         items,
         totalCount: Number(countRows[0]?.count ?? 0),
       }
+    },
+
+    async listDistinctDepartments() {
+      const rows = await db
+        .selectDistinct({ department: sintaPublications.department })
+        .from(sintaPublications)
+      return rows
+        .map((row) => row.department)
+        .filter((department): department is string => !!department)
+    },
+
+    async listDistinctYears() {
+      const rows = await db
+        .selectDistinct({ year: sintaPublications.year })
+        .from(sintaPublications)
+      return rows
+        .map((row) => row.year)
+        .filter((year): year is number => year !== null)
     },
 
     async bulkInsertPublications(publications) {
@@ -692,6 +824,11 @@ export interface ListSintaPublicationsResult {
 }
 
 export interface ListAllSintaPublicationsInput {
+  query?: string | null
+  department?: string | null
+  year?: number | null
+  sortBy?: 'author' | 'year' | 'department' | null
+  sortOrder?: 'asc' | 'desc' | null
   page?: number | null
   pageSize?: number | null
 }
@@ -713,7 +850,21 @@ export async function listAllSintaPublications(
 ): Promise<ListAllSintaPublicationsResult> {
   const { page, pageSize } = parsePageAndSize(input)
 
+  const trimmedQuery = input.query?.trim()
+  const query =
+    trimmedQuery && trimmedQuery.length > 0 ? trimmedQuery : undefined
+
+  const department = input.department?.trim() || undefined
+  const year = input.year ?? undefined
+  const sortBy = input.sortBy ?? 'author'
+  const sortOrder = input.sortOrder ?? 'asc'
+
   const { items, totalCount } = await deps.repo.listPublications({
+    query,
+    department,
+    year,
+    sortBy,
+    sortOrder,
     limit: pageSize,
     offset: (page - 1) * pageSize,
   })
@@ -724,6 +875,29 @@ export async function listAllSintaPublications(
     page,
     pageSize,
     totalPages: Math.ceil(totalCount / pageSize),
+  }
+}
+
+export interface SintaPublicationFilterOptions {
+  departments: string[]
+  years: number[]
+}
+
+/**
+ * Returns the filter choices present in the publication data so the filter
+ * selects never offer a value that would return nothing.
+ */
+export async function listSintaPublicationFilterOptions(
+  deps: SintaPublicationsDeps,
+): Promise<SintaPublicationFilterOptions> {
+  const [departments, years] = await Promise.all([
+    deps.repo.listDistinctDepartments(),
+    deps.repo.listDistinctYears(),
+  ])
+
+  return {
+    departments: [...new Set(departments)].sort((a, b) => a.localeCompare(b)),
+    years: [...new Set(years)].sort((a, b) => b - a),
   }
 }
 

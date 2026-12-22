@@ -9,6 +9,7 @@ import {
   importSintaPublications,
   listSintaPublications,
   listAllSintaPublications,
+  listSintaPublicationFilterOptions,
   getLastPublicationImport,
   SintaAuthorsValidationError,
   type ListAllSintaPublicationsInput,
@@ -58,6 +59,21 @@ function assertSortOrder(value: unknown): 'asc' | 'desc' | undefined {
     throw new SintaAuthorsValidationError('sortOrder must be "asc" or "desc".')
   }
   return value as 'asc' | 'desc'
+}
+
+function assertPublicationSortBy(
+  value: unknown,
+): 'author' | 'year' | 'department' | undefined {
+  if (value === undefined || value === null) return undefined
+  if (typeof value !== 'string') {
+    throw new SintaAuthorsValidationError('sortBy must be a string.')
+  }
+  if (!['author', 'year', 'department'].includes(value)) {
+    throw new SintaAuthorsValidationError(
+      'sortBy must be "author", "year", or "department".',
+    )
+  }
+  return value as 'author' | 'year' | 'department'
 }
 
 export const listSintaAuthorsFn = createServerFn({ method: 'GET' })
@@ -152,12 +168,25 @@ export const listAllSintaPublicationsFn = createServerFn({ method: 'GET' })
       throw new SintaAuthorsValidationError('Invalid query payload.')
     }
     return {
+      query: assertOptionalString(data.query, 'query'),
+      department: assertOptionalString(data.department, 'department'),
+      year: assertPositiveInt(data.year, 'year'),
+      sortBy: assertPublicationSortBy(data.sortBy),
+      sortOrder: assertSortOrder(data.sortOrder),
       page: assertPositiveInt(data.page, 'page'),
       pageSize: assertPositiveInt(data.pageSize, 'pageSize'),
     }
   })
   .handler(async ({ data }) => {
     return listAllSintaPublications(data, {
+      repo: createDrizzleSintaPublicationsRepository(),
+    })
+  })
+
+export const getSintaPublicationFilterOptionsFn = createServerFn({ method: 'GET' })
+  .middleware([authMiddleware])
+  .handler(async () => {
+    return listSintaPublicationFilterOptions({
       repo: createDrizzleSintaPublicationsRepository(),
     })
   })
