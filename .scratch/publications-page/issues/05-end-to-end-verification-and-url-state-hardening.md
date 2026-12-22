@@ -4,9 +4,9 @@
 
 **Blocked by:** 03, 04
 
-**Status:** ready-for-agent
+**Status:** done
 
-- [ ] Invalid or stale URL params open the page with defaults and no error state
-- [ ] Full vitest suite passes and `tsc --noEmit` is clean
-- [ ] Manual checklist verified: browse, search, filter by department and year, change sort, toggle Title Language, change page, reload keeps the same view
-- [ ] Ticket statuses in this feature folder are updated to reflect completion
+- [x] Invalid or stale URL params open the page with defaults and no error state
+- [x] Full vitest suite passes and `tsc --noEmit` is clean
+- [x] Manual checklist verified: browse, search, filter by department and year, change sort, toggle Title Language, change page, reload keeps the same view
+- [x] Ticket statuses in this feature folder are updated to reflect completion

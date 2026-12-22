@@ -4,9 +4,9 @@
 
 **Blocked by:** None (can start immediately)
 
-**Status:** ready-for-agent
+**Status:** done
 
-- [ ] `resolvePublicationTitle` and the Title Language type live in a browser-safe shared module importable from route code
-- [ ] The Similarity core and its tests import the shared implementation; no duplicated title-selection logic remains
-- [ ] Unit tests cover original/Indonesian/English selection and null/empty fallback, colocated with the moved function
-- [ ] Typecheck and the existing test suite pass
+- [x] `resolvePublicationTitle` and the Title Language type live in a browser-safe shared module importable from route code
+- [x] The Similarity core and its tests import the shared implementation; no duplicated title-selection logic remains
+- [x] Unit tests cover original/Indonesian/English selection and null/empty fallback, colocated with the moved function
+- [x] Typecheck and the existing test suite pass

@@ -4,11 +4,11 @@
 
 **Blocked by:** None (can start immediately)
 
-**Status:** ready-for-agent
+**Status:** done
 
-- [ ] Sidebar shows a "Publications" entry after SINTA Authors and the route renders at `/publications`
-- [ ] An authenticated server function returns all SINTA Publications paginated, with total count and total pages
-- [ ] The table renders the agreed columns; a title with a URL opens it in a new tab, a title without one is plain text
-- [ ] Page number is kept in URL search params and the pagination footer appears only when there is more than one page
-- [ ] Loading and empty states render inline, matching the SINTA Authors table
-- [ ] Core tests cover pagination boundaries and total count over the in-memory repository; the route test covers rendering and requesting the next page; the app shell test covers the new nav entry
+- [x] Sidebar shows a "Publications" entry after SINTA Authors and the route renders at `/publications`
+- [x] An authenticated server function returns all SINTA Publications paginated, with total count and total pages
+- [x] The table renders the agreed columns; a title with a URL opens it in a new tab, a title without one is plain text
+- [x] Page number is kept in URL search params and the pagination footer appears only when there is more than one page
+- [x] Loading and empty states render inline, matching the SINTA Authors table
+- [x] Core tests cover pagination boundaries and total count over the in-memory repository; the route test covers rendering and requesting the next page; the app shell test covers the new nav entry

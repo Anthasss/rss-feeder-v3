@@ -300,9 +300,24 @@ describe('listAllSintaPublications', () => {
       { page: 3, pageSize: 25 },
       { repo },
     )
-    expect(beyondLastPage.items).toHaveLength(0)
+    expect(beyondLastPage.items).toHaveLength(5)
+    expect(beyondLastPage.page).toBe(2)
     expect(beyondLastPage.totalCount).toBe(30)
     expect(beyondLastPage.totalPages).toBe(2)
+  })
+
+  it('falls back to the first page when the requested page is beyond an empty result', async () => {
+    const repo = createInMemoryPublicationsRepo()
+
+    const result = await listAllSintaPublications(
+      { page: 7, pageSize: 25 },
+      { repo },
+    )
+
+    expect(result.items).toHaveLength(0)
+    expect(result.page).toBe(1)
+    expect(result.totalCount).toBe(0)
+    expect(result.totalPages).toBe(0)
   })
 
   it('paginates filtered results with the filtered total count', async () => {
