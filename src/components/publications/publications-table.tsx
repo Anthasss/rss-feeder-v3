@@ -1,19 +1,26 @@
 import { PaginationFooter } from '@/components/pagination-footer'
 import { CardContent } from '@/components/ui/card'
+import {
+  resolvePublicationTitle,
+  type TitleLanguage,
+} from '@/lib/publication-title'
 import type { ListAllSintaPublicationsResult } from '@/server/sinta-authors-core'
 
 interface PublicationsTableProps {
   publications: ListAllSintaPublicationsResult
+  titleLanguage: TitleLanguage
   isLoading: boolean
   onPageChange: (page: number) => void
 }
 
 /**
  * SINTA Publications table with loading/empty states and server-side
- * pagination. Titles link to the publication URL when one exists.
+ * pagination. Titles are resolved in the selected Title Language, falling back
+ * to the original title, and link to the publication URL when one exists.
  */
 export function PublicationsTable({
   publications,
+  titleLanguage,
   isLoading,
   onPageChange,
 }: PublicationsTableProps) {
@@ -43,7 +50,12 @@ export function PublicationsTable({
                 </tr>
               </thead>
               <tbody>
-                {publications.items.map((publication) => (
+                {publications.items.map((publication) => {
+                  const displayTitle = resolvePublicationTitle(
+                    publication,
+                    titleLanguage,
+                  )
+                  return (
                   <tr
                     key={publication.id}
                     className="border-b border-border last:border-b-0 hover:bg-muted/30"
@@ -56,10 +68,10 @@ export function PublicationsTable({
                           rel="noopener noreferrer"
                           className="hover:underline"
                         >
-                          {publication.title}
+                          {displayTitle}
                         </a>
                       ) : (
-                        publication.title
+                        displayTitle
                       )}
                     </td>
                     <td className="px-4 py-3">{publication.authorName}</td>
@@ -75,7 +87,8 @@ export function PublicationsTable({
                       {publication.cited ?? '—'}
                     </td>
                   </tr>
-                ))}
+                  )
+                })}
               </tbody>
             </table>
           </div>
