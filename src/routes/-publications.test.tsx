@@ -15,6 +15,7 @@ import type {
 } from '@/server/sinta-authors-core'
 
 const mockListAllSintaPublicationsFn = vi.fn()
+const mockGetSintaPublicationFilterOptionsFn = vi.fn()
 const mockShowErrorToast = vi.fn()
 
 vi.mock('@/components/error-toast', () => ({
@@ -29,8 +30,14 @@ vi.mock('@tanstack/react-router', () => ({
 vi.mock('@/server/sinta-authors', () => ({
   listAllSintaPublicationsFn: (opts?: { data?: unknown }) =>
     mockListAllSintaPublicationsFn(opts?.data),
+  getSintaPublicationFilterOptionsFn: () =>
+    mockGetSintaPublicationFilterOptionsFn(),
 }))
 
+import {
+  defaultPublicationsFilters,
+  type PublicationsFilterState,
+} from '@/components/publications/publications-filter-bar'
 import { PublicationsPage, parsePublicationsSearch } from './publications'
 
 function makePublication(
@@ -173,10 +180,9 @@ describe('PublicationsPage', () => {
     fireEvent.click(screen.getByRole('button', { name: /next/i }))
 
     await waitFor(() => {
-      expect(mockListAllSintaPublicationsFn).toHaveBeenCalledWith({
-        page: 2,
-        pageSize: 25,
-      })
+      expect(mockListAllSintaPublicationsFn).toHaveBeenCalledWith(
+        expect.objectContaining({ page: 2, pageSize: 25 }),
+      )
     })
 
     expect(await screen.findByText('Page 2 Title')).toBeInTheDocument()
@@ -373,5 +379,241 @@ describe('PublicationsPage', () => {
     ).toEqual({ titleLanguage: 'english', page: 2 })
     expect(parsePublicationsSearch({ titleLanguage: 'original' })).toEqual({})
     expect(parsePublicationsSearch({ titleLanguage: 'klingon' })).toEqual({})
+  })
+
+  it('parses filter search params and drops invalid values', () => {
+    expect(parsePublicationsSearch({ query: '  deep learning  ' })).toEqual({
+      query: 'deep learning',
+    })
+    expect(parsePublicationsSearch({ query: '   ' })).toEqual({})
+    expect(
+      parsePublicationsSearch({ department: 'Computer Science' }),
+    ).toEqual({ department: 'Computer Science' })
+    expect(parsePublicationsSearch({ department: '' })).toEqual({})
+    expect(parsePublicationsSearch({ year: '2021' })).toEqual({ year: 2021 })
+    expect(parsePublicationsSearch({ year: 2021 })).toEqual({ year: 2021 })
+    expect(parsePublicationsSearch({ year: 'abc' })).toEqual({})
+    expect(parsePublicationsSearch({ year: 0 })).toEqual({})
+    expect(parsePublicationsSearch({ sortBy: 'year' })).toEqual({
+      sortBy: 'year',
+    })
+    expect(parsePublicationsSearch({ sortBy: 'department' })).toEqual({
+      sortBy: 'department',
+    })
+    expect(parsePublicationsSearch({ sortBy: 'author' })).toEqual({})
+    expect(parsePublicationsSearch({ sortBy: 'cited' })).toEqual({})
+    expect(parsePublicationsSearch({ sortOrder: 'desc' })).toEqual({
+      sortOrder: 'desc',
+    })
+    expect(parsePublicationsSearch({ sortOrder: 'asc' })).toEqual({})
+    expect(parsePublicationsSearch({ sortOrder: 'sideways' })).toEqual({})
+    expect(
+      parsePublicationsSearch({
+        page: '2',
+        titleLanguage: 'english',
+        query: 'graph',
+        department: 'Mathematics',
+        year: '2020',
+        sortBy: 'department',
+        sortOrder: 'desc',
+      }),
+    ).toEqual({
+      page: 2,
+      titleLanguage: 'english',
+      query: 'graph',
+      department: 'Mathematics',
+      year: 2020,
+      sortBy: 'department',
+      sortOrder: 'desc',
+    })
+  })
+
+  it('lists every distinct department and year in the filter selects', () => {
+    render(
+      <PublicationsPage
+        initialPublications={makePublicationsResult([])}
+        initialFilterOptions={{
+          departments: ['Computer Science', 'Mathematics'],
+          years: [2021, 2020],
+        }}
+      />,
+    )
+
+    const departmentSelect = screen.getByRole('combobox', {
+      name: /department/i,
+    })
+    expect(
+      [...departmentSelect.querySelectorAll('option')].map((option) =>
+        option.textContent?.trim(),
+      ),
+    ).toEqual(['All Departments', 'Computer Science', 'Mathematics'])
+
+    const yearSelect = screen.getByRole('combobox', { name: /year/i })
+    expect(
+      [...yearSelect.querySelectorAll('option')].map((option) =>
+        option.textContent?.trim(),
+      ),
+    ).toEqual(['All Years', '2021', '2020'])
+
+    const sortBySelect = screen.getByRole('combobox', { name: /sort by/i })
+    expect(
+      [...sortBySelect.querySelectorAll('option')].map((option) =>
+        option.textContent?.trim(),
+      ),
+    ).toEqual(['Sort by Author', 'Sort by Year', 'Sort by Department'])
+  })
+
+  it('submits the search text and requests the first page', async () => {
+    const initialPublications = makePublicationsResult(
+      [makePublication({ id: 1, title: 'Page 2 Title' })],
+      { totalCount: 30, page: 2, totalPages: 2 },
+    )
+    mockListAllSintaPublicationsFn.mockResolvedValue(
+      makePublicationsResult([makePublication({ id: 2, title: 'Filtered Title' })], {
+        totalCount: 1,
+      }),
+    )
+    const onFilterChange = vi.fn()
+
+    render(
+      <PublicationsPage
+        initialPublications={initialPublications}
+        onFilterChange={onFilterChange}
+      />,
+    )
+
+    fireEvent.change(
+      screen.getByRole('searchbox', { name: /search publications/i }),
+      { target: { value: '  deep learning  ' } },
+    )
+    fireEvent.click(screen.getByRole('button', { name: /^search$/i }))
+
+    await waitFor(() => {
+      expect(mockListAllSintaPublicationsFn).toHaveBeenCalledWith(
+        expect.objectContaining({ query: 'deep learning', page: 1 }),
+      )
+    })
+
+    expect(onFilterChange).toHaveBeenCalledWith({
+      query: 'deep learning',
+      department: null,
+      year: null,
+      sortBy: 'author',
+      sortOrder: 'asc',
+    })
+    expect(await screen.findByText('Filtered Title')).toBeInTheDocument()
+  })
+
+  it('applies department, year, sort column, and sort order changes and resets to page 1', async () => {
+    mockListAllSintaPublicationsFn.mockResolvedValue(
+      makePublicationsResult([]),
+    )
+    const initialPublications = makePublicationsResult(
+      [makePublication({ id: 1, title: 'Page 2 Title' })],
+      { totalCount: 30, page: 2, totalPages: 2 },
+    )
+
+    function StatefulPage() {
+      const [filters, setFilters] = useState<PublicationsFilterState>(
+        defaultPublicationsFilters(),
+      )
+      return (
+        <PublicationsPage
+          initialPublications={initialPublications}
+          initialFilterOptions={{
+            departments: ['Computer Science', 'Mathematics'],
+            years: [2021, 2020],
+          }}
+          filters={filters}
+          onFilterChange={setFilters}
+        />
+      )
+    }
+
+    render(<StatefulPage />)
+
+    fireEvent.change(
+      screen.getByRole('combobox', { name: /department/i }),
+      { target: { value: 'Computer Science' } },
+    )
+    await waitFor(() => {
+      expect(mockListAllSintaPublicationsFn).toHaveBeenLastCalledWith(
+        expect.objectContaining({ department: 'Computer Science', page: 1 }),
+      )
+    })
+
+    fireEvent.change(screen.getByRole('combobox', { name: /year/i }), {
+      target: { value: '2021' },
+    })
+    await waitFor(() => {
+      expect(mockListAllSintaPublicationsFn).toHaveBeenLastCalledWith(
+        expect.objectContaining({
+          department: 'Computer Science',
+          year: 2021,
+          page: 1,
+        }),
+      )
+    })
+
+    fireEvent.change(screen.getByRole('combobox', { name: /sort by/i }), {
+      target: { value: 'year' },
+    })
+    await waitFor(() => {
+      expect(mockListAllSintaPublicationsFn).toHaveBeenLastCalledWith(
+        expect.objectContaining({ sortBy: 'year', page: 1 }),
+      )
+    })
+
+    fireEvent.change(screen.getByRole('combobox', { name: /sort order/i }), {
+      target: { value: 'desc' },
+    })
+    await waitFor(() => {
+      expect(mockListAllSintaPublicationsFn).toHaveBeenLastCalledWith(
+        expect.objectContaining({ sortBy: 'year', sortOrder: 'desc', page: 1 }),
+      )
+    })
+  })
+
+  it('clears every filter back to the default view', async () => {
+    mockListAllSintaPublicationsFn.mockResolvedValue(
+      makePublicationsResult([]),
+    )
+    const onFilterChange = vi.fn()
+
+    render(
+      <PublicationsPage
+        initialPublications={makePublicationsResult([])}
+        filters={{
+          query: 'deep',
+          department: 'Computer Science',
+          year: 2021,
+          sortBy: 'year',
+          sortOrder: 'desc',
+        }}
+        onFilterChange={onFilterChange}
+      />,
+    )
+
+    fireEvent.click(screen.getByRole('button', { name: /clear filters/i }))
+
+    await waitFor(() => {
+      expect(mockListAllSintaPublicationsFn).toHaveBeenLastCalledWith(
+        expect.objectContaining({
+          query: undefined,
+          department: undefined,
+          year: undefined,
+          sortBy: 'author',
+          sortOrder: 'asc',
+          page: 1,
+        }),
+      )
+    })
+    expect(onFilterChange).toHaveBeenLastCalledWith({
+      query: '',
+      department: null,
+      year: null,
+      sortBy: 'author',
+      sortOrder: 'asc',
+    })
   })
 })

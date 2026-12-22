@@ -3,6 +3,7 @@ import type { SintaAuthor, SintaImport, SintaImportStatus } from '@/db/schema'
 import {
   createInMemoryPublicationsRepo,
   listAllSintaPublications,
+  listSintaPublicationFilterOptions,
   type NewSintaPublicationInput,
 } from './sinta-authors-core'
 
@@ -302,6 +303,145 @@ describe('listAllSintaPublications', () => {
     expect(beyondLastPage.items).toHaveLength(0)
     expect(beyondLastPage.totalCount).toBe(30)
     expect(beyondLastPage.totalPages).toBe(2)
+  })
+
+  it('paginates filtered results with the filtered total count', async () => {
+    const repo = createInMemoryPublicationsRepo()
+    await repo.bulkInsertPublications(
+      Array.from({ length: 7 }, (_, index) =>
+        makePublicationInput(index + 1, {
+          department:
+            index < 5 ? 'Computer Science' : 'Mathematics',
+          year: 2020 + (index % 3),
+        }),
+      ),
+    )
+
+    const firstPage = await listAllSintaPublications(
+      { department: 'Computer Science', page: 1, pageSize: 2 },
+      { repo },
+    )
+    expect(firstPage.items).toHaveLength(2)
+    expect(firstPage.totalCount).toBe(5)
+    expect(firstPage.totalPages).toBe(3)
+
+    const thirdPage = await listAllSintaPublications(
+      { department: 'Computer Science', page: 3, pageSize: 2 },
+      { repo },
+    )
+    expect(thirdPage.items).toHaveLength(1)
+    expect(thirdPage.totalCount).toBe(5)
+  })
+
+  it('reports distinct departments and years across all publications', async () => {
+    const repo = createInMemoryPublicationsRepo()
+    await repo.bulkInsertPublications([
+      makePublicationInput(1, { department: 'Computer Science', year: 2021 }),
+      makePublicationInput(2, { department: 'Mathematics', year: 2020 }),
+      makePublicationInput(3, { department: 'Computer Science', year: 2021 }),
+      makePublicationInput(4, { department: null, year: null }),
+    ])
+
+    const options = await listSintaPublicationFilterOptions({ repo })
+
+    expect(options.departments).toEqual(['Computer Science', 'Mathematics'])
+    expect(options.years).toEqual([2021, 2020])
+  })
+
+  it('sorts by author, year, and department in both directions with a stable id tiebreaker', async () => {
+    const repo = createInMemoryPublicationsRepo()
+    await repo.bulkInsertPublications([
+      makePublicationInput(1, {
+        authorName: 'Beta',
+        department: 'Mathematics',
+        year: 2020,
+      }),
+      makePublicationInput(2, {
+        authorName: 'Alpha',
+        department: 'Physics',
+        year: 2022,
+      }),
+      makePublicationInput(3, {
+        authorName: 'Beta',
+        department: 'Computer Science',
+        year: 2021,
+      }),
+      makePublicationInput(4, {
+        authorName: 'Alpha',
+        department: 'Mathematics',
+        year: 2022,
+      }),
+      makePublicationInput(5, {
+        authorName: 'Gamma',
+        department: null,
+        year: null,
+      }),
+    ])
+
+    async function ids(sortBy: 'author' | 'year' | 'department', sortOrder: 'asc' | 'desc') {
+      const result = await listAllSintaPublications(
+        { sortBy, sortOrder },
+        { repo },
+      )
+      return result.items.map((item) => item.id)
+    }
+
+    expect(await ids('author', 'asc')).toEqual([2, 4, 1, 3, 5])
+    expect(await ids('author', 'desc')).toEqual([5, 1, 3, 2, 4])
+    expect(await ids('year', 'asc')).toEqual([1, 3, 2, 4, 5])
+    expect(await ids('year', 'desc')).toEqual([2, 4, 3, 1, 5])
+    expect(await ids('department', 'asc')).toEqual([3, 1, 4, 2, 5])
+    expect(await ids('department', 'desc')).toEqual([2, 1, 4, 3, 5])
+  })
+
+  it('filters by department and year', async () => {
+    const repo = createInMemoryPublicationsRepo()
+    await repo.bulkInsertPublications([
+      makePublicationInput(1, { department: 'Computer Science', year: 2020 }),
+      makePublicationInput(2, { department: 'Mathematics', year: 2020 }),
+      makePublicationInput(3, { department: 'Computer Science', year: 2021 }),
+      makePublicationInput(4, { department: null, year: null }),
+    ])
+
+    const byDepartment = await listAllSintaPublications(
+      { department: 'Computer Science' },
+      { repo },
+    )
+    expect(byDepartment.items.map((item) => item.id)).toEqual([1, 3])
+    expect(byDepartment.totalCount).toBe(2)
+
+    const byYear = await listAllSintaPublications({ year: 2020 }, { repo })
+    expect(byYear.items.map((item) => item.id)).toEqual([1, 2])
+
+    const combined = await listAllSintaPublications(
+      { department: 'Computer Science', year: 2021 },
+      { repo },
+    )
+    expect(combined.items.map((item) => item.id)).toEqual([3])
+  })
+
+  it('searches title variants and author name case-insensitively', async () => {
+    const repo = createInMemoryPublicationsRepo()
+    await repo.bulkInsertPublications([
+      makePublicationInput(1, { title: 'Deep Learning for RSS', authorName: 'Alice' }),
+      makePublicationInput(2, {
+        title: 'Other Work',
+        titleIndonesian: 'Pembelajaran Deep',
+        authorName: 'Bob',
+      }),
+      makePublicationInput(3, {
+        title: 'Third Work',
+        titleEnglish: 'A Deep Survey',
+        authorName: 'Carol',
+      }),
+      makePublicationInput(4, { title: 'Fourth Work', authorName: 'Deepak Kumar' }),
+      makePublicationInput(5, { title: 'Nothing Relevant', authorName: 'Zed' }),
+    ])
+
+    const result = await listAllSintaPublications({ query: 'DEEP' }, { repo })
+
+    expect(result.items.map((item) => item.id)).toEqual([1, 2, 3, 4])
+    expect(result.totalCount).toBe(4)
   })
 
   it('orders by author name with an id tiebreaker that is stable across pages', async () => {
