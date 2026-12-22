@@ -57,8 +57,11 @@ function Brand({ compact = false }: { compact?: boolean }) {
       to="/"
       className="flex items-center gap-2.5 font-semibold tracking-tight text-foreground transition-colors hover:text-primary"
     >
-      <span className="flex h-7 w-7 shrink-0 items-center justify-center bg-primary text-primary-foreground">
-        <Rss className="h-4 w-4" aria-hidden="true" />
+      <span className="flex h-7 w-7 shrink-0 items-center justify-center bg-primary text-primary-foreground group-data-[collapsible=icon]:h-4 group-data-[collapsible=icon]:w-4">
+        <Rss
+          className="h-4 w-4 group-data-[collapsible=icon]:h-3 group-data-[collapsible=icon]:w-3"
+          aria-hidden="true"
+        />
       </span>
       <span
         className={cn(
@@ -164,7 +167,12 @@ export function AppShell({ children }: { children: React.ReactNode }) {
           <SidebarHeader>
             <SidebarMenu>
               <SidebarMenuItem>
-                <SidebarMenuButton size="lg" asChild tooltip="RSS Collector">
+                <SidebarMenuButton
+                  size="lg"
+                  asChild
+                  tooltip="RSS Collector"
+                  className="group-data-[collapsible=icon]:justify-center"
+                >
                   <Brand />
                 </SidebarMenuButton>
               </SidebarMenuItem>
@@ -189,17 +197,17 @@ export function AppShell({ children }: { children: React.ReactNode }) {
           </SidebarContent>
 
           <SidebarFooter>
-            <div className="flex items-center gap-2 group-data-[collapsible=icon]:flex-col">
+            <div className="flex flex-col gap-2 group-data-[collapsible=icon]:items-center">
               <ThemeToggle className="group-data-[collapsible=icon]:size-8" />
               <Button
                 type="button"
-                variant="outline"
+                variant="destructive"
                 onClick={handleLogout}
                 disabled={isLoggingOut}
                 aria-label="Logout"
-                className="flex-1 justify-start gap-1.5 group-data-[collapsible=icon]:size-8 group-data-[collapsible=icon]:flex-none group-data-[collapsible=icon]:px-0"
+                className="w-full justify-start gap-1.5 group-data-[collapsible=icon]:size-8 group-data-[collapsible=icon]:justify-center group-data-[collapsible=icon]:px-0"
               >
-                <LogOut className="h-4 w-4" aria-hidden="true" />
+                <LogOut className="h-4 w-4 shrink-0" aria-hidden="true" />
                 <span className="group-data-[collapsible=icon]:hidden">
                   {isLoggingOut ? 'Logging out...' : 'Logout'}
                 </span>
