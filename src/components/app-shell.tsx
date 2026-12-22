@@ -33,6 +33,7 @@ import {
   SidebarProvider,
   SidebarRail,
   SidebarTrigger,
+  useSidebar,
 } from '@/components/ui/sidebar'
 import { useTheme } from '@/components/theme-provider'
 import { cn } from '@/lib/utils'
@@ -42,26 +43,29 @@ const NAV_ITEMS = [
   { to: '/', label: 'Dashboard', icon: LayoutDashboard },
   { to: '/feeds', label: 'Feeds', icon: Rss },
   { to: '/articles', label: 'Articles', icon: Newspaper },
+  { to: '/feed-history', label: 'Feed History', icon: History },
   { to: '/saran', label: 'Saran', icon: Sparkles },
   { to: '/sinta-authors', label: 'SINTA Authors', icon: Users },
   { to: '/topics', label: 'Topics', icon: Tags },
   { to: '/similarity', label: 'Similarity', icon: ScanSearch },
-  { to: '/history', label: 'History', icon: History },
 ] as const
 
 function Brand() {
+  const { toggleSidebar } = useSidebar()
+
   return (
-    <Link
-      to="/"
-      className="flex items-center gap-2.5 font-semibold tracking-tight text-foreground transition-colors hover:text-primary group-data-[collapsible=icon]:justify-center"
+    <button
+      type="button"
+      onClick={toggleSidebar}
+      className="flex cursor-pointer items-center gap-2.5 font-semibold tracking-tight text-foreground transition-colors hover:text-primary group-data-[collapsible=icon]:justify-start"
     >
-      <span className="flex h-7 w-7 shrink-0 items-center justify-center bg-primary text-primary-foreground">
+      <span className="flex size-8 shrink-0 items-center justify-center bg-primary text-primary-foreground">
         <Rss className="h-4 w-4" aria-hidden="true" />
       </span>
-      <span className="text-sm group-data-[collapsible=icon]:hidden">
+      <span className="truncate text-sm">
         RSS Collector
       </span>
-    </Link>
+    </button>
   )
 }
 
@@ -150,13 +154,19 @@ export function AppShell({ children }: { children: React.ReactNode }) {
   return (
     <>
       <SidebarProvider
+        defaultOpen={false}
         className={cn(isFullHeightRoute && 'lg:h-svh lg:overflow-hidden')}
       >
         <Sidebar collapsible="icon">
           <SidebarHeader>
             <SidebarMenu>
               <SidebarMenuItem>
-                <SidebarMenuButton size="lg" asChild tooltip="RSS Collector">
+                <SidebarMenuButton
+                  size="lg"
+                  asChild
+                  tooltip="RSS Collector"
+                  className="group-data-[collapsible=icon]:overflow-visible"
+                >
                   <Brand />
                 </SidebarMenuButton>
               </SidebarMenuItem>

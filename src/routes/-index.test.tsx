@@ -476,7 +476,7 @@ describe('DashboardPage', () => {
     expect(feedsContent).toHaveClass('flex-1', 'min-h-0', 'overflow-y-auto')
 
     const runsHeader = within(runsCard)
-      .getByRole('link', { name: /view history/i })
+      .getByRole('link', { name: /view feed history/i })
       .closest('div')
     const runsContent = within(runsCard)
       .getByText('Example Tech Blog')

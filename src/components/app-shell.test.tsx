@@ -197,7 +197,7 @@ describe('ThemeProvider & AppShell', () => {
     expect(window.localStorage.getItem('rss-collector-theme')).toBe('dark')
   })
 
-  it('renders persistent navigation links to /, /feeds, /articles, /saran, /topics, /similarity, /history, and /sinta-authors in order', () => {
+  it('renders persistent navigation links to /, /feeds, /articles, /feed-history, /saran, /topics, /similarity, and /sinta-authors in order', () => {
     render(
       <ThemeProvider>
         <AppShell>
@@ -212,11 +212,11 @@ describe('ThemeProvider & AppShell', () => {
       'Dashboard',
       'Feeds',
       'Articles',
+      'Feed History',
       'Saran',
       'SINTA Authors',
       'Topics',
       'Similarity',
-      'History',
     ])
 
     expect(screen.getByRole('link', { name: /dashboard/i })).toHaveAttribute(
@@ -243,14 +243,34 @@ describe('ThemeProvider & AppShell', () => {
       'href',
       '/similarity',
     )
-    expect(screen.getByRole('link', { name: /history/i })).toHaveAttribute(
-      'href',
-      '/history',
-    )
+    expect(
+      screen.getByRole('link', { name: /feed history/i }),
+    ).toHaveAttribute('href', '/feed-history')
     expect(screen.getByRole('link', { name: /sinta authors/i })).toHaveAttribute(
       'href',
       '/sinta-authors',
     )
+  })
+
+  it('starts with the desktop sidebar collapsed and expands on toggle', () => {
+    render(
+      <ThemeProvider>
+        <AppShell>
+          <div>Content</div>
+        </AppShell>
+      </ThemeProvider>,
+    )
+
+    const sidebar = document.querySelector('[data-slot="sidebar"]')
+    expect(sidebar).toHaveAttribute('data-state', 'collapsed')
+
+    fireEvent.click(document.querySelector('[data-slot="sidebar-trigger"]')!)
+
+    expect(sidebar).toHaveAttribute('data-state', 'expanded')
+
+    fireEvent.click(screen.getByRole('button', { name: /rss collector/i }))
+
+    expect(sidebar).toHaveAttribute('data-state', 'collapsed')
   })
 
   it('opens the navigation sheet on mobile and hides workspace chrome on /login', () => {
@@ -500,10 +520,10 @@ describe('ThemeProvider & AppShell', () => {
       ).toHaveTextContent(/1\s*\/\s*2/)
     })
 
-    // Settle on /history and complete second article
+    // Settle on /feed-history and complete second article
     mockRouterState = {
-      location: { pathname: '/history' },
-      resolvedLocation: { pathname: '/history' },
+      location: { pathname: '/feed-history' },
+      resolvedLocation: { pathname: '/feed-history' },
       status: 'idle',
       isLoading: false,
     }
@@ -515,7 +535,7 @@ describe('ThemeProvider & AppShell', () => {
           generateArticleSaran={generateArticleSaran}
         >
           <AppShell>
-            <div>History body</div>
+            <div>Feed History body</div>
           </AppShell>
         </SaranBatchProvider>
       </ThemeProvider>,
@@ -864,14 +884,14 @@ describe('ThemeProvider & AppShell', () => {
       ).toHaveTextContent('Saran: 1 / 2')
     })
 
-    // Expand while on /feeds, then navigate to /history — stays expanded
+    // Expand while on /feeds, then navigate to /feed-history — stays expanded
     fireEvent.click(screen.getByRole('button', { name: /expand/i }))
     expect(await screen.findByText('1 / 2')).toBeInTheDocument()
     expect(screen.getByRole('progressbar')).toBeInTheDocument()
 
     mockRouterState = {
-      location: { pathname: '/history' },
-      resolvedLocation: { pathname: '/history' },
+      location: { pathname: '/feed-history' },
+      resolvedLocation: { pathname: '/feed-history' },
       status: 'idle',
       isLoading: false,
     }
@@ -923,7 +943,7 @@ describe('ThemeProvider & AppShell', () => {
     )
     expect(mainOnDashboard).toHaveClass('lg:min-h-0')
 
-    for (const pathname of ['/feeds', '/articles', '/history']) {
+    for (const pathname of ['/feeds', '/articles', '/feed-history']) {
       mockRouterState = {
         location: { pathname },
         resolvedLocation: { pathname },

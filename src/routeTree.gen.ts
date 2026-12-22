@@ -11,8 +11,8 @@
 import { Route as rootRouteImport } from './routes/__root'
 import { Route as IndexRouteImport } from './routes/index'
 import { Route as ArticlesRouteImport } from './routes/articles'
+import { Route as FeedHistoryRouteImport } from './routes/feed-history'
 import { Route as FeedsRouteImport } from './routes/feeds'
-import { Route as HistoryRouteImport } from './routes/history'
 import { Route as LoginRouteImport } from './routes/login'
 import { Route as SaranRouteImport } from './routes/saran'
 import { Route as SimilarityRouteImport } from './routes/similarity'
@@ -31,14 +31,14 @@ const ArticlesRoute = ArticlesRouteImport.update({
   path: '/articles',
   getParentRoute: () => rootRouteImport,
 } as any)
+const FeedHistoryRoute = FeedHistoryRouteImport.update({
+  id: '/feed-history',
+  path: '/feed-history',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const FeedsRoute = FeedsRouteImport.update({
   id: '/feeds',
   path: '/feeds',
-  getParentRoute: () => rootRouteImport,
-} as any)
-const HistoryRoute = HistoryRouteImport.update({
-  id: '/history',
-  path: '/history',
   getParentRoute: () => rootRouteImport,
 } as any)
 const LoginRoute = LoginRouteImport.update({
@@ -80,8 +80,8 @@ const ApiCronFetchRoute = ApiCronFetchRouteImport.update({
 export interface FileRoutesByFullPath {
   '/': typeof IndexRoute
   '/articles': typeof ArticlesRoute
+  '/feed-history': typeof FeedHistoryRoute
   '/feeds': typeof FeedsRoute
-  '/history': typeof HistoryRoute
   '/login': typeof LoginRoute
   '/saran': typeof SaranRoute
   '/similarity': typeof SimilarityRoute
@@ -93,8 +93,8 @@ export interface FileRoutesByFullPath {
 export interface FileRoutesByTo {
   '/': typeof IndexRoute
   '/articles': typeof ArticlesRoute
+  '/feed-history': typeof FeedHistoryRoute
   '/feeds': typeof FeedsRoute
-  '/history': typeof HistoryRoute
   '/login': typeof LoginRoute
   '/saran': typeof SaranRoute
   '/similarity': typeof SimilarityRoute
@@ -107,8 +107,8 @@ export interface FileRoutesById {
   __root__: typeof rootRouteImport
   '/': typeof IndexRoute
   '/articles': typeof ArticlesRoute
+  '/feed-history': typeof FeedHistoryRoute
   '/feeds': typeof FeedsRoute
-  '/history': typeof HistoryRoute
   '/login': typeof LoginRoute
   '/saran': typeof SaranRoute
   '/similarity': typeof SimilarityRoute
@@ -122,8 +122,8 @@ export interface FileRouteTypes {
   fullPaths:
     | '/'
     | '/articles'
+    | '/feed-history'
     | '/feeds'
-    | '/history'
     | '/login'
     | '/saran'
     | '/similarity'
@@ -135,8 +135,8 @@ export interface FileRouteTypes {
   to:
     | '/'
     | '/articles'
+    | '/feed-history'
     | '/feeds'
-    | '/history'
     | '/login'
     | '/saran'
     | '/similarity'
@@ -148,8 +148,8 @@ export interface FileRouteTypes {
     | '__root__'
     | '/'
     | '/articles'
+    | '/feed-history'
     | '/feeds'
-    | '/history'
     | '/login'
     | '/saran'
     | '/similarity'
@@ -162,8 +162,8 @@ export interface FileRouteTypes {
 export interface RootRouteChildren {
   IndexRoute: typeof IndexRoute
   ArticlesRoute: typeof ArticlesRoute
+  FeedHistoryRoute: typeof FeedHistoryRoute
   FeedsRoute: typeof FeedsRoute
-  HistoryRoute: typeof HistoryRoute
   LoginRoute: typeof LoginRoute
   SaranRoute: typeof SaranRoute
   SimilarityRoute: typeof SimilarityRoute
@@ -189,18 +189,18 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof ArticlesRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/feed-history': {
+      id: '/feed-history'
+      path: '/feed-history'
+      fullPath: '/feed-history'
+      preLoaderRoute: typeof FeedHistoryRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/feeds': {
       id: '/feeds'
       path: '/feeds'
       fullPath: '/feeds'
       preLoaderRoute: typeof FeedsRouteImport
-      parentRoute: typeof rootRouteImport
-    }
-    '/history': {
-      id: '/history'
-      path: '/history'
-      fullPath: '/history'
-      preLoaderRoute: typeof HistoryRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/login': {
@@ -258,8 +258,8 @@ declare module '@tanstack/react-router' {
 const rootRouteChildren: RootRouteChildren = {
   IndexRoute: IndexRoute,
   ArticlesRoute: ArticlesRoute,
+  FeedHistoryRoute: FeedHistoryRoute,
   FeedsRoute: FeedsRoute,
-  HistoryRoute: HistoryRoute,
   LoginRoute: LoginRoute,
   SaranRoute: SaranRoute,
   SimilarityRoute: SimilarityRoute,

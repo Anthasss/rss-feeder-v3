@@ -17,7 +17,7 @@ import { listFeedsFn } from '@/server/feeds'
 import { listFetchRunsFn } from '@/server/history'
 import type { ListFetchRunsResult } from '@/server/history-core'
 
-export const Route = createFileRoute('/history')({
+export const Route = createFileRoute('/feed-history')({
   loader: async () => {
     const [initialHistory, feeds] = await Promise.all([
       listFetchRunsFn({ data: { page: 1 } }),
@@ -25,12 +25,12 @@ export const Route = createFileRoute('/history')({
     ])
     return { initialHistory, feeds }
   },
-  component: HistoryRouteComponent,
+  component: FeedHistoryRouteComponent,
 })
 
-function HistoryRouteComponent() {
+function FeedHistoryRouteComponent() {
   const { initialHistory, feeds } = Route.useLoaderData()
-  return <HistoryPage initialHistory={initialHistory} feeds={feeds} />
+  return <FeedHistoryPage initialHistory={initialHistory} feeds={feeds} />
 }
 
 const EMPTY_HISTORY: ListFetchRunsResult = {
@@ -41,15 +41,15 @@ const EMPTY_HISTORY: ListFetchRunsResult = {
   totalPages: 0,
 }
 
-interface HistoryPageProps {
+interface FeedHistoryPageProps {
   initialHistory?: ListFetchRunsResult
   feeds?: Feed[]
 }
 
-export function HistoryPage({
+export function FeedHistoryPage({
   initialHistory = EMPTY_HISTORY,
   feeds = [],
-}: HistoryPageProps) {
+}: FeedHistoryPageProps) {
   const {
     history,
     searchInput,
@@ -69,7 +69,7 @@ export function HistoryPage({
     <div className="space-y-6">
       {/* NOTE: Page header at the top */}
       <PageHeader
-        title="History"
+        title="Feed History"
         description="Audit manual and scheduled Fetch Runs, timings, and Article counts."
         actionsClassName="items-baseline"
       >

@@ -31,8 +31,8 @@ export function RecentFetchRunsCard({ runs }: RecentFetchRunsCardProps) {
           </CardDescription>
         </div>
         <Button asChild variant="ghost" size="sm">
-          <Link to="/history">
-            View History
+          <Link to="/feed-history">
+            View Feed History
             <ArrowRight className="h-3.5 w-3.5" />
           </Link>
         </Button>

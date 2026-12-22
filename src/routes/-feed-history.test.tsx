@@ -30,7 +30,7 @@ vi.mock('@/server/feeds', () => ({
   listFeedsFn: () => mockListFeedsFn(),
 }))
 
-import { HistoryPage } from './history'
+import { FeedHistoryPage } from './feed-history'
 
 function makeFeed(overrides: Partial<Feed> = {}): Feed {
   const now = new Date('2026-03-01T00:00:00.000Z')
@@ -81,7 +81,7 @@ function makeHistoryResult(
   }
 }
 
-describe('HistoryPage', () => {
+describe('FeedHistoryPage', () => {
   beforeEach(() => {
     mockListFetchRunsFn.mockReset()
     mockListFeedsFn.mockReset()
@@ -123,7 +123,7 @@ describe('HistoryPage', () => {
       }),
     ])
 
-    render(<HistoryPage initialHistory={initialHistory} feeds={feeds} />)
+    render(<FeedHistoryPage initialHistory={initialHistory} feeds={feeds} />)
 
     const table = screen.getByRole('table')
     expect(table).toBeInTheDocument()
@@ -151,7 +151,7 @@ describe('HistoryPage', () => {
 
   it('displays an empty state when no Fetch Runs match', () => {
     render(
-      <HistoryPage
+      <FeedHistoryPage
         initialHistory={makeHistoryResult([])}
         feeds={[makeFeed({ id: 1, title: 'Example Tech Blog' })]}
       />,
@@ -199,7 +199,7 @@ describe('HistoryPage', () => {
       .mockResolvedValueOnce(filteredByDate)
       .mockResolvedValueOnce(filteredByDate)
 
-    render(<HistoryPage initialHistory={initialHistory} feeds={feeds} />)
+    render(<FeedHistoryPage initialHistory={initialHistory} feeds={feeds} />)
 
     fireEvent.change(screen.getByLabelText(/^feed$/i), {
       target: { value: '2' },
@@ -279,7 +279,7 @@ describe('HistoryPage', () => {
       }),
     ])
 
-    render(<HistoryPage initialHistory={initialHistory} feeds={[]} />)
+    render(<FeedHistoryPage initialHistory={initialHistory} feeds={[]} />)
 
     expect(screen.queryByText(fullError)).not.toBeInTheDocument()
 
@@ -318,7 +318,7 @@ describe('HistoryPage', () => {
       { totalCount: 60, page: 1, pageSize: 25, totalPages: 3 },
     )
 
-    render(<HistoryPage initialHistory={initialHistory} feeds={[]} />)
+    render(<FeedHistoryPage initialHistory={initialHistory} feeds={[]} />)
 
     fireEvent.change(screen.getByLabelText(/^status$/i), {
       target: { value: 'error' },
@@ -373,7 +373,7 @@ describe('HistoryPage', () => {
       .mockResolvedValueOnce(filteredHistory)
       .mockResolvedValueOnce(initialHistory)
 
-    render(<HistoryPage initialHistory={initialHistory} feeds={[makeFeed()]} />)
+    render(<FeedHistoryPage initialHistory={initialHistory} feeds={[makeFeed()]} />)
 
     expect(screen.queryByText(/filter fetch runs/i)).not.toBeInTheDocument()
     expect(
@@ -422,7 +422,7 @@ describe('HistoryPage', () => {
       .mockResolvedValueOnce(searchedHistory)
       .mockResolvedValueOnce(initialHistory)
 
-    render(<HistoryPage initialHistory={initialHistory} feeds={[makeFeed()]} />)
+    render(<FeedHistoryPage initialHistory={initialHistory} feeds={[makeFeed()]} />)
 
     const searchBox = screen.getByLabelText(/search fetch runs/i)
     fireEvent.change(searchBox, { target: { value: '503' } })
