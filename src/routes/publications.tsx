@@ -1,13 +1,8 @@
 // NOTE: Router
-import { createFileRoute } from '@tanstack/react-router'
+import { createFileRoute, redirect } from '@tanstack/react-router'
 
 // NOTE: Components
-import {
-  PublicationsFilterBar,
-  type PublicationsFilterState,
-  type PublicationsSortBy,
-  type PublicationsSortOrder,
-} from '@/components/publications/publications-filter-bar'
+import { PublicationsFilterBar } from '@/components/publications/publications-filter-bar'
 import { PublicationsTable } from '@/components/publications/publications-table'
 import { TitleLanguageToggle } from '@/components/publications/title-language-toggle'
 import { PageHeader } from '@/components/page-header'
@@ -20,6 +15,16 @@ import { usePublicationsPage } from '@/hooks/use-publications-page'
 import { parsePositiveInt } from '@/lib/parse-positive-int'
 import type { TitleLanguage } from '@/lib/publication-title'
 import {
+  defaultPublicationsFilters,
+  isPublicationSortKey,
+  publicationsFiltersFromSearch,
+  publicationsFiltersToSearch,
+  type PublicationSortKey,
+  type PublicationSortOrder,
+  type PublicationsFilterState,
+  type PublicationsSearchState,
+} from '@/lib/publication-filters'
+import {
   getSintaPublicationFilterOptionsFn,
   listAllSintaPublicationsFn,
 } from '@/server/sinta-authors'
@@ -28,17 +33,12 @@ import type {
   SintaPublicationFilterOptions,
 } from '@/server/sinta-authors-core'
 
-export interface PublicationsSearch {
+export interface PublicationsSearch extends PublicationsSearchState {
   page?: number
   titleLanguage?: Exclude<TitleLanguage, 'original'>
-  query?: string
-  department?: string
-  year?: number
-  sortBy?: Exclude<PublicationsSortBy, 'author'>
-  sortOrder?: Exclude<PublicationsSortOrder, 'asc'>
 }
 
-function parsePositiveIntSearchParam(value: unknown): number | undefined {
+function parseStrictPositiveIntParam(value: unknown): number | undefined {
   if (typeof value === 'number') {
     return Number.isInteger(value) && value > 0 ? value : undefined
   }
@@ -64,14 +64,14 @@ function parseTitleLanguageSearchParam(
 
 function parseSortBySearchParam(
   value: unknown,
-): Exclude<PublicationsSortBy, 'author'> | undefined {
-  return value === 'year' || value === 'department' ? value : undefined
+): Exclude<PublicationSortKey, 'author'> | undefined {
+  return isPublicationSortKey(value) && value !== 'author' ? value : undefined
 }
 
 function parseSortOrderSearchParam(
   value: unknown,
-): Exclude<PublicationsSortOrder, 'asc'> | undefined {
-  return value === 'desc' ? value : undefined
+): Exclude<PublicationSortOrder, 'asc'> | undefined {
+  return value === 'desc' ? 'desc' : undefined
 }
 
 /**
@@ -86,11 +86,11 @@ export function parsePublicationsSearch(
   search: Record<string, unknown>,
 ): PublicationsSearch {
   return {
-    page: parsePositiveIntSearchParam(search.page),
+    page: parseStrictPositiveIntParam(search.page),
     titleLanguage: parseTitleLanguageSearchParam(search.titleLanguage),
     query: parseStringSearchParam(search.query),
     department: parseStringSearchParam(search.department),
-    year: parsePositiveIntSearchParam(search.year),
+    year: parseStrictPositiveIntParam(search.year),
     sortBy: parseSortBySearchParam(search.sortBy),
     sortOrder: parseSortOrderSearchParam(search.sortOrder),
   }
@@ -130,32 +130,69 @@ export function normalizePublicationsSearch(
 }
 
 /**
- * Expands the compact URL search params into the full filter state the page
- * controls render, applying the defaults.
+ * Whether the raw URL search already equals the canonical search. Raw values
+ * are strings, so they are compared by their string form: `?page=2` matches the
+ * canonical `page: 2`, while a stale, malformed, unknown, or redundant default
+ * param does not match and is rewritten away.
  */
-export function publicationsFiltersFromSearch(
+export function isCanonicalPublicationSearch(
+  rawSearch: Record<string, unknown>,
+  canonicalSearch: PublicationsSearch,
+): boolean {
+  const canonicalEntries = Object.entries(canonicalSearch).filter(
+    ([, value]) => value !== undefined,
+  )
+  if (Object.keys(rawSearch).length !== canonicalEntries.length) return false
+  return canonicalEntries.every(
+    ([key, value]) =>
+      rawSearch[key] !== undefined &&
+      String(rawSearch[key]) === String(value),
+  )
+}
+
+/** Builds the canonical URL search for a filter state, keeping the display-only title language. */
+export function publicationSearchFromFilters(
   search: PublicationsSearch,
-): PublicationsFilterState {
+  filters: PublicationsFilterState,
+): PublicationsSearch {
   return {
-    query: search.query ?? '',
-    department: search.department ?? null,
-    year: search.year ?? null,
-    sortBy: search.sortBy ?? 'author',
-    sortOrder: search.sortOrder ?? 'asc',
+    titleLanguage: search.titleLanguage,
+    ...publicationsFiltersToSearch(filters),
   }
 }
 
-function publicationsFiltersToSearch(
-  filters: PublicationsFilterState,
+/**
+ * Applies one filter change on top of the latest search. Taking the previous
+ * search as input (instead of a rendered filters snapshot) makes two rapid
+ * changes compose instead of overwriting each other. Any filter change also
+ * resets the page, because the result set changes.
+ */
+export function applyPublicationFilterChange<
+  K extends keyof PublicationsFilterState,
+>(
+  search: PublicationsSearch,
+  key: K,
+  value: PublicationsFilterState[K],
 ): PublicationsSearch {
-  const search: PublicationsSearch = {}
-  const query = filters.query.trim()
-  if (query) search.query = query
-  if (filters.department) search.department = filters.department
-  if (filters.year !== null) search.year = filters.year
-  if (filters.sortBy !== 'author') search.sortBy = filters.sortBy
-  if (filters.sortOrder !== 'asc') search.sortOrder = filters.sortOrder
-  return search
+  return publicationSearchFromFilters(search, {
+    ...publicationsFiltersFromSearch(search),
+    [key]: value,
+  })
+}
+
+/** Clears every filter, keeping the display-only title language. */
+export function clearPublicationFilters(
+  search: PublicationsSearch,
+): PublicationsSearch {
+  return publicationSearchFromFilters(search, defaultPublicationsFilters())
+}
+
+/** Moves to a page, omitting the default first page from the URL. */
+export function withPublicationPage(
+  search: PublicationsSearch,
+  page: number,
+): PublicationsSearch {
+  return { ...search, page: page <= 1 ? undefined : page }
 }
 
 export const Route = createFileRoute('/publications')({
@@ -169,7 +206,7 @@ export const Route = createFileRoute('/publications')({
     sortBy: search.sortBy,
     sortOrder: search.sortOrder,
   }),
-  loader: async ({ deps }) => {
+  loader: async ({ deps, location }) => {
     const [listedPublications, filterOptions] = await Promise.all([
       listAllSintaPublicationsFn({ data: deps }),
       getSintaPublicationFilterOptionsFn(),
@@ -183,6 +220,25 @@ export const Route = createFileRoute('/publications')({
     const initialPublications = isStale
       ? await listAllSintaPublicationsFn({ data: normalizedSearch })
       : listedPublications
+
+    // NOTE: The URL is the single source of page state. When anything had to be
+    // normalized (malformed/unknown raw params, stale department or year, a page
+    // past the end), replace the URL with the canonical search so reload and
+    // title toggles cannot reintroduce the stale value.
+    const canonicalSearch: PublicationsSearch = {
+      ...parsePublicationsSearch(location.search),
+      ...normalizedSearch,
+      page:
+        initialPublications.page === 1 ? undefined : initialPublications.page,
+    }
+    if (!isCanonicalPublicationSearch(location.search, canonicalSearch)) {
+      throw redirect({
+        to: '/publications',
+        search: canonicalSearch,
+        replace: true,
+      })
+    }
+
     return { initialPublications, filterOptions }
   },
   component: PublicationsRouteComponent,
@@ -192,6 +248,11 @@ function PublicationsRouteComponent() {
   const { initialPublications, filterOptions } = Route.useLoaderData()
   const search = Route.useSearch()
   const navigate = Route.useNavigate()
+  // NOTE: The loader owns fetching now, so the loading indicator comes from the
+  // router's navigation state for this route instead of a second request.
+  const isLoading = Route.useMatch({
+    select: (match) => match.isFetching !== false,
+  })
 
   return (
     <PublicationsPage
@@ -201,26 +262,30 @@ function PublicationsRouteComponent() {
       filters={publicationsFiltersFromSearch(
         normalizePublicationsSearch(search, filterOptions),
       )}
-      onFilterChange={(filters) => {
+      isLoading={isLoading}
+      onFilterChange={(key, value) => {
         void navigate({
-          search: {
-            titleLanguage: search.titleLanguage,
-            ...publicationsFiltersToSearch(filters),
-          },
+          search: (previous) =>
+            applyPublicationFilterChange(previous, key, value),
+        })
+      }}
+      onClearFilters={() => {
+        void navigate({
+          search: (previous) => clearPublicationFilters(previous),
         })
       }}
       onPageChange={(page) => {
         void navigate({
-          search: { ...search, page: page <= 1 ? undefined : page },
+          search: (previous) => withPublicationPage(previous, page),
         })
       }}
       onTitleLanguageChange={(titleLanguage) => {
         void navigate({
-          search: {
-            ...search,
+          search: (previous) => ({
+            ...previous,
             titleLanguage:
               titleLanguage === 'original' ? undefined : titleLanguage,
-          },
+          }),
         })
       }}
     />
@@ -232,7 +297,12 @@ export interface PublicationsPageProps {
   initialFilterOptions?: SintaPublicationFilterOptions
   titleLanguage?: TitleLanguage
   filters?: PublicationsFilterState
-  onFilterChange?: (filters: PublicationsFilterState) => void
+  isLoading?: boolean
+  onFilterChange?: <K extends keyof PublicationsFilterState>(
+    key: K,
+    value: PublicationsFilterState[K],
+  ) => void
+  onClearFilters?: () => void
   onPageChange?: (page: number) => void
   onTitleLanguageChange?: (titleLanguage: TitleLanguage) => void
 }
@@ -242,7 +312,9 @@ export function PublicationsPage({
   initialFilterOptions,
   titleLanguage = 'original',
   filters,
+  isLoading = false,
   onFilterChange,
+  onClearFilters,
   onPageChange,
   onTitleLanguageChange,
 }: PublicationsPageProps) {
@@ -252,7 +324,6 @@ export function PublicationsPage({
     searchInput,
     setSearchInput,
     filters: activeFilters,
-    isLoading,
     hasActiveFilters,
     handleFilterChange,
     handleSearchSubmit,
@@ -262,8 +333,9 @@ export function PublicationsPage({
     initialPublications,
     initialFilterOptions,
     filters,
-    onPageChange,
     onFilterChange,
+    onClearFilters,
+    onPageChange,
   })
 
   return (

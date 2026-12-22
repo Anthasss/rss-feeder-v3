@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest'
 import type { SintaAuthor, SintaImport, SintaImportStatus } from '@/db/schema'
 import {
   createInMemoryPublicationsRepo,
+  escapeLikePattern,
   listAllSintaPublications,
   listSintaPublicationFilterOptions,
   type NewSintaPublicationInput,
@@ -457,6 +458,28 @@ describe('listAllSintaPublications', () => {
 
     expect(result.items.map((item) => item.id)).toEqual([1, 2, 3, 4])
     expect(result.totalCount).toBe(4)
+  })
+
+  it('treats LIKE wildcards in the search text as literal characters', async () => {
+    const repo = createInMemoryPublicationsRepo()
+    await repo.bulkInsertPublications([
+      makePublicationInput(1, { title: '100% Coverage' }),
+      makePublicationInput(2, { title: 'Deep_Learning' }),
+      makePublicationInput(3, { title: 'Plain Title' }),
+    ])
+
+    const percent = await listAllSintaPublications({ query: '%' }, { repo })
+    expect(percent.items.map((item) => item.id)).toEqual([1])
+
+    const underscore = await listAllSintaPublications({ query: '_' }, { repo })
+    expect(underscore.items.map((item) => item.id)).toEqual([2])
+  })
+
+  it('escapes LIKE metacharacters in the Drizzle search pattern', () => {
+    expect(escapeLikePattern('100%')).toBe('100\\%')
+    expect(escapeLikePattern('a_b')).toBe('a\\_b')
+    expect(escapeLikePattern('back\\slash')).toBe('back\\\\slash')
+    expect(escapeLikePattern('plain query')).toBe('plain query')
   })
 
   it('orders by author name with an id tiebreaker that is stable across pages', async () => {
