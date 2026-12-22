@@ -333,6 +333,49 @@ describe('TopicsPage', () => {
     }
   })
 
+  it('sections the metadata into notebook, coherence, and hyperparameters regions', () => {
+    const run = makeDetail({
+      id: 7,
+      notebook: 'Pemodelan_Topik_Saran_v2_Basa_DB',
+      hyperparameters: { jumlah_topik: 9, ga: { population: 20 } },
+    })
+
+    render(
+      <TopicsPage
+        initialRuns={makeListResult([makeRun({ id: 7 })])}
+        runId={7}
+        initialRun={run}
+      />,
+    )
+
+    const metadata = screen.getByRole('region', {
+      name: /topic run metadata/i,
+    })
+    expect(
+      within(metadata).getByRole('heading', {
+        name: 'Pemodelan_Topik_Saran_v2_Basa_DB',
+      }),
+    ).toBeInTheDocument()
+
+    const coherence = within(metadata).getByRole('region', {
+      name: 'Coherence',
+    })
+    expect(
+      within(metadata).getAllByRole('heading', { name: /coherence/i }),
+    ).toHaveLength(1)
+    expect(
+      within(coherence).getByText(
+        /no coherence scores recorded for lda or lda \+ ga/i,
+      ),
+    ).toBeInTheDocument()
+
+    const hyperparameters = within(metadata).getByRole('region', {
+      name: 'Hyperparameters',
+    })
+    expect(within(hyperparameters).getByText('Jumlah Topik')).toBeInTheDocument()
+    expect(within(hyperparameters).getByText('population')).toBeInTheDocument()
+  })
+
   it('falls back to the Topic Run id as the metadata header when the notebook name is missing', () => {
     const run = makeDetail({ id: 7, notebook: '' })
 

@@ -1,15 +1,8 @@
 import type { ReactNode } from 'react'
 import { ExternalLink } from 'lucide-react'
 import { Badge } from '@/components/ui/badge'
-import {
-  Card,
-  CardContent,
-  CardHeader,
-  CardTitle,
-} from '@/components/ui/card'
 import { TopicCoherenceChart } from '@/components/topics/topic-coherence-chart'
 import { formatGmt8Timestamp } from '@/lib/date-time'
-import { cn } from '@/lib/utils'
 import type { TopicRunDetail } from '@/server/topic-runs-core'
 
 const HYPERPARAMETER_LABELS: Record<string, string> = {
@@ -87,11 +80,9 @@ function SectionHeader({ id, children }: { id: string; children: ReactNode }) {
 
 interface TopicRunMetadataCardProps {
   run: TopicRunDetail
-  /** Whether to hide the CardHeader (title) */
-  hideHeader?: boolean
 }
 
-export function TopicRunMetadataCard({ run, hideHeader = false }: TopicRunMetadataCardProps) {
+export function TopicRunMetadataCard({ run }: TopicRunMetadataCardProps) {
   const hyperparameters = run.hyperparameters
   const isHyperparametersObject = isPlainObject(hyperparameters)
   const hyperparameterEntries = isHyperparametersObject
@@ -99,90 +90,89 @@ export function TopicRunMetadataCard({ run, hideHeader = false }: TopicRunMetada
     : []
 
   return (
-    <Card role="region" aria-label="Topic Run metadata" className={hideHeader ? "border-0 shadow-none rounded-none" : undefined}>
-      {!hideHeader && (
-        <CardHeader className="border-b border-border">
-          <CardTitle>Topic Run #{run.id}</CardTitle>
-        </CardHeader>
-      )}
+    <div
+      role="region"
+      aria-label="Topic Run metadata"
+      className="divide-y divide-border"
+    >
+      <section
+        aria-labelledby="topic-run-notebook-name"
+        className="space-y-3 p-4"
+      >
+        <SectionHeader id="topic-run-notebook-name">
+          {run.notebook || `Topic Run #${run.id}`}
+        </SectionHeader>
+        <dl className="space-y-2">
+          <MetadataRow label="Created">
+            {formatGmt8Timestamp(run.createdAt)}
+          </MetadataRow>
+          <MetadataRow label="URL">
+            {run.notebookUrl ? (
+              <a
+                href={run.notebookUrl}
+                target="_blank"
+                rel="noreferrer"
+                className="break-all underline underline-offset-2"
+              >
+                {run.notebookUrl}
+                <ExternalLink
+                  className="ml-1 inline-block h-3.5 w-3.5"
+                  aria-hidden="true"
+                />
+                <span className="sr-only"> (opens in new tab)</span>
+              </a>
+            ) : (
+              'No URL'
+            )}
+          </MetadataRow>
+          <MetadataRow label="Saran">{String(run.saranCount)}</MetadataRow>
+          <MetadataRow label="Topics">{String(run.numTopics)}</MetadataRow>
+          <MetadataRow label="Top words">
+            {String(run.nTopWords)}
+          </MetadataRow>
+          <MetadataRow label="LLM model">{run.llmModel}</MetadataRow>
+        </dl>
+      </section>
 
-      <CardContent className={cn("space-y-6 pt-5", hideHeader && "p-4")}>
-        <section
-          aria-labelledby="topic-run-notebook-name"
-          className="space-y-3"
-        >
-          <SectionHeader id="topic-run-notebook-name">
-            {run.notebook || `Topic Run #${run.id}`}
-          </SectionHeader>
-          <dl className="space-y-2">
-            <MetadataRow label="Created">
-              {formatGmt8Timestamp(run.createdAt)}
-            </MetadataRow>
-            <MetadataRow label="URL">
-              {run.notebookUrl ? (
-                <a
-                  href={run.notebookUrl}
-                  target="_blank"
-                  rel="noreferrer"
-                  className="break-all underline underline-offset-2"
-                >
-                  {run.notebookUrl}
-                  <ExternalLink
-                    className="ml-1 inline-block h-3.5 w-3.5"
-                    aria-hidden="true"
-                  />
-                  <span className="sr-only"> (opens in new tab)</span>
-                </a>
-              ) : (
-                'No URL'
-              )}
-            </MetadataRow>
-            <MetadataRow label="Saran">{String(run.saranCount)}</MetadataRow>
-            <MetadataRow label="Topics">{String(run.numTopics)}</MetadataRow>
-            <MetadataRow label="Top words">
-              {String(run.nTopWords)}
-            </MetadataRow>
-            <MetadataRow label="LLM model">{run.llmModel}</MetadataRow>
-          </dl>
-        </section>
-
+      <section
+        aria-labelledby="topic-run-coherence"
+        className="space-y-3 p-4"
+      >
+        <SectionHeader id="topic-run-coherence">Coherence</SectionHeader>
         <TopicCoherenceChart topics={run.topics} />
+      </section>
 
-        <section
-          aria-labelledby="topic-run-hyperparameters"
-          className="space-y-3 border-t border-border pt-4"
-        >
-          <h2
-            id="topic-run-hyperparameters"
-            className="text-sm font-semibold"
-          >
-            Hyperparameters
-          </h2>
+      <section
+        aria-labelledby="topic-run-hyperparameters"
+        className="space-y-3 p-4"
+      >
+        <SectionHeader id="topic-run-hyperparameters">
+          Hyperparameters
+        </SectionHeader>
 
-          {!isHyperparametersObject ? (
-            <pre className="overflow-x-auto bg-secondary/40 p-3 font-mono text-xs">
-              {JSON.stringify(hyperparameters, null, 2)}
-            </pre>
-          ) : hyperparameterEntries.length === 0 ? (
-            <p className="text-sm text-muted-foreground">
-              No hyperparameters recorded.
-            </p>
-          ) : (
-            <dl className="grid gap-3 sm:grid-cols-2">
-              {hyperparameterEntries.map(([key, value]) => (
-                <div key={key} className="space-y-1 border border-border p-3">
-                  <dt className="text-xs uppercase tracking-wide text-muted-foreground">
-                    {HYPERPARAMETER_LABELS[key] ?? key}
-                  </dt>
-                  <dd>
-                    <HyperparameterValue value={value} />
-                  </dd>
-                </div>
-              ))}
-            </dl>
-          )}
-        </section>
-      </CardContent>
-    </Card>
+        {!isHyperparametersObject ? (
+          <pre className="overflow-x-auto bg-secondary/40 p-3 font-mono text-xs">
+            {JSON.stringify(hyperparameters, null, 2)}
+          </pre>
+        ) : hyperparameterEntries.length === 0 ? (
+          <p className="text-sm text-muted-foreground">
+            No hyperparameters recorded.
+          </p>
+        ) : (
+          <dl className="grid gap-3 sm:grid-cols-2">
+            {hyperparameterEntries.map(([key, value]) => (
+              <div key={key} className="space-y-1 border border-border p-3">
+                <dt className="text-xs uppercase tracking-wide text-muted-foreground">
+                  {HYPERPARAMETER_LABELS[key] ?? key}
+                </dt>
+                <dd>
+                  <HyperparameterValue value={value} />
+                </dd>
+              </div>
+            ))}
+          </dl>
+        )}
+      </section>
+    </div>
   )
 }

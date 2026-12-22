@@ -134,8 +134,7 @@ export function TopicRunSidebar({
           )
         ) : selectedRun ? (
           <div className="h-full overflow-y-auto">
-            {/* TopicRunMetadataCard without its own CardHeader */}
-            <TopicRunMetadataCard run={selectedRun} hideHeader />
+            <TopicRunMetadataCard run={selectedRun} />
           </div>
         ) : (
           <div className="h-full flex items-center justify-center p-4">

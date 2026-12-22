@@ -83,16 +83,8 @@ export function TopicCoherenceChart({ topics }: { topics: Topic[] }) {
   )
 
   return (
-    <section
-      aria-labelledby="topic-coherence-chart-title"
-      className="space-y-3 border-t border-border pt-4"
-    >
-      <div className="flex items-baseline justify-between gap-2">
-        <h2 id="topic-coherence-chart-title" className="text-sm font-semibold">
-          Topic Coherence (CV)
-        </h2>
-        <span className="text-xs text-muted-foreground">LDA vs LDA + GA</span>
-      </div>
+    <div className="space-y-3">
+      <span className="text-xs text-muted-foreground">LDA vs LDA + GA</span>
 
       {!hasScores ? (
         <p className="text-sm text-muted-foreground">
@@ -174,6 +166,6 @@ export function TopicCoherenceChart({ topics }: { topics: Topic[] }) {
           </BarChart>
         </ChartContainer>
       )}
-    </section>
+    </div>
   )
 }
