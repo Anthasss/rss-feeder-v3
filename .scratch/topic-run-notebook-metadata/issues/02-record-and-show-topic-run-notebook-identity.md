@@ -4,13 +4,13 @@
 
 **Blocked by:** None (can start immediately)
 
-**Status:** ready-for-agent
+**Status:** done
 
-- [ ] `topic_runs` stores notebook name and URL, both not null with an empty-string default, and an additive migration is generated.
-- [ ] The Topic Run detail exposes notebook name and URL; the Topic Run summary is unchanged.
-- [ ] The card header shows the notebook name, falling back to `Topic Run #id`.
-- [ ] The URL row shows the full URL, wraps, is underlined, opens in a new tab with `rel="noreferrer"`, has a decorative external-link icon, and a screen-reader "(opens in new tab)" hint.
-- [ ] An empty URL renders "No URL" with no link or icon.
-- [ ] The first section lists Created, URL, Saran, Topics, Top words and LLM model as label/value rows.
-- [ ] No notebook file is modified.
-- [ ] The Topics page test covers header, fallback, link attributes and "No URL"; the topic-runs core and schema tests cover the new fields; typecheck and those suites pass.
+- [x] `topic_runs` stores notebook name and URL, both not null with an empty-string default, and an additive migration is generated.
+- [x] The Topic Run detail exposes notebook name and URL; the Topic Run summary is unchanged.
+- [x] The card header shows the notebook name, falling back to `Topic Run #id`.
+- [x] The URL row shows the full URL, wraps, is underlined, opens in a new tab with `rel="noreferrer"`, has a decorative external-link icon, and a screen-reader "(opens in new tab)" hint.
+- [x] An empty URL renders "No URL" with no link or icon.
+- [x] The first section lists Created, URL, Saran, Topics, Top words and LLM model as label/value rows.
+- [x] No notebook file is modified.
+- [x] The Topics page test covers header, fallback, link attributes and "No URL"; the topic-runs core and schema tests cover the new fields; typecheck and those suites pass.

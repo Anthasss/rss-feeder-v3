@@ -4,10 +4,10 @@
 
 **Blocked by:** None (can start immediately)
 
-**Status:** ready-for-agent
+**Status:** done
 
-- [ ] The Similarity Run summary type no longer exposes notebook name or URL.
-- [ ] The Similarity Run detail type still exposes both.
-- [ ] The list query no longer selects the notebook columns.
-- [ ] Fixtures and assertions are adjusted only where the narrowed type requires it; no user-visible behaviour changes.
-- [ ] Typecheck and the Similarity core and route test suites pass.
+- [x] The Similarity Run summary type no longer exposes notebook name or URL.
+- [x] The Similarity Run detail type still exposes both.
+- [x] The list query no longer selects the notebook columns.
+- [x] Fixtures and assertions are adjusted only where the narrowed type requires it; no user-visible behaviour changes.
+- [x] Typecheck and the Similarity core and route test suites pass.
