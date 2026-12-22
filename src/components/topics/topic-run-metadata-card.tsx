@@ -1,6 +1,6 @@
-import type { ReactNode } from 'react'
-import { ExternalLink } from 'lucide-react'
-import { Badge } from '@/components/ui/badge'
+import { MetadataRow } from '@/components/shared/metadata-row'
+import { NotebookUrlLink } from '@/components/shared/notebook-url-link'
+import { SectionHeader } from '@/components/shared/section-header'
 import { TopicCoherenceChart } from '@/components/topics/topic-coherence-chart'
 import { formatGmt8Timestamp } from '@/lib/date-time'
 import type { TopicRunDetail } from '@/server/topic-runs-core'
@@ -53,31 +53,6 @@ function HyperparameterValue({ value }: { value: unknown }) {
   )
 }
 
-function MetadataRow({
-  label,
-  children,
-}: {
-  label: string
-  children: ReactNode
-}) {
-  return (
-    <div className="flex flex-wrap items-baseline justify-between gap-2">
-      <dt className="text-xs uppercase tracking-wide text-muted-foreground">
-        {label}
-      </dt>
-      <dd className="text-sm font-medium">{children}</dd>
-    </div>
-  )
-}
-
-function SectionHeader({ id, children }: { id: string; children: ReactNode }) {
-  return (
-    <h2 id={id}>
-      <Badge>{children}</Badge>
-    </h2>
-  )
-}
-
 interface TopicRunMetadataCardProps {
   run: TopicRunDetail
 }
@@ -107,23 +82,7 @@ export function TopicRunMetadataCard({ run }: TopicRunMetadataCardProps) {
             {formatGmt8Timestamp(run.createdAt)}
           </MetadataRow>
           <MetadataRow label="URL">
-            {run.notebookUrl ? (
-              <a
-                href={run.notebookUrl}
-                target="_blank"
-                rel="noreferrer"
-                className="break-all underline underline-offset-2"
-              >
-                {run.notebookUrl}
-                <ExternalLink
-                  className="ml-1 inline-block h-3.5 w-3.5"
-                  aria-hidden="true"
-                />
-                <span className="sr-only"> (opens in new tab)</span>
-              </a>
-            ) : (
-              'No URL'
-            )}
+            <NotebookUrlLink url={run.notebookUrl} />
           </MetadataRow>
           <MetadataRow label="Saran">{String(run.saranCount)}</MetadataRow>
           <MetadataRow label="Topics">{String(run.numTopics)}</MetadataRow>
@@ -138,7 +97,9 @@ export function TopicRunMetadataCard({ run }: TopicRunMetadataCardProps) {
         aria-labelledby="topic-run-coherence"
         className="space-y-3 p-4"
       >
-        <SectionHeader id="topic-run-coherence">Coherence</SectionHeader>
+        <SectionHeader id="topic-run-coherence">
+          Topic Coherence (CV)
+        </SectionHeader>
         <TopicCoherenceChart topics={run.topics} />
       </section>
 

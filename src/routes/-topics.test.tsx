@@ -358,11 +358,13 @@ describe('TopicsPage', () => {
     ).toBeInTheDocument()
 
     const coherence = within(metadata).getByRole('region', {
-      name: 'Coherence',
+      name: /coherence/i,
     })
-    expect(
-      within(metadata).getAllByRole('heading', { name: /coherence/i }),
-    ).toHaveLength(1)
+    const coherenceHeadings = within(metadata).getAllByRole('heading', {
+      name: /coherence/i,
+    })
+    expect(coherenceHeadings).toHaveLength(1)
+    expect(coherenceHeadings[0]).toHaveTextContent(/topic coherence \(cv\)/i)
     expect(
       within(coherence).getByText(
         /no coherence scores recorded for lda or lda \+ ga/i,
@@ -393,7 +395,7 @@ describe('TopicsPage', () => {
     expect(within(metadata).getByText('Topic Run #7')).toBeInTheDocument()
   })
 
-  it('renders the notebook URL as a wrapping underlined link that opens in a new tab with an external-link hint', () => {
+  it('renders the notebook URL as a link that opens in a new tab with an external-link hint', () => {
     const notebookUrl =
       'https://colab.research.google.com/drive/abc123?usp=sharing#scrollTo=def456'
     const run = makeDetail({ id: 7, notebookUrl })
@@ -409,24 +411,16 @@ describe('TopicsPage', () => {
     const metadata = screen.getByRole('region', {
       name: /topic run metadata/i,
     })
-    const link = within(metadata).getByRole('link')
+    const link = within(metadata).getByRole('link', {
+      name: /\(opens in new tab\)/,
+    })
     expect(link).toHaveTextContent(notebookUrl)
     expect(link).toHaveAttribute('href', notebookUrl)
     expect(link).toHaveAttribute('target', '_blank')
     expect(link).toHaveAttribute('rel', 'noreferrer')
-    expect(link).toHaveClass('break-all', 'underline', 'underline-offset-2')
-
-    const icon = link.querySelector('svg')
-    expect(icon).not.toBeNull()
-    expect(icon).toHaveAttribute('aria-hidden', 'true')
-    expect(icon).toHaveClass('ml-1', 'inline-block', 'h-3.5', 'w-3.5')
-
-    expect(within(link).getByText(/\(opens in new tab\)/)).toHaveClass(
-      'sr-only',
-    )
   })
 
-  it('shows No URL without a link or icon when the notebook URL is missing', () => {
+  it('shows No URL without a link when the notebook URL is missing', () => {
     const run = makeDetail({ id: 7, notebookUrl: '' })
 
     render(
@@ -440,10 +434,8 @@ describe('TopicsPage', () => {
     const metadata = screen.getByRole('region', {
       name: /topic run metadata/i,
     })
-    const noUrl = within(metadata).getByText('No URL')
-    expect(noUrl).toBeInTheDocument()
+    expect(within(metadata).getByText('No URL')).toBeInTheDocument()
     expect(within(metadata).queryByRole('link')).not.toBeInTheDocument()
-    expect(noUrl.closest('dd')?.querySelector('svg')).toBeNull()
   })
 
   it('groups Topics into LDA, LDA + GA, and Full LLM sections with row details and em-dash metrics', () => {

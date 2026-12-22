@@ -1,33 +1,8 @@
-import type { ReactNode } from 'react'
-import { ExternalLink } from 'lucide-react'
-import { Badge } from '@/components/ui/badge'
+import { MetadataRow } from '@/components/shared/metadata-row'
+import { NotebookUrlLink } from '@/components/shared/notebook-url-link'
+import { SectionHeader } from '@/components/shared/section-header'
 import { formatGmt8Timestamp } from '@/lib/date-time'
 import type { SimilarityRunDetail } from '@/server/similarity-runs-core'
-
-function MetadataRow({
-  label,
-  children,
-}: {
-  label: string
-  children: ReactNode
-}) {
-  return (
-    <div className="flex flex-wrap items-baseline justify-between gap-2">
-      <dt className="text-xs uppercase tracking-wide text-muted-foreground">
-        {label}
-      </dt>
-      <dd className="text-sm font-medium">{children}</dd>
-    </div>
-  )
-}
-
-function SectionHeader({ id, children }: { id: string; children: ReactNode }) {
-  return (
-    <h2 id={id}>
-      <Badge>{children}</Badge>
-    </h2>
-  )
-}
 
 interface SimilarityRunMetadataCardProps {
   run: SimilarityRunDetail
@@ -54,23 +29,7 @@ export function SimilarityRunMetadataCard({
             {formatGmt8Timestamp(run.createdAt)}
           </MetadataRow>
           <MetadataRow label="URL">
-            {run.notebookUrl ? (
-              <a
-                href={run.notebookUrl}
-                target="_blank"
-                rel="noreferrer"
-                className="break-all underline underline-offset-2"
-              >
-                {run.notebookUrl}
-                <ExternalLink
-                  className="ml-1 inline-block h-3.5 w-3.5"
-                  aria-hidden="true"
-                />
-                <span className="sr-only"> (opens in new tab)</span>
-              </a>
-            ) : (
-              'No URL'
-            )}
+            <NotebookUrlLink url={run.notebookUrl} />
           </MetadataRow>
         </dl>
       </section>
