@@ -257,6 +257,61 @@ describe('ThemeProvider & AppShell', () => {
     )
   })
 
+  it('shows the current page title in the top bar from the resolved route', () => {
+    const { rerender } = render(
+      <ThemeProvider>
+        <AppShell>
+          <div>Dashboard body</div>
+        </AppShell>
+      </ThemeProvider>,
+    )
+
+    expect(
+      screen.getByRole('heading', { level: 1, name: 'Dashboard' }),
+    ).toBeInTheDocument()
+
+    // Pending navigation to /feeds: the rendered page is still Dashboard.
+    mockRouterState = {
+      location: { pathname: '/feeds' },
+      resolvedLocation: { pathname: '/' },
+      status: 'pending',
+      isLoading: true,
+    }
+    rerender(
+      <ThemeProvider>
+        <AppShell>
+          <div>Dashboard body</div>
+        </AppShell>
+      </ThemeProvider>,
+    )
+
+    expect(
+      screen.getByRole('heading', { level: 1, name: 'Dashboard' }),
+    ).toBeInTheDocument()
+
+    // Settled on /feeds: the title follows the resolved route.
+    mockRouterState = {
+      location: { pathname: '/feeds' },
+      resolvedLocation: { pathname: '/feeds' },
+      status: 'idle',
+      isLoading: false,
+    }
+    rerender(
+      <ThemeProvider>
+        <AppShell>
+          <div>Feeds body</div>
+        </AppShell>
+      </ThemeProvider>,
+    )
+
+    expect(
+      screen.getByRole('heading', { level: 1, name: 'Feeds' }),
+    ).toBeInTheDocument()
+    expect(
+      screen.queryByRole('heading', { level: 1, name: 'Dashboard' }),
+    ).not.toBeInTheDocument()
+  })
+
   it('starts with the desktop sidebar collapsed and expands on toggle', () => {
     render(
       <ThemeProvider>

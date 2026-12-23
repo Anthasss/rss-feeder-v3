@@ -4,7 +4,7 @@
 
 **Blocked by:** None (can start immediately)
 
-**Status:** ready-for-agent
+**Status:** done
 
 - [ ] The top bar shows Dashboard on `/`, Feeds on `/feeds`, Articles on `/articles`, Feed History on `/feed-history`, Saran on `/saran`, SINTA Authors on `/sinta-authors`, SINTA Publications on `/publications`, Topic Runs on `/topics`, and Similarity Analysis on `/similarity`.
 - [ ] The title follows the resolved pathname while navigating and never resolves a similarly named path to the wrong title; unknown paths render no title.

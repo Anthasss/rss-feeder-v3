@@ -40,6 +40,34 @@ import { useTheme } from '@/components/theme-provider'
 import { cn } from '@/lib/utils'
 import { logoutFn } from '@/server/auth'
 
+const PAGE_TITLES = [
+  { path: '/', title: 'Dashboard' },
+  { path: '/feeds', title: 'Feeds' },
+  { path: '/articles', title: 'Articles' },
+  { path: '/feed-history', title: 'Feed History' },
+  { path: '/saran', title: 'Saran' },
+  { path: '/sinta-authors', title: 'SINTA Authors' },
+  { path: '/publications', title: 'SINTA Publications' },
+  { path: '/topics', title: 'Topic Runs' },
+  { path: '/similarity', title: 'Similarity Analysis' },
+] as const
+
+function resolvePageTitle(pathname: string): string | undefined {
+  let match: (typeof PAGE_TITLES)[number] | undefined
+
+  for (const entry of PAGE_TITLES) {
+    const matches =
+      entry.path === '/'
+        ? pathname === '/'
+        : pathname === entry.path || pathname.startsWith(`${entry.path}/`)
+    if (matches && (!match || entry.path.length > match.path.length)) {
+      match = entry
+    }
+  }
+
+  return match?.title
+}
+
 const NAV_ITEMS = [
   { to: '/', label: 'Dashboard', icon: LayoutDashboard },
   { to: '/feeds', label: 'Feeds', icon: Rss },
@@ -131,6 +159,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
     select: (s) => s.status === 'pending' || Boolean(s.isLoading),
   })
 
+  const pageTitle = resolvePageTitle(resolvedPathname ?? pathname)
   const isLoginRoute = pathname === '/login'
   const isDashboardRoute = pathname === '/'
   const isTopicsRoute = pathname.startsWith('/topics')
@@ -197,8 +226,14 @@ export function AppShell({ children }: { children: React.ReactNode }) {
         <SidebarInset
           className={cn(isFullHeightRoute && 'lg:min-h-0')}
         >
+          {/* NOTE: Top bar */}
           <header className="sticky top-0 z-40 flex h-12 items-center gap-2 border-b border-border bg-card px-4 sm:px-6">
             <SidebarTrigger />
+            {pageTitle ? (
+              <h1 className="truncate text-sm font-semibold tracking-tight">
+                {pageTitle}
+              </h1>
+            ) : null}
             <div className="ml-auto flex items-center gap-2">
               <ThemeToggle className="size-8" />
               <Button

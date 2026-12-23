@@ -6,7 +6,6 @@ import { AddFeedDialog } from '@/components/feeds/add-feed-dialog'
 import { DeleteFeedDialog } from '@/components/feeds/delete-feed-dialog'
 import { EditFeedDialog } from '@/components/feeds/edit-feed-dialog'
 import { FeedsListCard } from '@/components/feeds/feeds-list-card'
-import { PageHeader } from '@/components/page-header'
 
 // NOTE: Hooks
 import { useFeedsPage } from '@/hooks/use-feeds-page'
@@ -60,12 +59,6 @@ export function FeedsPage({ initialFeeds = [] }: FeedsPageProps) {
 
   return (
     <div className="space-y-6">
-      {/* NOTE: Page header at the top */}
-      <PageHeader
-        title="Feeds"
-        description="Subscribe to RSS and Atom Feeds, manage active status, and edit Feed details."
-      />
-
       {/* NOTE: Feed list + bulk fetch progress in the main content area */}
       <FeedsListCard
         feeds={feeds}
