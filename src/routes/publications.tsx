@@ -5,7 +5,6 @@ import { createFileRoute, redirect } from '@tanstack/react-router'
 import { PublicationsFilterBar } from '@/components/publications/publications-filter-bar'
 import { PublicationsTable } from '@/components/publications/publications-table'
 import { TitleLanguageToggle } from '@/components/publications/title-language-toggle'
-import { PageHeader } from '@/components/page-header'
 import { Card, CardHeader } from '@/components/ui/card'
 
 // NOTE: Hooks
@@ -340,21 +339,6 @@ export function PublicationsPage({
 
   return (
     <div className="space-y-6">
-      {/* NOTE: Page header at the top */}
-      <PageHeader
-        title="SINTA Publications"
-        description="Browse SINTA publication records imported from the SINTA database."
-        actionsClassName="items-baseline"
-      >
-        <span>
-          {publications.totalCount} Publication
-          {publications.totalCount === 1 ? '' : 's'}
-        </span>
-        {isLoading && (
-          <span className="font-mono text-xs text-primary">Loading...</span>
-        )}
-      </PageHeader>
-
       {/* NOTE: Display controls: title language only changes how rows render */}
       <div className="flex flex-wrap items-center gap-2">
         <span className="text-sm text-muted-foreground">Title language</span>
@@ -368,6 +352,7 @@ export function PublicationsPage({
       <Card>
         <CardHeader className="border-b border-border">
           <PublicationsFilterBar
+            totalCount={publications.totalCount}
             searchInput={searchInput}
             filters={activeFilters}
             departments={filterOptions.departments}

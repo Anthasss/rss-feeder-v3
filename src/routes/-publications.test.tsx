@@ -231,8 +231,9 @@ describe('PublicationsPage', () => {
       />,
     )
 
-    expect(screen.getByText(/loading\.\.\./i)).toBeInTheDocument()
-    expect(screen.getByText(/loading publications/i)).toBeInTheDocument()
+    expect(
+      screen.getByRole('status', { name: /loading publications/i }),
+    ).toBeInTheDocument()
   })
 
   it('renders the title language toggle with Original selected by default', () => {

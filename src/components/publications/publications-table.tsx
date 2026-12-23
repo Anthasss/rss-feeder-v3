@@ -3,6 +3,7 @@ import {
   type DataTableColumn,
 } from '@/components/data-table-shell'
 import { PaginationFooter } from '@/components/pagination-footer'
+import { LoadingSpinner } from '@/components/shared/loading-spinner'
 import {
   resolvePublicationTitle,
   type TitleLanguage,
@@ -37,13 +38,15 @@ export function PublicationsTable({
   isLoading,
   onPageChange,
 }: PublicationsTableProps) {
+  if (isLoading) {
+    return <LoadingSpinner label="Loading Publications..." />
+  }
+
   return (
     <>
       <DataTableShell
         isEmpty={publications.items.length === 0}
-        emptyMessage={
-          isLoading ? 'Loading publications...' : 'No publications found.'
-        }
+        emptyMessage="No publications found."
         columns={PUBLICATION_COLUMNS}
       >
         {publications.items.map((publication) => {
