@@ -3,11 +3,9 @@ import { createFileRoute } from '@tanstack/react-router'
 
 // NOTE: Components
 import { BulkFetchProgressToast } from '@/components/bulk-fetch-progress-toast'
-import { DashboardHeaderActions } from '@/components/dashboard/dashboard-header-actions'
 import { DashboardSummaryCards } from '@/components/dashboard/dashboard-summary-cards'
 import { QuickFetchFeedsCard } from '@/components/dashboard/quick-fetch-feeds-card'
 import { RecentFetchRunsCard } from '@/components/dashboard/recent-fetch-runs-card'
-import { PageHeader } from '@/components/page-header'
 
 // NOTE: Hooks
 import { useDashboard } from '@/hooks/use-dashboard'
@@ -45,24 +43,14 @@ export function DashboardPage({ initialData }: DashboardPageProps) {
 
   return (
     <div className="flex flex-col gap-6 lg:flex-1 lg:min-h-0">
-      {/* NOTE: Page header at the top */}
-      <PageHeader
-        title="Dashboard"
-        description="Overview of subscribed Feeds, collected Articles, and recent Fetch Runs."
-        className="shrink-0 flex-col gap-3 sm:flex-row sm:items-center"
-        actionsClassName="gap-2"
-      >
-        <DashboardHeaderActions
-          isGeneratingSaran={isBatchGeneratingSaran}
-          isFetchingActiveFeeds={isBulkFetching}
-          activeFeedsCount={data.metrics.feeds.active}
-          onGenerateSaran={() => void handleGenerateSaran()}
-          onFetchAllActive={() => void handleFetchAllActive()}
-        />
-      </PageHeader>
-
-      {/* NOTE: The 4 summary cards below the header */}
-      <DashboardSummaryCards metrics={data.metrics} />
+      {/* NOTE: The 4 summary cards with their batch actions */}
+      <DashboardSummaryCards
+        metrics={data.metrics}
+        isFetchingActiveFeeds={isBulkFetching}
+        isGeneratingSaran={isBatchGeneratingSaran}
+        onFetchAllActive={() => void handleFetchAllActive()}
+        onGenerateSaran={() => void handleGenerateSaran()}
+      />
 
       {/* NOTE: Bulk fetch progress toast, fixed bottom-right when rendered outside FanoutFetchProvider (e.g. isolated unit tests) */}
       {!hasFanoutProvider && (

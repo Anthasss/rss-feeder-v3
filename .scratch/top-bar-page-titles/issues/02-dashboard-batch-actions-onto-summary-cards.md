@@ -4,7 +4,7 @@
 
 **Blocked by:** 01: Top-Bar Page Title & Feeds Header Removal
 
-**Status:** ready-for-agent
+**Status:** done
 
 - [ ] Fetch All Active Feeds sits top-right on the Total Feeds card, is disabled with zero active Feeds or while fetching, spins while fetching, and has an accessible name and tooltip.
 - [ ] Generate Saran sits top-right on the Generated Saran Collected card, is disabled while generating, shows a busy icon, and has an accessible name and tooltip.
