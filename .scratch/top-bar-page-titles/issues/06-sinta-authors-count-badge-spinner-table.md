@@ -4,7 +4,7 @@
 
 **Blocked by:** 03: Feed History Count Badge & Spinner Table
 
-**Status:** ready-for-agent
+**Status:** done
 
 - [ ] The SINTA Authors filter bar shows the numeric badge left of search, using the server-reported total.
 - [ ] Hovering the badge explains "N Authors".

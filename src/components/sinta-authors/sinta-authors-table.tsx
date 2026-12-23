@@ -1,4 +1,5 @@
 import { PaginationFooter } from '@/components/pagination-footer'
+import { LoadingSpinner } from '@/components/shared/loading-spinner'
 import { CardContent } from '@/components/ui/card'
 import type { ListSintaAuthorsResult } from '@/server/sinta-authors-core'
 
@@ -25,13 +26,13 @@ export function SintaAuthorsTable({
   onRowClick,
   onPageChange,
 }: SintaAuthorsTableProps) {
+  if (isLoading) {
+    return <LoadingSpinner label="Loading Authors..." />
+  }
+
   return (
     <CardContent className="p-0">
-      {isLoading && authors.items.length === 0 ? (
-        <div className="p-6 text-sm text-muted-foreground">
-          Loading authors...
-        </div>
-      ) : authors.items.length === 0 ? (
+      {authors.items.length === 0 ? (
         <div className="p-6 text-sm text-muted-foreground">
           No authors found matching the current filters.
         </div>

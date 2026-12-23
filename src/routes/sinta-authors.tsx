@@ -7,7 +7,6 @@ import { ImportPublicationsDialog } from '@/components/sinta-authors/import-publ
 import { PublicationsSheet } from '@/components/sinta-authors/publications-sheet'
 import { SintaAuthorsFilterBar } from '@/components/sinta-authors/sinta-authors-filter-bar'
 import { SintaAuthorsTable } from '@/components/sinta-authors/sinta-authors-table'
-import { PageHeader } from '@/components/page-header'
 import { Card, CardHeader } from '@/components/ui/card'
 
 // NOTE: Hooks
@@ -89,24 +88,11 @@ export function SintaAuthorsPage({
 
   return (
     <div className="space-y-6">
-      {/* NOTE: Page header at the top */}
-      <PageHeader
-        title="SINTA Authors"
-        description="Manage SINTA author records imported from the SINTA database."
-        actionsClassName="items-baseline"
-      >
-        <span>
-          {authors.totalCount} Author {authors.totalCount === 1 ? '' : 's'}
-        </span>
-        {isLoading && (
-          <span className="font-mono text-xs text-primary">Loading...</span>
-        )}
-      </PageHeader>
-
       {/* NOTE: Filters + author table in the main content area */}
       <Card>
         <CardHeader className="border-b border-border">
           <SintaAuthorsFilterBar
+            totalCount={authors.totalCount}
             searchInput={searchInput}
             filters={filters}
             departments={departments}
