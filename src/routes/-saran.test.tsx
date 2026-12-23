@@ -148,10 +148,7 @@ describe('SaranPage', () => {
 
     render(<SaranPage initialSaran={initialSaran} />)
 
-    expect(
-      screen.getByRole('heading', { level: 1, name: /^saran$/i }),
-    ).toBeInTheDocument()
-    expect(screen.getByText(/42 saran/i)).toBeInTheDocument()
+    expect(screen.getByLabelText(/42 saran recorded/i)).toHaveTextContent('42')
 
     const table = screen.getByRole('table')
     const headers = within(table)
@@ -622,7 +619,7 @@ describe('SaranPage', () => {
         page: 1,
       })
     })
-    expect(await screen.findByText(/3 saran recorded/i)).toBeInTheDocument()
+    expect(await screen.findByLabelText(/3 saran recorded/i)).toBeInTheDocument()
     await waitFor(() => {
       expect(
         screen.queryByRole('dialog', { name: /delete saran/i }),
@@ -864,7 +861,7 @@ describe('SaranPage', () => {
         page: 2,
       })
     })
-    expect(await screen.findByText(/26 saran recorded/i)).toBeInTheDocument()
+    expect(await screen.findByLabelText(/26 saran recorded/i)).toBeInTheDocument()
     expect(
       screen.getByText(/Showing 26–26 of 26 · Page 2 of 2/),
     ).toBeInTheDocument()
@@ -949,7 +946,7 @@ describe('SaranPage', () => {
         page: 1,
       })
     })
-    expect(await screen.findByText(/25 saran recorded/i)).toBeInTheDocument()
+    expect(await screen.findByLabelText(/25 saran recorded/i)).toBeInTheDocument()
     expect(
       screen.getByText(/Showing 1–25 of 25 · Page 1 of 1/),
     ).toBeInTheDocument()
@@ -1027,7 +1024,7 @@ describe('SaranPage', () => {
     })
   })
 
-  it('keeps row Delete actions disabled until the post-delete list refresh finishes', async () => {
+  it('replaces the table with a spinner until the post-delete list refresh finishes', async () => {
     let resolveList: (value: ListSaranResult) => void = () => {}
     mockDeleteSaranFn.mockResolvedValue({ deletedIds: [500], missingIds: [] })
     mockListSaranFn.mockReturnValue(
@@ -1059,9 +1056,13 @@ describe('SaranPage', () => {
         screen.queryByRole('dialog', { name: /delete saran/i }),
       ).not.toBeInTheDocument()
     })
+    // The table is replaced by a spinner while the post-delete refresh runs.
     expect(
-      screen.getByRole('button', { name: /^delete saran:/i }),
-    ).toBeDisabled()
+      screen.getByRole('status', { name: /loading saran/i }),
+    ).toBeInTheDocument()
+    expect(
+      screen.queryByRole('button', { name: /^delete saran:/i }),
+    ).not.toBeInTheDocument()
 
     resolveList(makeManualSaranResult([makeManualSaranItem({ id: 501 })]))
 

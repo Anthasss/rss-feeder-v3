@@ -4,7 +4,6 @@ import { createFileRoute } from '@tanstack/react-router'
 // NOTE: Components
 import { DeleteSaranDialog } from '@/components/saran/delete-saran-dialog'
 import { SaranFilterBar } from '@/components/saran/saran-filter-bar'
-import { SaranHeader } from '@/components/saran/saran-header'
 import { SaranTable } from '@/components/saran/saran-table'
 import { Button } from '@/components/ui/button'
 import { Card } from '@/components/ui/card'
@@ -117,13 +116,11 @@ export function SaranPage({
 
   return (
     <div className="space-y-6">
-      {/* NOTE: Page header at the top */}
-      <SaranHeader totalCount={saranData.totalCount} isLoading={isLoading} />
-
       {/* NOTE: Filters + Saran table filling the rest of the page */}
       <Card>
         <SaranFilterBar
           scope={scope}
+          totalCount={saranData.totalCount}
           searchInput={searchInput}
           filters={filters}
           feeds={feeds}

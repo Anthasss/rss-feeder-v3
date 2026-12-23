@@ -1,6 +1,7 @@
 import type * as React from 'react'
 import { Search, X } from 'lucide-react'
 import { FeedFilterSelect } from '@/components/feed-filter-select'
+import { CountBadge } from '@/components/shared/count-badge'
 import { Button } from '@/components/ui/button'
 import { CardHeader } from '@/components/ui/card'
 import { Input } from '@/components/ui/input'
@@ -11,6 +12,7 @@ import type { SaranFilterState } from './saran-filters'
 
 interface SaranFilterBarProps {
   scope: SaranScope
+  totalCount: number
   searchInput: string
   filters: SaranFilterState
   feeds: readonly Feed[]
@@ -34,6 +36,7 @@ interface SaranFilterBarProps {
  */
 export function SaranFilterBar({
   scope,
+  totalCount,
   searchInput,
   filters,
   feeds,
@@ -81,6 +84,10 @@ export function SaranFilterBar({
         </div>
 
         <div className="flex min-w-[200px] flex-1 items-center gap-1.5">
+          <CountBadge
+            count={totalCount}
+            label={`${totalCount} Saran recorded`}
+          />
           <Input
             id="saran-search"
             type="search"

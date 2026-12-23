@@ -4,7 +4,7 @@
 
 **Blocked by:** 03: Feed History Count Badge & Spinner Table
 
-**Status:** ready-for-agent
+**Status:** done
 
 - [ ] The Saran filter bar shows the numeric badge after the scope switch and before search, using the server-reported total.
 - [ ] Hovering the badge explains "N Saran recorded".

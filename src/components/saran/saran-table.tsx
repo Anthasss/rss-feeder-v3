@@ -5,6 +5,7 @@ import {
   type DataTableColumn,
 } from '@/components/data-table-shell'
 import { PaginationFooter } from '@/components/pagination-footer'
+import { LoadingSpinner } from '@/components/shared/loading-spinner'
 import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
 import { Checkbox } from '@/components/ui/checkbox'
@@ -76,6 +77,10 @@ export function SaranTable({
   onPageChange,
   onDeleteSaran,
 }: SaranTableProps) {
+  if (isLoading) {
+    return <LoadingSpinner label="Loading Saran..." />
+  }
+
   const isManual = saranData.scope === 'manual'
   const manualItems = saranData.scope === 'manual' ? saranData.items : []
   const selectedOnPageCount = manualItems.filter((item) =>
