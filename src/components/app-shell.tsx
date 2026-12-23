@@ -230,7 +230,12 @@ export function AppShell({ children }: { children: React.ReactNode }) {
           {/* NOTE: Top bar */}
           <header className="sticky top-0 z-40 flex h-12 items-center gap-2 border-b border-border bg-card px-4 sm:px-6">
             <SidebarTrigger />
-            {pageTitle ? (
+            {isNavigating ? (
+              <Loader2
+                className="h-4 w-4 shrink-0 animate-spin text-muted-foreground"
+                aria-hidden="true"
+              />
+            ) : pageTitle ? (
               <h1 className="truncate text-sm font-semibold tracking-tight">
                 {pageTitle}
               </h1>

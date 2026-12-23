@@ -270,7 +270,7 @@ describe('ThemeProvider & AppShell', () => {
       screen.getByRole('heading', { level: 1, name: 'Dashboard' }),
     ).toBeInTheDocument()
 
-    // Pending navigation to /feeds: the rendered page is still Dashboard.
+    // Pending navigation to /feeds: the title is replaced by a spinner.
     mockRouterState = {
       location: { pathname: '/feeds' },
       resolvedLocation: { pathname: '/' },
@@ -286,8 +286,8 @@ describe('ThemeProvider & AppShell', () => {
     )
 
     expect(
-      screen.getByRole('heading', { level: 1, name: 'Dashboard' }),
-    ).toBeInTheDocument()
+      screen.queryByRole('heading', { level: 1 }),
+    ).not.toBeInTheDocument()
 
     // Settled on /feeds: the title follows the resolved route.
     mockRouterState = {
