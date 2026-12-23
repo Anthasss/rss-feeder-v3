@@ -127,11 +127,6 @@ export function SimilarityPage({
 
   return (
     <RunBrowserLayout
-      title="Similarity Analysis"
-      description="Browse saved Similarity Runs and inspect the settings behind each one."
-      isLoadingRun={browser.isLoadingRun}
-      canRefresh={browser.canRefresh}
-      onRefresh={browser.handleRefresh}
       mainContent={
         // NOTE: Main content in the left column: run states + selected run detail
         <RunBrowserContent
@@ -163,6 +158,9 @@ export function SimilarityPage({
           onToggleHistory={() =>
             browser.setIsShowingHistory((prev) => !prev)
           }
+          canRefresh={browser.canRefresh}
+          isLoadingRun={browser.isLoadingRun}
+          onRefresh={browser.handleRefresh}
         />
       }
     />

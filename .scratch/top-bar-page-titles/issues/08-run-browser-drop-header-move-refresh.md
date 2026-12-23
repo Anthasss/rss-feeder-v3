@@ -4,7 +4,7 @@
 
 **Blocked by:** 01: Top-Bar Page Title & Feeds Header Removal
 
-**Status:** ready-for-agent
+**Status:** done
 
 - [ ] The run-browser layout renders only the main content column and the sidebar; no header, title, description, loading text, or Refresh button remains in the main content area.
 - [ ] Both sidebars show a Refresh icon button next to the history/metadata toggle, with an accessible name and tooltip.
