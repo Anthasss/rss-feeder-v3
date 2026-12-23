@@ -4,7 +4,7 @@
 
 **Blocked by:** 02: Dashboard Batch Actions Onto Summary Cards; 03: Feed History Count Badge & Spinner Table
 
-**Status:** ready-for-agent
+**Status:** done
 
 - [ ] The Articles filter bar shows the numeric badge left of search, using the server-reported total.
 - [ ] Hovering the badge explains "N Articles matched".

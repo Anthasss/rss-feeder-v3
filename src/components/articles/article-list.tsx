@@ -1,4 +1,5 @@
 import { PaginationFooter } from '@/components/pagination-footer'
+import { LoadingSpinner } from '@/components/shared/loading-spinner'
 import { Badge } from '@/components/ui/badge'
 import { formatGmt8Timestamp } from '@/lib/date-time'
 import type { ArticleListItem, ListArticlesResult } from '@/server/articles'
@@ -24,6 +25,10 @@ export function ArticleList({
   onSelectArticle,
   onPageChange,
 }: ArticleListProps) {
+  if (isLoading) {
+    return <LoadingSpinner label="Loading Articles..." />
+  }
+
   return (
     <>
       {articlesResult.items.length === 0 ? (

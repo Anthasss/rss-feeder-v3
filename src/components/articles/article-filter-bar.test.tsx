@@ -13,6 +13,7 @@ describe('ArticleFilterBar', () => {
     const onFiltersChange = vi.fn()
     render(
       <ArticleFilterBar
+        totalCount={14}
         filters={DEFAULT_FILTERS}
         feeds={[{ id: 1, title: 'Tech Blog' }]}
         isLoading={false}
@@ -44,6 +45,7 @@ describe('ArticleFilterBar', () => {
     const onFiltersChange = vi.fn()
     render(
       <ArticleFilterBar
+        totalCount={14}
         filters={DEFAULT_FILTERS}
         feeds={[{ id: 2, title: 'Systems Weekly' }]}
         isLoading={false}

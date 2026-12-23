@@ -4,7 +4,6 @@ import { createFileRoute } from '@tanstack/react-router'
 // NOTE: Components
 import { ArticleDetailDrawer } from '@/components/articles/article-detail-drawer'
 import { ArticleFilterBar } from '@/components/articles/article-filter-bar'
-import { ArticleHeader } from '@/components/articles/article-header'
 import { ArticleList } from '@/components/articles/article-list'
 import { Card, CardContent, CardHeader } from '@/components/ui/card'
 
@@ -46,13 +45,11 @@ const EMPTY_ARTICLES_RESULT: ListArticlesResult = {
 interface ArticlesPageProps {
   initialArticles?: ListArticlesResult
   initialFeeds?: Feed[]
-  saranPacingMs?: number
 }
 
 export function ArticlesPage({
   initialArticles = EMPTY_ARTICLES_RESULT,
   initialFeeds = [],
-  saranPacingMs,
 }: ArticlesPageProps) {
   const {
     articlesResult,
@@ -68,18 +65,11 @@ export function ArticlesPage({
 
   return (
     <div className="space-y-6">
-      {/* NOTE: Page header at the top */}
-      <ArticleHeader
-        feedCount={initialFeeds.length}
-        totalCount={articlesResult.totalCount}
-        isLoading={isLoading}
-        saranPacingMs={saranPacingMs}
-      />
-
       {/* NOTE: Filters + Article list in the main content area */}
       <Card>
         <CardHeader className="border-b border-border">
           <ArticleFilterBar
+            totalCount={articlesResult.totalCount}
             filters={filters}
             feeds={initialFeeds}
             isLoading={isLoading}

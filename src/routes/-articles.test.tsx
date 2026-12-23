@@ -109,6 +109,19 @@ function SaranToastHarness() {
   )
 }
 
+function BatchStartButton() {
+  const { startBatchGeneration, isRunning } = useSaranBatch()
+  return (
+    <button
+      type="button"
+      disabled={isRunning}
+      onClick={() => void startBatchGeneration({ pacingMs: 0 })}
+    >
+      {isRunning ? 'Generating Saran' : 'Generate Saran'}
+    </button>
+  )
+}
+
 function renderWithBatchProvider(
   ui: React.ReactElement,
   { withToast = false }: { withToast?: boolean } = {},
@@ -787,13 +800,7 @@ describe('ArticlesPage', () => {
     ).not.toBeInTheDocument()
   })
 
-  it('fans out batch Generate Saran for pending Articles with live progress counts', async () => {
-    const articles = [
-      makeArticle({ id: 101, title: 'Pending One', saranStatus: 'pending' }),
-      makeArticle({ id: 102, title: 'Pending Two', saranStatus: 'pending' }),
-      makeArticle({ id: 103, title: 'Pending Three', saranStatus: 'pending' }),
-    ]
-
+  it('fans out batch Saran generation for pending Articles with live progress counts', async () => {
     mockListPendingSaranArticleIdsFn.mockResolvedValue([101, 102, 103])
     mockGenerateArticleSaranFn.mockImplementation(
       async ({ data }: { data: { articleId: number } }) => {
@@ -819,14 +826,7 @@ describe('ArticlesPage', () => {
       },
     )
 
-    renderWithBatchProvider(
-      <ArticlesPage
-        initialArticles={makeListResult(articles)}
-        initialFeeds={[makeFeed()]}
-        saranPacingMs={0}
-      />,
-      { withToast: true },
-    )
+    renderWithBatchProvider(<BatchStartButton />, { withToast: true })
 
     fireEvent.click(screen.getByRole('button', { name: /generate saran/i }))
 
@@ -858,13 +858,7 @@ describe('ArticlesPage', () => {
     expect(within(progressRegion).getByText(/1 error/i)).toBeInTheDocument()
   })
 
-  it('stops batch Generate Saran immediately on 429 and displays rate-limit pause message', async () => {
-    const articles = [
-      makeArticle({ id: 201, title: 'Pending A', saranStatus: 'pending' }),
-      makeArticle({ id: 202, title: 'Pending B', saranStatus: 'pending' }),
-      makeArticle({ id: 203, title: 'Pending C', saranStatus: 'pending' }),
-    ]
-
+  it('stops batch Saran generation immediately on 429 and displays rate-limit pause message', async () => {
     mockListPendingSaranArticleIdsFn.mockResolvedValue([201, 202, 203])
     mockGenerateArticleSaranFn.mockImplementation(
       async ({ data }: { data: { articleId: number } }) => {
@@ -881,14 +875,7 @@ describe('ArticlesPage', () => {
       },
     )
 
-    renderWithBatchProvider(
-      <ArticlesPage
-        initialArticles={makeListResult(articles)}
-        initialFeeds={[makeFeed()]}
-        saranPacingMs={0}
-      />,
-      { withToast: true },
-    )
+    renderWithBatchProvider(<BatchStartButton />, { withToast: true })
 
     fireEvent.click(screen.getByRole('button', { name: /generate saran/i }))
 
@@ -1010,7 +997,7 @@ describe('ArticlesPage', () => {
     expect(statusSelect).toHaveValue('all')
   })
 
-  it('keeps Generate Saran disabled and syncs Article statuses when unmounting and returning while a batch is running', async () => {
+  it('keeps the batch running across unmount and syncs Article statuses when returning', async () => {
     const articles = [
       makeArticle({ id: 101, title: 'Pending One', saranStatus: 'pending' }),
       makeArticle({ id: 102, title: 'Pending Two', saranStatus: 'pending' }),
@@ -1047,16 +1034,11 @@ describe('ArticlesPage', () => {
 
     const { rerender } = render(
       <SaranBatchProvider pacingMs={0}>
-        <ArticlesPage
-          initialArticles={makeListResult(articles)}
-          initialFeeds={[makeFeed()]}
-          saranPacingMs={0}
-        />
+        <BatchStartButton />
       </SaranBatchProvider>,
     )
 
-    const startButton = screen.getByRole('button', { name: /generate saran/i })
-    fireEvent.click(startButton)
+    fireEvent.click(screen.getByRole('button', { name: /generate saran/i }))
 
     await waitFor(() => {
       expect(
@@ -1064,7 +1046,8 @@ describe('ArticlesPage', () => {
       ).toBeDisabled()
     })
 
-    // Simulate navigating away from /articles (ArticlesPage unmounts, provider stays mounted)
+    // Simulate navigating away from /articles: the start control unmounts
+    // while the provider stays mounted.
     rerender(
       <SaranBatchProvider pacingMs={0}>
         <div>Other Route</div>
@@ -1093,14 +1076,10 @@ describe('ArticlesPage', () => {
         <ArticlesPage
           initialArticles={makeListResult(articles)}
           initialFeeds={[makeFeed()]}
-          saranPacingMs={0}
         />
       </SaranBatchProvider>,
     )
 
-    expect(
-      screen.getByRole('button', { name: /generating saran/i }),
-    ).toBeDisabled()
     const firstRow = screen.getByRole('button', { name: /pending one/i })
     expect(within(firstRow).getByText('completed')).toBeInTheDocument()
 
@@ -1114,11 +1093,8 @@ describe('ArticlesPage', () => {
     })
 
     await waitFor(() => {
-      expect(
-        screen.getByRole('button', { name: /generate saran/i }),
-      ).toBeEnabled()
+      const secondRow = screen.getByRole('button', { name: /pending two/i })
+      expect(within(secondRow).getByText('no_problem')).toBeInTheDocument()
     })
-    const secondRow = screen.getByRole('button', { name: /pending two/i })
-    expect(within(secondRow).getByText('no_problem')).toBeInTheDocument()
   })
 })

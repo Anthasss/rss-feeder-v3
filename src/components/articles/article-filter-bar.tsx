@@ -1,6 +1,7 @@
 import * as React from 'react'
 import { Search, X } from 'lucide-react'
 import { FeedFilterSelect, type FeedOption } from '@/components/feed-filter-select'
+import { CountBadge } from '@/components/shared/count-badge'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
 import { Select } from '@/components/ui/select'
@@ -12,6 +13,7 @@ import type {
 import { DEFAULT_FILTERS, type ArticleFilterState } from './article-helpers'
 
 interface ArticleFilterBarProps {
+  totalCount: number
   filters: ArticleFilterState
   feeds: readonly FeedOption[]
   isLoading: boolean
@@ -23,6 +25,7 @@ interface ArticleFilterBarProps {
  * parent page when search, Feed, Saran status, date range, or sort options change.
  */
 export function ArticleFilterBar({
+  totalCount,
   filters,
   feeds,
   isLoading,
@@ -60,6 +63,10 @@ export function ArticleFilterBar({
       className="flex flex-wrap items-center gap-2"
     >
       <div className="flex min-w-[200px] flex-1 items-center gap-1.5">
+        <CountBadge
+          count={totalCount}
+          label={`${totalCount} Articles matched`}
+        />
         <Input
           id="article-search"
           type="search"
