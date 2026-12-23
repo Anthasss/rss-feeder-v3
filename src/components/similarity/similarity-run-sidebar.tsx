@@ -1,7 +1,8 @@
 import { Button } from '@/components/ui/button'
 import { Card, CardContent, CardDescription } from '@/components/ui/card'
 import { SimilarityRunMetadataCard } from '@/components/similarity/similarity-run-metadata-card'
-import { History, RefreshCw } from 'lucide-react'
+import { RunBrowserRefreshButton } from '@/components/run-browser-refresh-button'
+import { History } from 'lucide-react'
 import { formatGmt8Timestamp } from '@/lib/date-time'
 import { cn } from '@/lib/utils'
 import type { SimilarityRunDetail, SimilarityRunSummary } from '@/server/similarity-runs-core'
@@ -23,11 +24,11 @@ interface SimilarityRunSidebarProps {
   /** Callback when history toggle is clicked */
   onToggleHistory?: () => void
   /** Whether the selected run can be refreshed */
-  canRefresh?: boolean
+  canRefresh: boolean
   /** Whether a run is currently loading */
-  isLoadingRun?: boolean
+  isLoadingRun: boolean
   /** Callback when refresh is clicked */
-  onRefresh?: () => void
+  onRefresh: () => void
 }
 
 export function SimilarityRunSidebar({
@@ -42,8 +43,8 @@ export function SimilarityRunSidebar({
   showHistoryToggle = true,
   isShowingHistory = false,
   onToggleHistory,
-  canRefresh = false,
-  isLoadingRun = false,
+  canRefresh,
+  isLoadingRun,
   onRefresh,
 }: SimilarityRunSidebarProps) {
   return (
@@ -71,22 +72,13 @@ export function SimilarityRunSidebar({
                 : `${runs.length} ${runs.length === 1 ? 'run' : 'runs'}`}
             </CardDescription>
           </div>
-          <div className="flex items-center gap-1">
-            <Button
-              type="button"
-              variant="ghost"
-              size="icon"
-              className="h-8 w-8 text-muted-foreground hover:text-foreground"
-              onClick={onRefresh}
-              disabled={!canRefresh}
-              aria-label="Refresh"
-              title="Refresh run"
-            >
-              <RefreshCw
-                className={cn('h-4 w-4', isLoadingRun && 'animate-spin')}
+          {showHistoryToggle && (
+            <div className="flex items-center gap-1">
+              <RunBrowserRefreshButton
+                canRefresh={canRefresh}
+                isLoadingRun={isLoadingRun}
+                onRefresh={onRefresh}
               />
-            </Button>
-            {showHistoryToggle && (
               <Button
                 type="button"
                 variant="ghost"
@@ -103,8 +95,8 @@ export function SimilarityRunSidebar({
                   )}
                 />
               </Button>
-            )}
-          </div>
+            </div>
+          )}
         </div>
       </div>
 

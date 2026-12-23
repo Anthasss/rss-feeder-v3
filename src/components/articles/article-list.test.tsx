@@ -28,6 +28,28 @@ describe('ArticleList', () => {
     cleanup()
   })
 
+  it('replaces the list with an announced spinner while loading', () => {
+    render(
+      <ArticleList
+        articlesResult={{
+          items: [],
+          totalCount: 0,
+          page: 1,
+          pageSize: 25,
+          totalPages: 0,
+        }}
+        isLoading
+        onSelectArticle={vi.fn()}
+        onPageChange={vi.fn()}
+      />,
+    )
+
+    expect(
+      screen.getByRole('status', { name: /loading articles/i }),
+    ).toBeInTheDocument()
+    expect(screen.queryByText(/no articles found/i)).not.toBeInTheDocument()
+  })
+
   it('renders empty state and article rows with pagination callbacks', () => {
     const onSelectArticle = vi.fn()
     const onPageChange = vi.fn()

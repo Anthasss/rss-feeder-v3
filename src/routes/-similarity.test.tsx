@@ -698,15 +698,22 @@ describe('SimilarityPage', () => {
       />,
     )
 
-    fireEvent.click(screen.getByRole('button', { name: /refresh/i }))
+    const sidebar = screen.getByRole('region', {
+      name: /similarity runs sidebar/i,
+    })
+    fireEvent.click(within(sidebar).getByRole('button', { name: /refresh/i }))
 
     expect(mockGetSimilarityRunFn).toHaveBeenCalledWith({ runId: 5 })
-    expect(screen.getByRole('button', { name: /refresh/i })).toBeDisabled()
+    expect(
+      within(sidebar).getByRole('button', { name: /refresh/i }),
+    ).toBeDisabled()
 
     resolveRefresh?.(makeDetail({ id: 5, kTop: 20 }))
 
     await waitFor(() => {
-      expect(screen.getByRole('button', { name: /refresh/i })).toBeEnabled()
+      expect(
+        within(sidebar).getByRole('button', { name: /refresh/i }),
+      ).toBeEnabled()
     })
     const metadata = screen.getByRole('region', {
       name: /similarity run metadata/i,

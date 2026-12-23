@@ -65,6 +65,24 @@ describe('SaranTable', () => {
     cleanup()
   })
 
+  it('replaces the table with an announced spinner while loading', () => {
+    render(
+      <SaranTable
+        {...selectionProps}
+        saranData={manualSaran}
+        isLoading
+        isDeleting={false}
+        onPageChange={() => {}}
+        onDeleteSaran={() => {}}
+      />,
+    )
+
+    expect(
+      screen.getByRole('status', { name: /loading saran/i }),
+    ).toBeInTheDocument()
+    expect(screen.queryByRole('table')).not.toBeInTheDocument()
+  })
+
   it('calls onDeleteSaran with the row when the manual Delete action is clicked', () => {
     const onDeleteSaran = vi.fn()
 

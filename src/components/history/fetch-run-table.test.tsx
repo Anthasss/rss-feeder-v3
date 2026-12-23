@@ -45,6 +45,23 @@ describe('FetchRunTable', () => {
     cleanup()
   })
 
+  it('replaces the table with an announced spinner while loading', () => {
+    render(
+      <FetchRunTable
+        history={makeHistoryResult([makeFetchRunItem()])}
+        expandedRunIds={new Set()}
+        isLoading
+        onToggleExpandedRun={vi.fn()}
+        onPageChange={vi.fn()}
+      />,
+    )
+
+    expect(
+      screen.getByRole('status', { name: /loading fetch runs/i }),
+    ).toBeInTheDocument()
+    expect(screen.queryByRole('table')).not.toBeInTheDocument()
+  })
+
   it('renders rows, toggles error details, and emits page changes', () => {
     const onToggleExpandedRun = vi.fn()
     const onPageChange = vi.fn()

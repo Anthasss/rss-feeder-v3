@@ -1,7 +1,7 @@
 import type * as React from 'react'
 import { Search, X } from 'lucide-react'
 import { FeedFilterSelect, type FeedOption } from '@/components/feed-filter-select'
-import { CountBadge } from '@/components/shared/count-badge'
+import { CountBadge, formatCountLabel } from '@/components/shared/count-badge'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
 import { Select } from '@/components/ui/select'
@@ -63,7 +63,9 @@ export function FetchRunFilterBar({
       <div className="flex min-w-[200px] flex-1 items-center gap-1.5">
         <CountBadge
           count={totalCount}
-          label={`${totalCount} ${totalCount === 1 ? 'Fetch Run' : 'Fetch Runs'} recorded`}
+          label={formatCountLabel(totalCount, 'Fetch Run', {
+            suffix: 'recorded',
+          })}
         />
         <Input
           id="history-search"

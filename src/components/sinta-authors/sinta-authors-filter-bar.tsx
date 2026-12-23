@@ -1,6 +1,6 @@
 import type * as React from 'react'
 import { FileText, User } from 'lucide-react'
-import { CountBadge } from '@/components/shared/count-badge'
+import { CountBadge, formatCountLabel } from '@/components/shared/count-badge'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
 import { Select } from '@/components/ui/select'
@@ -61,7 +61,10 @@ export function SintaAuthorsFilterBar({
   return (
     <div className="flex flex-wrap items-center gap-2">
       <form onSubmit={onSearchSubmit} className="flex items-center gap-1.5">
-        <CountBadge count={totalCount} label={`${totalCount} Authors`} />
+        <CountBadge
+          count={totalCount}
+          label={formatCountLabel(totalCount, 'Author')}
+        />
         <Input
           id="sinta-authors-search"
           type="search"

@@ -46,6 +46,7 @@ export function DashboardPage({ initialData }: DashboardPageProps) {
       {/* NOTE: The 4 summary cards with their batch actions */}
       <DashboardSummaryCards
         metrics={data.metrics}
+        activeFeedsCount={data.metrics.feeds.active}
         isFetchingActiveFeeds={isBulkFetching}
         isGeneratingSaran={isBatchGeneratingSaran}
         onFetchAllActive={() => void handleFetchAllActive()}

@@ -18,6 +18,7 @@ import type { DashboardData } from '@/server/dashboard'
 
 interface DashboardSummaryCardsProps {
   metrics: DashboardData['metrics']
+  activeFeedsCount: number
   isFetchingActiveFeeds: boolean
   isGeneratingSaran: boolean
   onFetchAllActive: () => void
@@ -31,6 +32,7 @@ interface DashboardSummaryCardsProps {
  */
 export function DashboardSummaryCards({
   metrics,
+  activeFeedsCount,
   isFetchingActiveFeeds,
   isGeneratingSaran,
   onFetchAllActive,
@@ -54,7 +56,7 @@ export function DashboardSummaryCards({
                 className="absolute right-4 top-4 h-8 w-8"
                 aria-label="Fetch All Active Feeds"
                 disabled={
-                  isFetchingActiveFeeds || metrics.feeds.active === 0
+                  isFetchingActiveFeeds || activeFeedsCount === 0
                 }
                 onClick={onFetchAllActive}
               >

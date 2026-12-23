@@ -497,7 +497,9 @@ describe('SintaAuthorsPage', () => {
     })
     fireEvent.click(screen.getByRole('button', { name: /^search$/i }))
 
-    expect(screen.getByText(/loading.../i)).toBeInTheDocument()
+    expect(
+      screen.getByRole('status', { name: /loading authors/i }),
+    ).toBeInTheDocument()
 
     resolveFn!(filteredAuthors)
     await waitFor(() => {

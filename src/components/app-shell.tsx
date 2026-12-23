@@ -40,34 +40,6 @@ import { useTheme } from '@/components/theme-provider'
 import { cn } from '@/lib/utils'
 import { logoutFn } from '@/server/auth'
 
-const PAGE_TITLES = [
-  { path: '/', title: 'Dashboard' },
-  { path: '/feeds', title: 'Feeds' },
-  { path: '/articles', title: 'Articles' },
-  { path: '/feed-history', title: 'Feed History' },
-  { path: '/saran', title: 'Saran' },
-  { path: '/sinta-authors', title: 'SINTA Authors' },
-  { path: '/publications', title: 'SINTA Publications' },
-  { path: '/topics', title: 'Topic Runs' },
-  { path: '/similarity', title: 'Similarity Analysis' },
-] as const
-
-function resolvePageTitle(pathname: string): string | undefined {
-  let match: (typeof PAGE_TITLES)[number] | undefined
-
-  for (const entry of PAGE_TITLES) {
-    const matches =
-      entry.path === '/'
-        ? pathname === '/'
-        : pathname === entry.path || pathname.startsWith(`${entry.path}/`)
-    if (matches && (!match || entry.path.length > match.path.length)) {
-      match = entry
-    }
-  }
-
-  return match?.title
-}
-
 const NAV_ITEMS = [
   { to: '/', label: 'Dashboard', icon: LayoutDashboard },
   { to: '/feeds', label: 'Feeds', icon: Rss },
@@ -75,10 +47,39 @@ const NAV_ITEMS = [
   { to: '/feed-history', label: 'Feed History', icon: History },
   { to: '/saran', label: 'Saran', icon: Sparkles },
   { to: '/sinta-authors', label: 'SINTA Authors', icon: Users },
-  { to: '/publications', label: 'Publications', icon: BookOpen },
-  { to: '/topics', label: 'Topics', icon: Tags },
-  { to: '/similarity', label: 'Similarity', icon: ScanSearch },
+  {
+    to: '/publications',
+    label: 'Publications',
+    pageTitle: 'SINTA Publications',
+    icon: BookOpen,
+  },
+  { to: '/topics', label: 'Topics', pageTitle: 'Topic Runs', icon: Tags },
+  {
+    to: '/similarity',
+    label: 'Similarity',
+    pageTitle: 'Similarity Analysis',
+    icon: ScanSearch,
+  },
 ] as const
+
+function resolvePageTitle(pathname: string): string | undefined {
+  let match: (typeof NAV_ITEMS)[number] | undefined
+
+  for (const entry of NAV_ITEMS) {
+    const matches =
+      entry.to === '/'
+        ? pathname === '/'
+        : pathname === entry.to || pathname.startsWith(`${entry.to}/`)
+    if (matches && (!match || entry.to.length > match.to.length)) {
+      match = entry
+    }
+  }
+
+  if (!match) {
+    return undefined
+  }
+  return 'pageTitle' in match ? match.pageTitle : match.label
+}
 
 function Brand() {
   const { toggleSidebar } = useSidebar()

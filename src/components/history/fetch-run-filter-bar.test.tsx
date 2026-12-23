@@ -6,12 +6,21 @@ import {
   FetchRunFilterBar,
 } from './fetch-run-filter-bar'
 
+// Radix Tooltip's arrow measures itself with ResizeObserver, which jsdom lacks.
+if (!globalThis.ResizeObserver) {
+  globalThis.ResizeObserver = class ResizeObserver {
+    observe() {}
+    unobserve() {}
+    disconnect() {}
+  }
+}
+
 describe('FetchRunFilterBar', () => {
   afterEach(() => {
     cleanup()
   })
 
-  it('submits search query, updates filters, and shows Clear filters only when active', () => {
+  it('submits search query, updates filters, and shows Clear filters only when active', async () => {
     const onSearchInputChange = vi.fn()
     const onSearchSubmit = vi.fn((e: React.FormEvent<HTMLFormElement>) =>
       e.preventDefault(),
@@ -40,6 +49,11 @@ describe('FetchRunFilterBar', () => {
 
     expect(screen.getByLabelText('12 Fetch Runs recorded')).toHaveTextContent(
       '12',
+    )
+
+    fireEvent.focus(screen.getByLabelText('12 Fetch Runs recorded'))
+    expect(await screen.findByRole('tooltip')).toHaveTextContent(
+      '12 Fetch Runs recorded',
     )
 
     fireEvent.change(screen.getByLabelText(/search fetch runs/i), {

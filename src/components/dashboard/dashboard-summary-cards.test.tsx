@@ -36,6 +36,7 @@ function renderCards(
   return render(
     <DashboardSummaryCards
       metrics={makeMetrics()}
+      activeFeedsCount={2}
       isFetchingActiveFeeds={false}
       isGeneratingSaran={false}
       onFetchAllActive={vi.fn()}
@@ -110,9 +111,7 @@ describe('DashboardSummaryCards', () => {
   })
 
   it('disables the fetch action without active Feeds or while fetching', () => {
-    const { rerender } = renderCards({
-      metrics: makeMetrics({ feeds: { total: 1, active: 0, disabled: 1 } }),
-    })
+    const { rerender } = renderCards({ activeFeedsCount: 0 })
     expect(
       screen.getByRole('button', { name: 'Fetch All Active Feeds' }),
     ).toBeDisabled()
@@ -120,6 +119,7 @@ describe('DashboardSummaryCards', () => {
     rerender(
       <DashboardSummaryCards
         metrics={makeMetrics()}
+        activeFeedsCount={2}
         isFetchingActiveFeeds
         isGeneratingSaran={false}
         onFetchAllActive={vi.fn()}
