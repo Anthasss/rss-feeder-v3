@@ -4,7 +4,7 @@
 
 **Blocked by:** 01 through 08
 
-**Status:** ready-for-agent
+**Status:** done
 
 - [ ] The shared Page Header module is deleted and nothing imports it.
 - [ ] No dead header props, imports, or header-only test files remain.
