@@ -4,6 +4,7 @@ import {
   type DataTableColumn,
 } from '@/components/data-table-shell'
 import { PaginationFooter } from '@/components/pagination-footer'
+import { LoadingSpinner } from '@/components/shared/loading-spinner'
 import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
 import { formatDuration, formatGmt8Timestamp } from '@/lib/date-time'
@@ -39,6 +40,10 @@ export function FetchRunTable({
   onToggleExpandedRun,
   onPageChange,
 }: FetchRunTableProps) {
+  if (isLoading) {
+    return <LoadingSpinner label="Loading Fetch Runs..." />
+  }
+
   return (
     <>
       <DataTableShell

@@ -4,7 +4,6 @@ import { createFileRoute } from '@tanstack/react-router'
 // NOTE: Components
 import { FetchRunFilterBar } from '@/components/history/fetch-run-filter-bar'
 import { FetchRunTable } from '@/components/history/fetch-run-table'
-import { PageHeader } from '@/components/page-header'
 import { Card, CardHeader } from '@/components/ui/card'
 
 // NOTE: Hooks
@@ -67,25 +66,11 @@ export function FeedHistoryPage({
 
   return (
     <div className="space-y-6">
-      {/* NOTE: Page header at the top */}
-      <PageHeader
-        title="Feed History"
-        description="Audit manual and scheduled Fetch Runs, timings, and Article counts."
-        actionsClassName="items-baseline"
-      >
-        <span>
-          {history.totalCount} Fetch{' '}
-          {history.totalCount === 1 ? 'Run' : 'Runs'} recorded
-        </span>
-        {isLoading && (
-          <span className="font-mono text-xs text-primary">Loading...</span>
-        )}
-      </PageHeader>
-
       {/* NOTE: Filters + Fetch Run table filling the rest of the page */}
       <Card>
         <CardHeader className="border-b border-border">
           <FetchRunFilterBar
+            totalCount={history.totalCount}
             searchInput={searchInput}
             filters={filters}
             feeds={feeds}

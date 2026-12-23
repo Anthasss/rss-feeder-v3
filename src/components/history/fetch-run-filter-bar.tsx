@@ -1,6 +1,7 @@
 import type * as React from 'react'
 import { Search, X } from 'lucide-react'
 import { FeedFilterSelect, type FeedOption } from '@/components/feed-filter-select'
+import { CountBadge } from '@/components/shared/count-badge'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
 import { Select } from '@/components/ui/select'
@@ -23,6 +24,7 @@ export const DEFAULT_FETCH_RUN_FILTERS: FetchRunFilterState = {
 }
 
 interface FetchRunFilterBarProps {
+  totalCount: number
   searchInput: string
   filters: FetchRunFilterState
   feeds: readonly FeedOption[]
@@ -42,6 +44,7 @@ interface FetchRunFilterBarProps {
  * date range, and inline filter reset.
  */
 export function FetchRunFilterBar({
+  totalCount,
   searchInput,
   filters,
   feeds,
@@ -58,6 +61,10 @@ export function FetchRunFilterBar({
       className="flex flex-wrap items-center gap-2"
     >
       <div className="flex min-w-[200px] flex-1 items-center gap-1.5">
+        <CountBadge
+          count={totalCount}
+          label={`${totalCount} ${totalCount === 1 ? 'Fetch Run' : 'Fetch Runs'} recorded`}
+        />
         <Input
           id="history-search"
           type="search"

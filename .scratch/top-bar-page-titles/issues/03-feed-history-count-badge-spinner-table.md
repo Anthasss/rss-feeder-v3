@@ -4,7 +4,7 @@
 
 **Blocked by:** 01: Top-Bar Page Title & Feeds Header Removal
 
-**Status:** ready-for-agent
+**Status:** done
 
 - [ ] A shared count badge renders a primary Badge with only the number and a hover tooltip explaining the count.
 - [ ] A shared loading spinner renders centered with a status role and screen-reader-only loading text.

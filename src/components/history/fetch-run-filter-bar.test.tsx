@@ -21,6 +21,7 @@ describe('FetchRunFilterBar', () => {
 
     const { rerender } = render(
       <FetchRunFilterBar
+        totalCount={12}
         searchInput="503"
         filters={DEFAULT_FETCH_RUN_FILTERS}
         feeds={[{ id: 2, title: 'Science Daily' }]}
@@ -36,6 +37,10 @@ describe('FetchRunFilterBar', () => {
     expect(
       screen.queryByRole('button', { name: /clear filters/i }),
     ).not.toBeInTheDocument()
+
+    expect(screen.getByLabelText('12 Fetch Runs recorded')).toHaveTextContent(
+      '12',
+    )
 
     fireEvent.change(screen.getByLabelText(/search fetch runs/i), {
       target: { value: 'timeout' },
@@ -67,6 +72,7 @@ describe('FetchRunFilterBar', () => {
 
     rerender(
       <FetchRunFilterBar
+        totalCount={12}
         searchInput=""
         filters={{ ...DEFAULT_FETCH_RUN_FILTERS, status: 'error' }}
         feeds={[{ id: 2, title: 'Science Daily' }]}
