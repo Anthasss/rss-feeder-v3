@@ -98,11 +98,29 @@ export function QuickFetchFeedsCard({
                       {feed.url}
                     </div>
                     <div className="flex flex-wrap items-center gap-2 text-xs text-muted-foreground">
-                      <span>
-                        Last fetched:{' '}
-                        <span className="font-mono">
-                          {formatGmt8Timestamp(feed.lastFetchedAt, 'Never')}
+                      <span className="flex flex-wrap items-center gap-1.5">
+                        <span>
+                          Last fetched:{' '}
+                          <span className="font-mono">
+                            {formatGmt8Timestamp(feed.lastFetchedAt, 'Never')}
+                          </span>
                         </span>
+                        {feed.latestFetchRun && (
+                          <>
+                            <Badge
+                              variant={
+                                feed.latestFetchRun.status === 'success'
+                                  ? 'default'
+                                  : 'destructive'
+                              }
+                            >
+                              {feed.latestFetchRun.status}
+                            </Badge>
+                            <Badge variant="outline">
+                              {feed.latestFetchRun.trigger}
+                            </Badge>
+                          </>
+                        )}
                       </span>
                       {progress?.status === 'succeeded' && (
                         <span className="font-mono text-primary">

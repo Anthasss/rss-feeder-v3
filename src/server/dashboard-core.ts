@@ -8,10 +8,20 @@ import {
   saran,
   type SaranStatus,
 } from '@/db'
-import type { FetchRunHistoryItem } from './history-core'
+import type {
+  FetchRunHistoryItem,
+  FetchRunStatus,
+  FetchRunTrigger,
+} from './history-core'
 import { selectFetchRunsWithFeed } from './query-helpers'
 
 export const RECENT_FETCH_RUNS_LIMIT = 10
+
+export interface DashboardFeedLatestFetchRun {
+  status: FetchRunStatus
+  trigger: FetchRunTrigger
+  errorMessage: string | null
+}
 
 export interface DashboardFeedItem {
   id: number
@@ -19,6 +29,7 @@ export interface DashboardFeedItem {
   url: string
   isActive: boolean
   lastFetchedAt: Date | null
+  latestFetchRun: DashboardFeedLatestFetchRun | null
 }
 
 interface DashboardMetrics {
@@ -129,16 +140,50 @@ export function createDrizzleDashboardRepository(
     },
 
     async listFeeds() {
-      return db
-        .select({
-          id: feeds.id,
-          title: feeds.title,
-          url: feeds.url,
-          isActive: feeds.isActive,
-          lastFetchedAt: feeds.lastFetchedAt,
-        })
-        .from(feeds)
-        .orderBy(asc(feeds.createdAt), asc(feeds.id))
+      const [feedRows, latestRunRows] = await Promise.all([
+        db
+          .select({
+            id: feeds.id,
+            title: feeds.title,
+            url: feeds.url,
+            isActive: feeds.isActive,
+            lastFetchedAt: feeds.lastFetchedAt,
+          })
+          .from(feeds)
+          .orderBy(asc(feeds.createdAt), asc(feeds.id)),
+        db
+          .selectDistinctOn([fetchRuns.feedId], {
+            feedId: fetchRuns.feedId,
+            status: fetchRuns.status,
+            trigger: fetchRuns.trigger,
+            errorMessage: fetchRuns.errorMessage,
+          })
+          .from(fetchRuns)
+          .orderBy(
+            fetchRuns.feedId,
+            desc(fetchRuns.startedAt),
+            desc(fetchRuns.id),
+          ),
+      ])
+
+      const latestRunByFeedId = new Map<
+        number,
+        DashboardFeedLatestFetchRun
+      >(
+        latestRunRows.map((run) => [
+          run.feedId,
+          {
+            status: run.status,
+            trigger: run.trigger,
+            errorMessage: run.errorMessage,
+          },
+        ]),
+      )
+
+      return feedRows.map((feed) => ({
+        ...feed,
+        latestFetchRun: latestRunByFeedId.get(feed.id) ?? null,
+      }))
     },
 
     async listRecentFetchRuns(limit) {
