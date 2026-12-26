@@ -78,20 +78,31 @@ function makeDashboardData(
         url: 'https://example.com/feed.xml',
         isActive: true,
         lastFetchedAt: new Date('2026-03-15T10:30:00.000Z'),
+        latestFetchRun: {
+          status: 'success',
+          trigger: 'manual',
+          errorMessage: null,
+        },
       },
       {
         id: 2,
         title: 'Release Notes',
         url: 'https://releases.example.org/atom.xml',
         isActive: true,
-        lastFetchedAt: new Date('2026-03-15T09:00:00.000Z'),
+        lastFetchedAt: null,
+        latestFetchRun: null,
       },
       {
         id: 3,
         title: 'Paused Feed',
         url: 'https://paused.example.net/rss.xml',
         isActive: false,
-        lastFetchedAt: null,
+        lastFetchedAt: new Date('2026-03-15T00:00:00.000Z'),
+        latestFetchRun: {
+          status: 'error',
+          trigger: 'cron',
+          errorMessage: 'HTTP 502 Bad Gateway',
+        },
       },
     ],
     recentFetchRuns: [
@@ -229,6 +240,82 @@ describe('DashboardPage', () => {
     expect(
       within(recentSection).getByText('HTTP 502 Bad Gateway'),
     ).toBeInTheDocument()
+  })
+
+  it('shows each Feed latest Fetch Run badges in its Quick-Fetch row and keeps Recent Fetch Runs', () => {
+    render(<DashboardPage initialData={makeDashboardData()} />)
+
+    const quickFetchSection = screen.getByLabelText(/quick-fetch feeds/i)
+    const feed1Row = within(quickFetchSection).getByTestId(
+      'dashboard-feed-row-1',
+    )
+    expect(within(feed1Row).getByText(/last fetched:/i)).toBeInTheDocument()
+    expect(within(feed1Row).getByText('success')).toHaveClass('bg-primary')
+    expect(within(feed1Row).getByText('manual')).toHaveClass('border-border')
+
+    const feed2Row = within(quickFetchSection).getByTestId(
+      'dashboard-feed-row-2',
+    )
+    expect(within(feed2Row).getByText('Never')).toBeInTheDocument()
+    expect(within(feed2Row).queryByText('success')).not.toBeInTheDocument()
+    expect(within(feed2Row).queryByText('error')).not.toBeInTheDocument()
+    expect(within(feed2Row).queryByText('manual')).not.toBeInTheDocument()
+    expect(within(feed2Row).queryByText('cron')).not.toBeInTheDocument()
+
+    const feed3Row = within(quickFetchSection).getByTestId(
+      'dashboard-feed-row-3',
+    )
+    expect(within(feed3Row).getByText('Disabled')).toBeInTheDocument()
+    expect(within(feed3Row).getByText('error')).toHaveClass('bg-destructive')
+    expect(within(feed3Row).getByText('cron')).toHaveClass('border-border')
+
+    expect(screen.getByLabelText(/recent fetch runs/i)).toBeInTheDocument()
+    expect(
+      screen.getByRole('link', { name: /view feed history/i }),
+    ).toHaveAttribute('href', '/feed-history')
+  })
+
+  it('updates a Feed latest Fetch Run badges after a quick-fetch refresh', async () => {
+    const baseData = makeDashboardData()
+    const initialData = makeDashboardData({
+      feeds: baseData.feeds.map((feed) =>
+        feed.id === 1
+          ? {
+              ...feed,
+              latestFetchRun: {
+                status: 'error',
+                trigger: 'cron',
+                errorMessage: 'HTTP 503 Service Unavailable',
+              },
+            }
+          : feed,
+      ),
+    })
+    const refreshedData = makeDashboardData()
+
+    mockCollectFeedFn.mockResolvedValue(
+      makeCollectResult({
+        feedId: 1,
+        addedCount: 2,
+        skippedCount: 1,
+      }),
+    )
+    mockGetDashboardDataFn.mockResolvedValue(refreshedData)
+
+    render(<DashboardPage initialData={initialData} />)
+
+    const row = screen.getByTestId('dashboard-feed-row-1')
+    expect(within(row).getByText('error')).toBeInTheDocument()
+    expect(within(row).getByText('cron')).toBeInTheDocument()
+
+    fireEvent.click(within(row).getByRole('button', { name: /fetch now/i }))
+
+    await waitFor(() => {
+      expect(within(row).getByText('success')).toBeInTheDocument()
+    })
+    expect(within(row).getByText('manual')).toBeInTheDocument()
+    expect(within(row).queryByText('error')).not.toBeInTheDocument()
+    expect(within(row).queryByText('cron')).not.toBeInTheDocument()
   })
 
   it('renders empty states and disables Fetch All Active Feeds when there are no active Feeds', () => {

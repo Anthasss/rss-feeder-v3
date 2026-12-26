@@ -5,7 +5,7 @@ import { FETCH_RUNS_PAGE_SIZE } from '@/lib/page-sizes'
 import { parsePageAndFeedId, selectFetchRunsWithFeed } from './query-helpers'
 
 export type FetchRunStatus = 'success' | 'error'
-type FetchRunTrigger = 'manual' | 'cron'
+export type FetchRunTrigger = 'manual' | 'cron'
 
 export interface ListFetchRunsInput {
   query?: string | null

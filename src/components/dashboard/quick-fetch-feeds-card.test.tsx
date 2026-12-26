@@ -29,6 +29,7 @@ function makeFeed(overrides: Partial<DashboardFeedItem> = {}): DashboardFeedItem
     url: 'https://example.com/feed.xml',
     isActive: true,
     lastFetchedAt: new Date('2026-03-15T10:30:00.000Z'),
+    latestFetchRun: null,
     ...overrides,
   }
 }
@@ -111,5 +112,89 @@ describe('QuickFetchFeedsCard', () => {
     expect(
       screen.getByRole('link', { name: /manage feeds/i }),
     ).toHaveAttribute('href', '/feeds')
+  })
+
+  it('shows status and trigger badges immediately after Last fetched with preserved variants', () => {
+    const feeds = [
+      makeFeed({
+        id: 1,
+        title: 'Successful Feed',
+        latestFetchRun: {
+          status: 'success',
+          trigger: 'manual',
+          errorMessage: null,
+        },
+      }),
+      makeFeed({
+        id: 2,
+        title: 'Failed Feed',
+        url: 'https://failed.example.com/feed.xml',
+        lastFetchedAt: new Date('2026-03-15T09:00:00.000Z'),
+        latestFetchRun: {
+          status: 'error',
+          trigger: 'cron',
+          errorMessage: 'HTTP 503 Service Unavailable',
+        },
+      }),
+    ]
+
+    render(
+      <QuickFetchFeedsCard
+        feeds={feeds}
+        progressByFeedId={{}}
+        isBulkFetching={false}
+        onFetchFeed={vi.fn()}
+        recentFetchRuns={[]}
+      />,
+    )
+
+    const successRow = screen.getByTestId('dashboard-feed-row-1')
+    const timestamp = within(successRow).getByText(
+      '2026-03-15 18:30 GMT+8',
+    )
+    const successBadge = within(successRow).getByText('success')
+    const manualBadge = within(successRow).getByText('manual')
+    expect(successBadge).toHaveClass('bg-primary')
+    expect(manualBadge).toHaveClass('border-border')
+    expect(
+      timestamp.compareDocumentPosition(successBadge) &
+        Node.DOCUMENT_POSITION_FOLLOWING,
+    ).toBeTruthy()
+    expect(
+      successBadge.compareDocumentPosition(manualBadge) &
+        Node.DOCUMENT_POSITION_FOLLOWING,
+    ).toBeTruthy()
+
+    const failedRow = screen.getByTestId('dashboard-feed-row-2')
+    const errorBadge = within(failedRow).getByText('error')
+    const cronBadge = within(failedRow).getByText('cron')
+    expect(errorBadge).toHaveClass('bg-destructive')
+    expect(cronBadge).toHaveClass('border-border')
+  })
+
+  it('shows no status or trigger badges for a Feed with no latest Fetch Run', () => {
+    render(
+      <QuickFetchFeedsCard
+        feeds={[
+          makeFeed({
+            id: 1,
+            title: 'Never Fetched Feed',
+            lastFetchedAt: null,
+            latestFetchRun: null,
+          }),
+        ]}
+        progressByFeedId={{}}
+        isBulkFetching={false}
+        onFetchFeed={vi.fn()}
+        recentFetchRuns={[]}
+      />,
+    )
+
+    const row = screen.getByTestId('dashboard-feed-row-1')
+    expect(within(row).getByText('Never')).toBeInTheDocument()
+    expect(within(row).queryByText('success')).not.toBeInTheDocument()
+    expect(within(row).queryByText('error')).not.toBeInTheDocument()
+    expect(within(row).queryByText('manual')).not.toBeInTheDocument()
+    expect(within(row).queryByText('cron')).not.toBeInTheDocument()
   })
 })

@@ -16,6 +16,7 @@ function makeFeedItem(
     url: 'https://example.com/feed.xml',
     isActive: true,
     lastFetchedAt: new Date('2026-03-15T10:30:00.000Z'),
+    latestFetchRun: null,
     ...overrides,
   }
 }
@@ -159,6 +160,70 @@ describe('getDashboardData', () => {
       feeds: [],
       recentFetchRuns: [],
     })
+  })
+
+  it('passes through each Feed latest Fetch Run including none, independent of recent Fetch Runs', async () => {
+    const feeds: DashboardFeedItem[] = [
+      makeFeedItem({
+        id: 1,
+        title: 'Fetched Feed',
+        latestFetchRun: {
+          status: 'success',
+          trigger: 'cron',
+          errorMessage: null,
+        },
+      }),
+      makeFeedItem({
+        id: 2,
+        title: 'Never Fetched Feed',
+        lastFetchedAt: null,
+        latestFetchRun: null,
+      }),
+      makeFeedItem({
+        id: 3,
+        title: 'Failed Feed',
+        latestFetchRun: {
+          status: 'error',
+          trigger: 'manual',
+          errorMessage: 'HTTP 500 Internal Server Error',
+        },
+      }),
+    ]
+    const recentFetchRuns = [
+      makeFetchRun({
+        id: 201,
+        feedId: 1,
+        feedTitle: 'Fetched Feed',
+        status: 'success',
+        trigger: 'cron',
+      }),
+    ]
+
+    const repo: DashboardRepository = {
+      getFeedCounts: vi.fn().mockResolvedValue({
+        total: 3,
+        active: 2,
+        disabled: 1,
+      }),
+      getArticleCount: vi.fn().mockResolvedValue(10),
+      getArticleSaranStatusCounts: vi.fn().mockResolvedValue({
+        pending: 10,
+        completed: 0,
+        no_problem: 0,
+        error: 0,
+      }),
+      getSaranCounts: vi.fn().mockResolvedValue({ generated: 0, manual: 0 }),
+      listFeeds: vi.fn().mockResolvedValue(feeds),
+      listRecentFetchRuns: vi.fn().mockResolvedValue(recentFetchRuns),
+    }
+
+    const result = await getDashboardData({ repo })
+
+    expect(result.feeds).toEqual(feeds)
+    expect(result.recentFetchRuns).toEqual(recentFetchRuns)
+    expect(repo.listRecentFetchRuns).toHaveBeenCalledWith(
+      RECENT_FETCH_RUNS_LIMIT,
+    )
   })
 
   it('respects a custom recentLimit when provided', async () => {
