@@ -226,7 +226,7 @@ describe('DashboardPage', () => {
     ).not.toBeInTheDocument()
   })
 
-  it('shows each Feed latest Fetch Run badges in its Quick-Fetch row and removes the Recent Fetch Runs card', () => {
+  it('shows each Feed latest Fetch Run icons in its Quick-Fetch row and removes the Recent Fetch Runs card', () => {
     render(<DashboardPage initialData={makeDashboardData()} />)
 
     const quickFetchSection = screen.getByLabelText(/quick-fetch feeds/i)
@@ -234,24 +234,44 @@ describe('DashboardPage', () => {
       'dashboard-feed-row-1',
     )
     expect(within(feed1Row).getByText(/last fetched:/i)).toBeInTheDocument()
-    expect(within(feed1Row).getByText('success')).toHaveClass('bg-primary')
-    expect(within(feed1Row).getByText('manual')).toHaveClass('border-border')
+    expect(within(feed1Row).getByLabelText('Active')).toHaveClass('bg-primary')
+    expect(
+      within(feed1Row).getByLabelText('Latest Fetch Run succeeded'),
+    ).toHaveClass('bg-primary')
+    expect(
+      within(feed1Row).getByLabelText('Triggered manually'),
+    ).toHaveClass('border-border')
 
     const feed2Row = within(quickFetchSection).getByTestId(
       'dashboard-feed-row-2',
     )
     expect(within(feed2Row).getByText('Never')).toBeInTheDocument()
-    expect(within(feed2Row).queryByText('success')).not.toBeInTheDocument()
-    expect(within(feed2Row).queryByText('error')).not.toBeInTheDocument()
-    expect(within(feed2Row).queryByText('manual')).not.toBeInTheDocument()
-    expect(within(feed2Row).queryByText('cron')).not.toBeInTheDocument()
+    expect(within(feed2Row).getByLabelText('Active')).toBeInTheDocument()
+    expect(
+      within(feed2Row).queryByLabelText('Latest Fetch Run succeeded'),
+    ).not.toBeInTheDocument()
+    expect(
+      within(feed2Row).queryByLabelText('Latest Fetch Run failed'),
+    ).not.toBeInTheDocument()
+    expect(
+      within(feed2Row).queryByLabelText('Triggered manually'),
+    ).not.toBeInTheDocument()
+    expect(
+      within(feed2Row).queryByLabelText('Triggered by Cron'),
+    ).not.toBeInTheDocument()
 
     const feed3Row = within(quickFetchSection).getByTestId(
       'dashboard-feed-row-3',
     )
-    expect(within(feed3Row).getByText('Disabled')).toBeInTheDocument()
-    expect(within(feed3Row).getByText('error')).toHaveClass('bg-destructive')
-    expect(within(feed3Row).getByText('cron')).toHaveClass('border-border')
+    expect(within(feed3Row).getByLabelText('Disabled')).toHaveClass(
+      'bg-secondary',
+    )
+    expect(
+      within(feed3Row).getByLabelText('Latest Fetch Run failed'),
+    ).toHaveClass('bg-destructive')
+    expect(within(feed3Row).getByLabelText('Triggered by Cron')).toHaveClass(
+      'border-border',
+    )
 
     expect(
       screen.queryByLabelText(/recent fetch runs/i),
@@ -292,7 +312,9 @@ describe('DashboardPage', () => {
       'bg-destructive/10',
       'text-destructive',
     )
-    expect(within(feed3Row).getByText('error')).toBeInTheDocument()
+    expect(
+      within(feed3Row).getByLabelText('Latest Fetch Run failed'),
+    ).toBeInTheDocument()
   })
 
   it('suppresses the persisted error block while live failed progress shows the error inline', async () => {
@@ -339,7 +361,7 @@ describe('DashboardPage', () => {
     )
   })
 
-  it('updates a Feed latest Fetch Run badges after a quick-fetch refresh', async () => {
+  it('updates a Feed latest Fetch Run icons after a quick-fetch refresh', async () => {
     const baseData = makeDashboardData()
     const initialData = makeDashboardData({
       feeds: baseData.feeds.map((feed) =>
@@ -369,17 +391,27 @@ describe('DashboardPage', () => {
     render(<DashboardPage initialData={initialData} />)
 
     const row = screen.getByTestId('dashboard-feed-row-1')
-    expect(within(row).getByText('error')).toBeInTheDocument()
-    expect(within(row).getByText('cron')).toBeInTheDocument()
+    expect(
+      within(row).getByLabelText('Latest Fetch Run failed'),
+    ).toBeInTheDocument()
+    expect(within(row).getByLabelText('Triggered by Cron')).toBeInTheDocument()
 
     fireEvent.click(within(row).getByRole('button', { name: /fetch now/i }))
 
     await waitFor(() => {
-      expect(within(row).getByText('success')).toBeInTheDocument()
+      expect(
+        within(row).getByLabelText('Latest Fetch Run succeeded'),
+      ).toBeInTheDocument()
     })
-    expect(within(row).getByText('manual')).toBeInTheDocument()
-    expect(within(row).queryByText('error')).not.toBeInTheDocument()
-    expect(within(row).queryByText('cron')).not.toBeInTheDocument()
+    expect(
+      within(row).getByLabelText('Triggered manually'),
+    ).toBeInTheDocument()
+    expect(
+      within(row).queryByLabelText('Latest Fetch Run failed'),
+    ).not.toBeInTheDocument()
+    expect(
+      within(row).queryByLabelText('Triggered by Cron'),
+    ).not.toBeInTheDocument()
   })
 
   it('renders empty states and disables Fetch All Active Feeds when there are no active Feeds', () => {
@@ -415,7 +447,7 @@ describe('DashboardPage', () => {
     ).toBeInTheDocument()
   })
 
-  it('fans out Fetch All Active Feeds with live progress and refreshes metrics and Feed badges on completion', async () => {
+  it('fans out Fetch All Active Feeds with live progress and refreshes metrics and Feed icons on completion', async () => {
     const initialData = makeDashboardData({
       feeds: makeDashboardData().feeds.map((feed) => {
         if (feed.id === 1) {
@@ -518,17 +550,29 @@ describe('DashboardPage', () => {
     })
 
     const feed1Row = screen.getByTestId('dashboard-feed-row-1')
-    expect(within(feed1Row).getByText('success')).toBeInTheDocument()
-    expect(within(feed1Row).getByText('manual')).toBeInTheDocument()
-    expect(within(feed1Row).queryByText('error')).not.toBeInTheDocument()
-    expect(within(feed1Row).queryByText('cron')).not.toBeInTheDocument()
+    expect(
+      within(feed1Row).getByLabelText('Latest Fetch Run succeeded'),
+    ).toBeInTheDocument()
+    expect(
+      within(feed1Row).getByLabelText('Triggered manually'),
+    ).toBeInTheDocument()
+    expect(
+      within(feed1Row).queryByLabelText('Latest Fetch Run failed'),
+    ).not.toBeInTheDocument()
+    expect(
+      within(feed1Row).queryByLabelText('Triggered by Cron'),
+    ).not.toBeInTheDocument()
     expect(
       within(feed1Row).queryByTitle('HTTP 503 Service Unavailable'),
     ).not.toBeInTheDocument()
 
     const feed2Row = screen.getByTestId('dashboard-feed-row-2')
-    expect(within(feed2Row).getByText('success')).toBeInTheDocument()
-    expect(within(feed2Row).getByText('manual')).toBeInTheDocument()
+    expect(
+      within(feed2Row).getByLabelText('Latest Fetch Run succeeded'),
+    ).toBeInTheDocument()
+    expect(
+      within(feed2Row).getByLabelText('Triggered manually'),
+    ).toBeInTheDocument()
   })
 
   it('fetches an individual Feed via quick-fetch and refreshes Dashboard data when complete', async () => {

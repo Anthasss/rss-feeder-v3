@@ -114,7 +114,7 @@ describe('QuickFetchFeedsCard', () => {
     ).toHaveAttribute('href', '/feeds')
   })
 
-  it('shows status and trigger badges immediately after Last fetched with preserved variants', () => {
+  it('shows status and trigger icons at the top-right of each Feed row with preserved variants', () => {
     const feeds = [
       makeFeed({
         id: 1,
@@ -129,6 +129,7 @@ describe('QuickFetchFeedsCard', () => {
         id: 2,
         title: 'Failed Feed',
         url: 'https://failed.example.com/feed.xml',
+        isActive: false,
         lastFetchedAt: new Date('2026-03-15T09:00:00.000Z'),
         latestFetchRun: {
           status: 'error',
@@ -149,30 +150,42 @@ describe('QuickFetchFeedsCard', () => {
     )
 
     const successRow = screen.getByTestId('dashboard-feed-row-1')
-    const timestamp = within(successRow).getByText(
-      '2026-03-15 18:30 GMT+8',
+    const timestamp = within(successRow).getByText('2026-03-15 18:30 GMT+8')
+    const activeIcon = within(successRow).getByLabelText('Active')
+    const successIcon = within(successRow).getByLabelText(
+      'Latest Fetch Run succeeded',
     )
-    const successBadge = within(successRow).getByText('success')
-    const manualBadge = within(successRow).getByText('manual')
-    expect(successBadge).toHaveClass('bg-primary')
-    expect(manualBadge).toHaveClass('border-border')
+    const manualIcon = within(successRow).getByLabelText('Triggered manually')
+    expect(activeIcon).toHaveClass('bg-primary')
+    expect(successIcon).toHaveClass('bg-primary')
+    expect(manualIcon).toHaveClass('border-border')
     expect(
-      timestamp.compareDocumentPosition(successBadge) &
+      timestamp.compareDocumentPosition(successIcon) &
         Node.DOCUMENT_POSITION_FOLLOWING,
     ).toBeTruthy()
     expect(
-      successBadge.compareDocumentPosition(manualBadge) &
+      successIcon.compareDocumentPosition(manualIcon) &
         Node.DOCUMENT_POSITION_FOLLOWING,
     ).toBeTruthy()
+
+    const successIconGroup = within(successRow).getByTestId(
+      'dashboard-feed-status-icons-1',
+    )
+    const successActionsColumn = successRow.lastElementChild
+    expect(successIconGroup.parentElement).toBe(successActionsColumn)
+    expect(successActionsColumn).toHaveClass('sm:flex-col', 'sm:items-end')
+    expect(successIconGroup.firstElementChild).toBe(activeIcon)
 
     const failedRow = screen.getByTestId('dashboard-feed-row-2')
-    const errorBadge = within(failedRow).getByText('error')
-    const cronBadge = within(failedRow).getByText('cron')
-    expect(errorBadge).toHaveClass('bg-destructive')
-    expect(cronBadge).toHaveClass('border-border')
+    const disabledIcon = within(failedRow).getByLabelText('Disabled')
+    const errorIcon = within(failedRow).getByLabelText('Latest Fetch Run failed')
+    const cronIcon = within(failedRow).getByLabelText('Triggered by Cron')
+    expect(disabledIcon).toHaveClass('bg-secondary')
+    expect(errorIcon).toHaveClass('bg-destructive')
+    expect(cronIcon).toHaveClass('border-border')
   })
 
-  it('shows no status or trigger badges for a Feed with no latest Fetch Run', () => {
+  it('shows no run status or trigger icons for a Feed with no latest Fetch Run', () => {
     render(
       <QuickFetchFeedsCard
         feeds={[
@@ -192,10 +205,19 @@ describe('QuickFetchFeedsCard', () => {
 
     const row = screen.getByTestId('dashboard-feed-row-1')
     expect(within(row).getByText('Never')).toBeInTheDocument()
-    expect(within(row).queryByText('success')).not.toBeInTheDocument()
-    expect(within(row).queryByText('error')).not.toBeInTheDocument()
-    expect(within(row).queryByText('manual')).not.toBeInTheDocument()
-    expect(within(row).queryByText('cron')).not.toBeInTheDocument()
+    expect(within(row).getByLabelText('Active')).toBeInTheDocument()
+    expect(
+      within(row).queryByLabelText('Latest Fetch Run succeeded'),
+    ).not.toBeInTheDocument()
+    expect(
+      within(row).queryByLabelText('Latest Fetch Run failed'),
+    ).not.toBeInTheDocument()
+    expect(
+      within(row).queryByLabelText('Triggered manually'),
+    ).not.toBeInTheDocument()
+    expect(
+      within(row).queryByLabelText('Triggered by Cron'),
+    ).not.toBeInTheDocument()
   })
 
   it('shows a failed latest Fetch Run error message beneath the Feed metadata with full text in the title', () => {
