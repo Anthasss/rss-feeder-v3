@@ -11,7 +11,19 @@ import {
 } from '@/components/ui/card'
 import { formatGmt8Timestamp } from '@/lib/date-time'
 import type { FeedFetchProgress } from '@/lib/fanout-fetch'
-import type { DashboardData, DashboardFeedItem } from '@/server/dashboard'
+import type {
+  DashboardData,
+  DashboardFeedItem,
+  FeedLatestFetchRun,
+} from '@/server/dashboard'
+
+const STATUS_BADGE_VARIANT: Record<
+  FeedLatestFetchRun['status'],
+  'default' | 'destructive'
+> = {
+  success: 'default',
+  error: 'destructive',
+}
 
 interface QuickFetchFeedsCardProps {
   feeds: DashboardFeedItem[]
@@ -82,6 +94,7 @@ export function QuickFetchFeedsCard({
             {feeds.map((feed) => {
               const progress = progressByFeedId[feed.id]
               const isFetching = progress?.status === 'fetching'
+              const latestRun = feed.latestFetchRun
               return (
                 <li
                   key={feed.id}
@@ -108,20 +121,14 @@ export function QuickFetchFeedsCard({
                             {formatGmt8Timestamp(feed.lastFetchedAt, 'Never')}
                           </span>
                         </span>
-                        {feed.latestFetchRun && (
+                        {latestRun && (
                           <>
                             <Badge
-                              variant={
-                                feed.latestFetchRun.status === 'success'
-                                  ? 'default'
-                                  : 'destructive'
-                              }
+                              variant={STATUS_BADGE_VARIANT[latestRun.status]}
                             >
-                              {feed.latestFetchRun.status}
+                              {latestRun.status}
                             </Badge>
-                            <Badge variant="outline">
-                              {feed.latestFetchRun.trigger}
-                            </Badge>
+                            <Badge variant="outline">{latestRun.trigger}</Badge>
                           </>
                         )}
                       </span>
@@ -137,14 +144,14 @@ export function QuickFetchFeedsCard({
                         </span>
                       )}
                     </div>
-                    {feed.latestFetchRun?.status === 'error' &&
-                      feed.latestFetchRun.errorMessage &&
+                    {latestRun?.status === 'error' &&
+                      latestRun.errorMessage &&
                       progress?.status !== 'failed' && (
                         <p
-                          title={feed.latestFetchRun.errorMessage}
+                          title={latestRun.errorMessage}
                           className="line-clamp-3 break-words border border-destructive/40 bg-destructive/10 px-2 py-1 font-mono text-xs text-destructive"
                         >
-                          {feed.latestFetchRun.errorMessage}
+                          {latestRun.errorMessage}
                         </p>
                       )}
                   </div>

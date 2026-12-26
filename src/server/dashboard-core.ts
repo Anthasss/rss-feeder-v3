@@ -8,20 +8,15 @@ import {
   saran,
   type SaranStatus,
 } from '@/db'
-import type {
-  FetchRunHistoryItem,
-  FetchRunStatus,
-  FetchRunTrigger,
-} from './history-core'
+import type { FetchRunHistoryItem } from './history-core'
 import { selectFetchRunsWithFeed } from './query-helpers'
 
 export const RECENT_FETCH_RUNS_LIMIT = 10
 
-export interface DashboardFeedLatestFetchRun {
-  status: FetchRunStatus
-  trigger: FetchRunTrigger
-  errorMessage: string | null
-}
+export type FeedLatestFetchRun = Pick<
+  FetchRunHistoryItem,
+  'status' | 'trigger' | 'errorMessage'
+>
 
 export interface DashboardFeedItem {
   id: number
@@ -29,7 +24,7 @@ export interface DashboardFeedItem {
   url: string
   isActive: boolean
   lastFetchedAt: Date | null
-  latestFetchRun: DashboardFeedLatestFetchRun | null
+  latestFetchRun?: FeedLatestFetchRun | null
 }
 
 interface DashboardMetrics {
@@ -166,10 +161,7 @@ export function createDrizzleDashboardRepository(
           ),
       ])
 
-      const latestRunByFeedId = new Map<
-        number,
-        DashboardFeedLatestFetchRun
-      >(
+      const latestRunByFeedId = new Map<number, FeedLatestFetchRun>(
         latestRunRows.map((run) => [
           run.feedId,
           {
