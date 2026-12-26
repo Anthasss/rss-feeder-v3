@@ -197,4 +197,83 @@ describe('QuickFetchFeedsCard', () => {
     expect(within(row).queryByText('manual')).not.toBeInTheDocument()
     expect(within(row).queryByText('cron')).not.toBeInTheDocument()
   })
+
+  it('shows a failed latest Fetch Run error message beneath the Feed metadata with full text in the title', () => {
+    const errorMessage =
+      'HTTP 502 Bad Gateway: upstream Feed server returned an invalid response while collecting the Feed, please retry later.'
+    const feed = makeFeed({
+      id: 2,
+      title: 'Failed Feed',
+      latestFetchRun: {
+        status: 'error',
+        trigger: 'cron',
+        errorMessage,
+      },
+    })
+
+    render(
+      <QuickFetchFeedsCard
+        feeds={[feed]}
+        progressByFeedId={{}}
+        isBulkFetching={false}
+        onFetchFeed={vi.fn()}
+        recentFetchRuns={[]}
+      />,
+    )
+
+    const row = screen.getByTestId('dashboard-feed-row-2')
+    const errorBlock = within(row).getByText(errorMessage)
+    expect(errorBlock).toHaveAttribute('title', errorMessage)
+    expect(errorBlock).toHaveClass(
+      'line-clamp-3',
+      'border',
+      'border-destructive/40',
+      'bg-destructive/10',
+      'text-destructive',
+    )
+    const lastFetched = within(row).getByText(/last fetched:/i)
+    expect(
+      lastFetched.compareDocumentPosition(errorBlock) &
+        Node.DOCUMENT_POSITION_FOLLOWING,
+    ).toBeTruthy()
+  })
+
+  it('suppresses the persisted error block when live failed progress already shows the error inline', () => {
+    const errorMessage = 'HTTP 503 Service Unavailable'
+    const feed = makeFeed({
+      id: 2,
+      title: 'Failed Feed',
+      latestFetchRun: {
+        status: 'error',
+        trigger: 'cron',
+        errorMessage,
+      },
+    })
+
+    render(
+      <QuickFetchFeedsCard
+        feeds={[feed]}
+        progressByFeedId={{
+          2: {
+            feedId: 2,
+            feedTitle: 'Failed Feed',
+            status: 'failed',
+            addedCount: 0,
+            skippedCount: 0,
+            errorMessage,
+            lastFetchedAt: null,
+          },
+        }}
+        isBulkFetching={false}
+        onFetchFeed={vi.fn()}
+        recentFetchRuns={[]}
+      />,
+    )
+
+    const row = screen.getByTestId('dashboard-feed-row-2')
+    expect(within(row).queryByTitle(errorMessage)).not.toBeInTheDocument()
+    const liveErrors = within(row).getAllByText(new RegExp(errorMessage))
+    expect(liveErrors).toHaveLength(1)
+    expect(liveErrors[0]).toHaveClass('text-destructive')
+  })
 })

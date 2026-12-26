@@ -5,7 +5,6 @@ import { createFileRoute } from '@tanstack/react-router'
 import { BulkFetchProgressToast } from '@/components/bulk-fetch-progress-toast'
 import { DashboardSummaryCards } from '@/components/dashboard/dashboard-summary-cards'
 import { QuickFetchFeedsCard } from '@/components/dashboard/quick-fetch-feeds-card'
-import { RecentFetchRunsCard } from '@/components/dashboard/recent-fetch-runs-card'
 
 // NOTE: Hooks
 import { useDashboard } from '@/hooks/use-dashboard'
@@ -63,18 +62,14 @@ export function DashboardPage({ initialData }: DashboardPageProps) {
         />
       )}
 
-      {/* NOTE: The 2 fetch related cards at the bottom */}
-      <div className="grid gap-6 lg:flex-1 lg:min-h-0 lg:grid-cols-2 lg:grid-rows-[minmax(0,1fr)]">
-        <QuickFetchFeedsCard
-          feeds={data.feeds}
-          progressByFeedId={progressByFeedId}
-          isBulkFetching={isBulkFetching}
-          onFetchFeed={(feed) => void handleFetchSingle(feed)}
-          recentFetchRuns={data.recentFetchRuns}
-        />
-
-        <RecentFetchRunsCard runs={data.recentFetchRuns} />
-      </div>
+      {/* NOTE: The single full-width fetch related card at the bottom */}
+      <QuickFetchFeedsCard
+        feeds={data.feeds}
+        progressByFeedId={progressByFeedId}
+        isBulkFetching={isBulkFetching}
+        onFetchFeed={(feed) => void handleFetchSingle(feed)}
+        recentFetchRuns={data.recentFetchRuns}
+      />
     </div>
   )
 }
