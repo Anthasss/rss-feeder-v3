@@ -40,7 +40,10 @@ export function QuickFetchFeedsCard({
   ).length
 
   return (
-    <Card aria-label="Quick-Fetch Feeds" className="flex flex-col min-h-0">
+    <Card
+      aria-label="Quick-Fetch Feeds"
+      className="flex flex-col min-h-0 lg:flex-1"
+    >
       <CardHeader className="flex shrink-0 flex-row items-center justify-between gap-2">
         <div>
           <CardTitle>Quick-Fetch Feeds</CardTitle>
@@ -134,6 +137,16 @@ export function QuickFetchFeedsCard({
                         </span>
                       )}
                     </div>
+                    {feed.latestFetchRun?.status === 'error' &&
+                      feed.latestFetchRun.errorMessage &&
+                      progress?.status !== 'failed' && (
+                        <p
+                          title={feed.latestFetchRun.errorMessage}
+                          className="line-clamp-3 break-words border border-destructive/40 bg-destructive/10 px-2 py-1 font-mono text-xs text-destructive"
+                        >
+                          {feed.latestFetchRun.errorMessage}
+                        </p>
+                      )}
                   </div>
                   <Button
                     type="button"

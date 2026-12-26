@@ -184,7 +184,7 @@ describe('DashboardPage', () => {
     cleanup()
   })
 
-  it('renders Feed counts (active vs disabled), total Article count, and recent Fetch Runs', () => {
+  it('renders Feed counts (active vs disabled), total Article count, and recent Fetch Runs summary', () => {
     const data = makeDashboardData()
 
     render(<DashboardPage initialData={data} />)
@@ -218,31 +218,15 @@ describe('DashboardPage', () => {
     ).toBeInTheDocument()
     expect(within(quickFetchSection).getByText(/1 failed/i)).toBeInTheDocument()
 
-    const recentSection = screen.getByLabelText(/recent fetch runs/i)
     expect(
-      within(recentSection).getByText('Example Tech Blog'),
-    ).toBeInTheDocument()
-    expect(within(recentSection).getByText('success')).toBeInTheDocument()
-    expect(within(recentSection).getByText('manual')).toBeInTheDocument()
+      screen.queryByLabelText(/recent fetch runs/i),
+    ).not.toBeInTheDocument()
     expect(
-      within(recentSection).getByText(/2026-03-15 18:30 GMT\+8/),
-    ).toBeInTheDocument()
-    expect(
-      within(recentSection).getByText(/4 added, 2 skipped/i),
-    ).toBeInTheDocument()
-
-    expect(within(recentSection).getByText('Paused Feed')).toBeInTheDocument()
-    expect(within(recentSection).getByText('error')).toBeInTheDocument()
-    expect(within(recentSection).getByText('cron')).toBeInTheDocument()
-    expect(
-      within(recentSection).getByText(/2026-03-15 08:00 GMT\+8/),
-    ).toBeInTheDocument()
-    expect(
-      within(recentSection).getByText('HTTP 502 Bad Gateway'),
-    ).toBeInTheDocument()
+      screen.queryByRole('link', { name: /view feed history/i }),
+    ).not.toBeInTheDocument()
   })
 
-  it('shows each Feed latest Fetch Run badges in its Quick-Fetch row and keeps Recent Fetch Runs', () => {
+  it('shows each Feed latest Fetch Run badges in its Quick-Fetch row and removes the Recent Fetch Runs card', () => {
     render(<DashboardPage initialData={makeDashboardData()} />)
 
     const quickFetchSection = screen.getByLabelText(/quick-fetch feeds/i)
@@ -269,10 +253,90 @@ describe('DashboardPage', () => {
     expect(within(feed3Row).getByText('error')).toHaveClass('bg-destructive')
     expect(within(feed3Row).getByText('cron')).toHaveClass('border-border')
 
-    expect(screen.getByLabelText(/recent fetch runs/i)).toBeInTheDocument()
     expect(
-      screen.getByRole('link', { name: /view feed history/i }),
-    ).toHaveAttribute('href', '/feed-history')
+      screen.queryByLabelText(/recent fetch runs/i),
+    ).not.toBeInTheDocument()
+    expect(
+      screen.queryByRole('link', { name: /view feed history/i }),
+    ).not.toBeInTheDocument()
+  })
+
+  it('shows a failed latest Fetch Run error message below the Feed metadata with full text in the title', () => {
+    const errorMessage =
+      'HTTP 502 Bad Gateway: upstream Feed server returned an invalid response while collecting the Feed, please retry later.'
+    const baseData = makeDashboardData()
+    const data = makeDashboardData({
+      feeds: baseData.feeds.map((feed) =>
+        feed.id === 3
+          ? {
+              ...feed,
+              latestFetchRun: {
+                status: 'error' as const,
+                trigger: 'cron' as const,
+                errorMessage,
+              },
+            }
+          : feed,
+      ),
+    })
+
+    render(<DashboardPage initialData={data} />)
+
+    const feed3Row = screen.getByTestId('dashboard-feed-row-3')
+    const errorBlock = within(feed3Row).getByText(errorMessage)
+    expect(errorBlock).toHaveAttribute('title', errorMessage)
+    expect(errorBlock).toHaveClass(
+      'line-clamp-3',
+      'border',
+      'border-destructive/40',
+      'bg-destructive/10',
+      'text-destructive',
+    )
+    expect(within(feed3Row).getByText('error')).toBeInTheDocument()
+  })
+
+  it('suppresses the persisted error block while live failed progress shows the error inline', async () => {
+    const errorMessage = 'HTTP 503 Service Unavailable'
+    const baseData = makeDashboardData()
+    const failedFeeds = baseData.feeds.map((feed) =>
+      feed.id === 1
+        ? {
+            ...feed,
+            latestFetchRun: {
+              status: 'error' as const,
+              trigger: 'manual' as const,
+              errorMessage,
+            },
+          }
+        : feed,
+    )
+    const failedData = makeDashboardData({ feeds: failedFeeds })
+    mockCollectFeedFn.mockResolvedValue(
+      makeCollectResult({
+        feedId: 1,
+        status: 'error',
+        errorMessage,
+      }),
+    )
+    mockGetDashboardDataFn.mockResolvedValue(failedData)
+
+    render(<DashboardPage initialData={failedData} />)
+
+    const row = screen.getByTestId('dashboard-feed-row-1')
+    expect(within(row).getByTitle(errorMessage)).toBeInTheDocument()
+
+    fireEvent.click(within(row).getByRole('button', { name: /fetch now/i }))
+
+    await waitFor(() => {
+      expect(mockGetDashboardDataFn).toHaveBeenCalledTimes(1)
+      expect(
+        within(row).getAllByText(new RegExp(errorMessage)),
+      ).toHaveLength(1)
+    })
+    expect(within(row).queryByTitle(errorMessage)).not.toBeInTheDocument()
+    expect(within(row).getByText(new RegExp(errorMessage))).toHaveClass(
+      'text-destructive',
+    )
   })
 
   it('updates a Feed latest Fetch Run badges after a quick-fetch refresh', async () => {
@@ -338,7 +402,12 @@ describe('DashboardPage', () => {
       screen.getByRole('button', { name: /fetch all active feeds/i }),
     ).toBeDisabled()
     expect(screen.getByText(/no feeds configured yet/i)).toBeInTheDocument()
-    expect(screen.getByText(/no fetch runs recorded yet/i)).toBeInTheDocument()
+    expect(
+      screen.queryByText(/no fetch runs recorded yet/i),
+    ).not.toBeInTheDocument()
+    expect(
+      screen.queryByLabelText(/recent fetch runs/i),
+    ).not.toBeInTheDocument()
     expect(
       within(screen.getByLabelText(/quick-fetch feeds/i)).getByText(
         /no recent fetch runs/i,
@@ -346,7 +415,7 @@ describe('DashboardPage', () => {
     ).toBeInTheDocument()
   })
 
-  it('fans out Fetch All Active Feeds with live progress and refreshes metrics and recent Fetch Runs on completion', async () => {
+  it('fans out Fetch All Active Feeds with live progress and refreshes metrics on completion', async () => {
     const initialData = makeDashboardData()
     const refreshedData = makeDashboardData({
       metrics: {
@@ -531,7 +600,7 @@ describe('DashboardPage', () => {
     ).not.toBeInTheDocument()
   })
 
-  it('structures Dashboard for desktop viewport-fill with equal-height cards, pinned headers, and scrollable list bodies', () => {
+  it('structures Dashboard for desktop viewport-fill with a single full-width Quick-Fetch card, pinned header, and scrollable list body', () => {
     const data = makeDashboardData()
     const { container } = render(<DashboardPage initialData={data} />)
 
@@ -539,19 +608,10 @@ describe('DashboardPage', () => {
     expect(root).toHaveClass('flex', 'flex-col', 'lg:flex-1', 'lg:min-h-0')
 
     const feedsCard = screen.getByLabelText(/quick-fetch feeds/i)
-    const runsCard = screen.getByLabelText(/recent fetch runs/i)
-    expect(feedsCard).toHaveClass('flex', 'flex-col', 'min-h-0')
-    expect(runsCard).toHaveClass('flex', 'flex-col', 'min-h-0')
-
-    const twoColumnGrid = feedsCard.parentElement
-    expect(twoColumnGrid).toBe(runsCard.parentElement)
-    expect(twoColumnGrid).toHaveClass(
-      'grid',
-      'lg:grid-cols-2',
-      'lg:flex-1',
-      'lg:min-h-0',
-      'lg:grid-rows-[minmax(0,1fr)]',
-    )
+    expect(screen.queryByLabelText(/recent fetch runs/i)).not.toBeInTheDocument()
+    expect(feedsCard.parentElement).toBe(root)
+    expect(feedsCard).toHaveClass('flex', 'flex-col', 'min-h-0', 'lg:flex-1')
+    expect(root).not.toHaveClass('grid', 'lg:grid-cols-2')
 
     const feedsHeader = within(feedsCard)
       .getByRole('link', { name: /manage feeds/i })
@@ -561,68 +621,6 @@ describe('DashboardPage', () => {
       .closest('ul')?.parentElement
     expect(feedsHeader).toHaveClass('shrink-0')
     expect(feedsContent).toHaveClass('flex-1', 'min-h-0', 'overflow-y-auto')
-
-    const runsHeader = within(runsCard)
-      .getByRole('link', { name: /view feed history/i })
-      .closest('div')
-    const runsContent = within(runsCard)
-      .getByText('Example Tech Blog')
-      .closest('ul')?.parentElement
-    expect(runsHeader).toHaveClass('shrink-0')
-    expect(runsContent).toHaveClass('flex-1', 'min-h-0', 'overflow-y-auto')
-  })
-
-  it('formats Fetch Run durations in Recent Fetch Runs using ms under 1s, 1-decimal s, and em-dash when null', () => {
-    const data = makeDashboardData({
-      recentFetchRuns: [
-        {
-          id: 51,
-          feedId: 1,
-          feedTitle: 'Sub-second Feed',
-          status: 'success',
-          trigger: 'manual',
-          startedAt: new Date('2026-03-15T10:30:00.000Z'),
-          finishedAt: new Date('2026-03-15T10:30:00.450Z'),
-          durationMs: 450,
-          addedCount: 1,
-          skippedCount: 0,
-          errorMessage: null,
-        },
-        {
-          id: 50,
-          feedId: 2,
-          feedTitle: 'Multi-second Feed',
-          status: 'success',
-          trigger: 'manual',
-          startedAt: new Date('2026-03-15T10:25:00.000Z'),
-          finishedAt: new Date('2026-03-15T10:25:01.250Z'),
-          durationMs: 1250,
-          addedCount: 2,
-          skippedCount: 0,
-          errorMessage: null,
-        },
-        {
-          id: 49,
-          feedId: 3,
-          feedTitle: 'Null Duration Feed',
-          status: 'error',
-          trigger: 'cron',
-          startedAt: new Date('2026-03-15T10:20:00.000Z'),
-          finishedAt: null,
-          durationMs: null,
-          addedCount: 0,
-          skippedCount: 0,
-          errorMessage: 'Timeout',
-        },
-      ],
-    })
-
-    render(<DashboardPage initialData={data} />)
-
-    const recentSection = screen.getByLabelText(/recent fetch runs/i)
-    expect(within(recentSection).getByText(/450 ms/)).toBeInTheDocument()
-    expect(within(recentSection).getByText(/1\.3 s/)).toBeInTheDocument()
-    expect(within(recentSection).getByText(/· —$/)).toBeInTheDocument()
   })
 
   it('displays an alert when refreshing Dashboard metrics fails after a fetch', async () => {
