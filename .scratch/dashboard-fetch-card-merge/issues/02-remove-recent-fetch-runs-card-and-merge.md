@@ -4,10 +4,10 @@
 
 **Blocked by:** 01 — Show each Feed's latest Fetch Run badges in Quick-Fetch
 
-**Status:** ready-for-agent
+**Status:** done
 
-- [ ] Recent Fetch Runs card and its "View Feed History" link are absent from the Dashboard; Quick-Fetch is the only fetch-related card and spans the full bottom row
-- [ ] Quick-Fetch's header summary, Manage Feeds link, Feed rows, Fetch Now controls, empty states, and desktop pinned-header/scrollable-list layout remain intact
-- [ ] Failed latest Fetch Runs render the persisted error block with full text on hover; live failed progress for the same Feed suppresses the duplicate persisted block while keeping the inline live error
-- [ ] Dashboard route tests assert single full-width card, badges, persisted error block, suppression rule, removed card/link, refreshed data, and empty states; duration-formatting test is removed
-- [ ] Typecheck and full test suite pass
+- [x] Recent Fetch Runs card and its "View Feed History" link are absent from the Dashboard; Quick-Fetch is the only fetch-related card and spans the full bottom row
+- [x] Quick-Fetch's header summary, Manage Feeds link, Feed rows, Fetch Now controls, empty states, and desktop pinned-header/scrollable-list layout remain intact
+- [x] Failed latest Fetch Runs render the persisted error block with full text on hover; live failed progress for the same Feed suppresses the duplicate persisted block while keeping the inline live error
+- [x] Dashboard route tests assert single full-width card, badges, persisted error block, suppression rule, removed card/link, refreshed data, and empty states; duration-formatting test is removed
+- [x] Typecheck and full test suite pass
