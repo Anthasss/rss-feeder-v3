@@ -5,9 +5,10 @@ import {
   getDashboardData,
   type DashboardData,
   type DashboardFeedItem,
+  type FeedLatestFetchRun,
 } from './dashboard-core'
 
-export type { DashboardData, DashboardFeedItem }
+export type { DashboardData, DashboardFeedItem, FeedLatestFetchRun }
 
 export const getDashboardDataFn = createServerFn({ method: 'GET' })
   .middleware([authMiddleware])

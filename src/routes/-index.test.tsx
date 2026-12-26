@@ -415,8 +415,22 @@ describe('DashboardPage', () => {
     ).toBeInTheDocument()
   })
 
-  it('fans out Fetch All Active Feeds with live progress and refreshes metrics on completion', async () => {
-    const initialData = makeDashboardData()
+  it('fans out Fetch All Active Feeds with live progress and refreshes metrics and Feed badges on completion', async () => {
+    const initialData = makeDashboardData({
+      feeds: makeDashboardData().feeds.map((feed) => {
+        if (feed.id === 1) {
+          return {
+            ...feed,
+            latestFetchRun: {
+              status: 'error' as const,
+              trigger: 'cron' as const,
+              errorMessage: 'HTTP 503 Service Unavailable',
+            },
+          }
+        }
+        return feed
+      }),
+    })
     const refreshedData = makeDashboardData({
       metrics: {
         feeds: { total: 3, active: 2, disabled: 1 },
@@ -426,6 +440,18 @@ describe('DashboardPage', () => {
         },
         saran: { generated: 200, manual: 45 },
       },
+      feeds: makeDashboardData().feeds.map((feed) =>
+        feed.id === 1 || feed.id === 2
+          ? {
+              ...feed,
+              latestFetchRun: {
+                status: 'success' as const,
+                trigger: 'manual' as const,
+                errorMessage: null,
+              },
+            }
+          : feed,
+      ),
       recentFetchRuns: [
         {
           id: 51,
@@ -490,6 +516,19 @@ describe('DashboardPage', () => {
         within(screen.getByTestId('metric-card-articles')).getByText('135'),
       ).toBeInTheDocument()
     })
+
+    const feed1Row = screen.getByTestId('dashboard-feed-row-1')
+    expect(within(feed1Row).getByText('success')).toBeInTheDocument()
+    expect(within(feed1Row).getByText('manual')).toBeInTheDocument()
+    expect(within(feed1Row).queryByText('error')).not.toBeInTheDocument()
+    expect(within(feed1Row).queryByText('cron')).not.toBeInTheDocument()
+    expect(
+      within(feed1Row).queryByTitle('HTTP 503 Service Unavailable'),
+    ).not.toBeInTheDocument()
+
+    const feed2Row = screen.getByTestId('dashboard-feed-row-2')
+    expect(within(feed2Row).getByText('success')).toBeInTheDocument()
+    expect(within(feed2Row).getByText('manual')).toBeInTheDocument()
   })
 
   it('fetches an individual Feed via quick-fetch and refreshes Dashboard data when complete', async () => {
