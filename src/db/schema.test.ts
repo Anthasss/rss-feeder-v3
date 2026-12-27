@@ -7,6 +7,7 @@ import {
   fetchRunTriggerEnum,
   fetchRuns,
   generatedSaran,
+  personas,
   saran,
   saranStatusEnum,
   sintaAuthors,
@@ -180,6 +181,41 @@ describe('Database schema', () => {
 
     const indexNames = config.indexes.map((idx) => idx.config.name)
     expect(indexNames).toContain('generated_saran_article_id_idx')
+    expect(
+      config.foreignKeys.some((fk) =>
+        fk
+          .reference()
+          .columns.some((c) => c.name === 'persona'),
+      ),
+    ).toBe(false)
+  })
+
+  it('defines personas table with a case-insensitive unique description index', () => {
+    const config = getTableConfig(personas)
+    expect(config.name).toBe('personas')
+
+    expect(config.columns.map((c) => c.name)).toEqual([
+      'id',
+      'description',
+      'created_at',
+      'updated_at',
+    ])
+    expect(config.columns.find((c) => c.name === 'id')?.primary).toBe(true)
+    expect(config.columns.find((c) => c.name === 'description')?.notNull).toBe(
+      true,
+    )
+    expect(config.columns.find((c) => c.name === 'created_at')?.notNull).toBe(
+      true,
+    )
+    expect(config.columns.find((c) => c.name === 'updated_at')?.notNull).toBe(
+      true,
+    )
+    expect(config.foreignKeys).toHaveLength(0)
+
+    const uniqueIndex = config.indexes.find(
+      (idx) => idx.config.name === 'personas_description_lower_unique',
+    )
+    expect(uniqueIndex?.config.unique).toBe(true)
   })
 
   it('defines topic_runs table with run metadata, notebook identity, and created_at index', () => {

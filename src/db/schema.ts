@@ -1,4 +1,4 @@
-import { relations } from 'drizzle-orm'
+import { relations, sql } from 'drizzle-orm'
 import {
   boolean,
   doublePrecision,
@@ -13,6 +13,7 @@ import {
   text,
   timestamp,
   unique,
+  uniqueIndex,
 } from 'drizzle-orm/pg-core'
 
 export const fetchRunStatusEnum = pgEnum('fetch_run_status', [
@@ -148,6 +149,26 @@ export const generatedSaran = pgTable(
     persona: text('persona').notNull(),
   },
   (table) => [index('generated_saran_article_id_idx').on(table.articleId)],
+)
+
+export const personas = pgTable(
+  'personas',
+  {
+    id: serial('id').primaryKey(),
+    description: text('description').notNull(),
+    createdAt: timestamp('created_at', { withTimezone: true })
+      .notNull()
+      .defaultNow(),
+    updatedAt: timestamp('updated_at', { withTimezone: true })
+      .notNull()
+      .defaultNow()
+      .$onUpdate(() => new Date()),
+  },
+  (table) => [
+    uniqueIndex('personas_description_lower_unique').on(
+      sql`lower(${table.description})`,
+    ),
+  ],
 )
 
 export const topicRuns = pgTable(
@@ -489,6 +510,9 @@ export type NewSaran = typeof saran.$inferInsert
 export type GeneratedSaran = typeof generatedSaran.$inferSelect
 export type NewGeneratedSaran = typeof generatedSaran.$inferInsert
 export type SaranStatus = (typeof saranStatusEnum.enumValues)[number]
+
+export type Persona = typeof personas.$inferSelect
+export type NewPersona = typeof personas.$inferInsert
 
 export type TopicRun = typeof topicRuns.$inferSelect
 export type NewTopicRun = typeof topicRuns.$inferInsert

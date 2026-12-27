@@ -197,7 +197,7 @@ describe('ThemeProvider & AppShell', () => {
     expect(window.localStorage.getItem('rss-collector-theme')).toBe('dark')
   })
 
-  it('renders persistent navigation links to /, /feeds, /articles, /feed-history, /saran, /topics, /similarity, /sinta-authors, and /publications in order', () => {
+  it('renders persistent navigation links to /, /feeds, /articles, /feed-history, /personas, /saran, /topics, /similarity, /sinta-authors, and /publications in order', () => {
     render(
       <ThemeProvider>
         <AppShell>
@@ -213,6 +213,7 @@ describe('ThemeProvider & AppShell', () => {
       'Feeds',
       'Articles',
       'Feed History',
+      'Personas',
       'Saran',
       'SINTA Authors',
       'Publications',
@@ -247,6 +248,10 @@ describe('ThemeProvider & AppShell', () => {
     expect(
       screen.getByRole('link', { name: /feed history/i }),
     ).toHaveAttribute('href', '/feed-history')
+    expect(screen.getByRole('link', { name: /personas/i })).toHaveAttribute(
+      'href',
+      '/personas',
+    )
     expect(screen.getByRole('link', { name: /sinta authors/i })).toHaveAttribute(
       'href',
       '/sinta-authors',
@@ -310,6 +315,27 @@ describe('ThemeProvider & AppShell', () => {
     expect(
       screen.queryByRole('heading', { level: 1, name: 'Dashboard' }),
     ).not.toBeInTheDocument()
+  })
+
+  it('shows "Personas" in the top bar when settled on /personas', () => {
+    mockRouterState = {
+      location: { pathname: '/personas' },
+      resolvedLocation: { pathname: '/personas' },
+      status: 'idle',
+      isLoading: false,
+    }
+
+    render(
+      <ThemeProvider>
+        <AppShell>
+          <div>Personas body</div>
+        </AppShell>
+      </ThemeProvider>,
+    )
+
+    expect(
+      screen.getByRole('heading', { level: 1, name: 'Personas' }),
+    ).toBeInTheDocument()
   })
 
   it('starts with the desktop sidebar collapsed and expands on toggle', () => {
