@@ -149,6 +149,7 @@ function makeDashboardData(
     ],
     lastUsedNotebooks: {
       topic: null,
+      similarity: null,
     },
     ...overrides,
   }
@@ -768,7 +769,7 @@ describe('DashboardPage', () => {
     })
   })
 
-  it('renders the newest Topic Run Notebook in the Last Used Notebooks card', () => {
+  it('renders the newest Topic Run and Similarity Run Notebooks in the Last Used Notebooks card', () => {
     const data = makeDashboardData({
       lastUsedNotebooks: {
         topic: {
@@ -777,6 +778,12 @@ describe('DashboardPage', () => {
           notebookUrl: 'https://colab.research.google.com/drive/topic-v2',
           createdAt: new Date('2026-03-15T02:30:00.000Z'),
         },
+        similarity: {
+          id: 34,
+          notebook: 'Pemetaan_Author_Topic_v10_qwen.ipynb',
+          notebookUrl: 'https://colab.research.google.com/drive/similarity-v10',
+          createdAt: new Date('2026-03-16T00:15:00.000Z'),
+        },
       },
     })
 
@@ -784,33 +791,62 @@ describe('DashboardPage', () => {
 
     const card = screen.getByLabelText(/last used notebooks/i)
     expect(within(card).getByText('Last Used Notebooks')).toBeInTheDocument()
-    expect(within(card).getByText('Topics')).toBeInTheDocument()
+    const topicsSlot = within(card).getByLabelText('Topics')
+    const similaritySlot = within(card).getByLabelText('Similarity')
+    expect(topicsSlot).toBeInTheDocument()
+    expect(similaritySlot).toBeInTheDocument()
+
     expect(
-      within(card).getByText('Pemodelan_Topik_Saran_v2_Basa_DB.ipynb'),
+      within(topicsSlot).getByText('Pemodelan_Topik_Saran_v2_Basa_DB.ipynb'),
     ).toBeInTheDocument()
     expect(
-      within(card).getByText('2026-03-15 10:30 GMT+8'),
+      within(topicsSlot).getByText('2026-03-15 10:30 GMT+8'),
     ).toBeInTheDocument()
 
-    const urlLink = within(card).getByRole('link', {
+    const topicUrlLink = within(topicsSlot).getByRole('link', {
       name: /colab\.research\.google\.com\/drive\/topic-v2/i,
     })
-    expect(urlLink).toHaveAttribute(
+    expect(topicUrlLink).toHaveAttribute(
       'href',
       'https://colab.research.google.com/drive/topic-v2',
     )
-    expect(urlLink).toHaveAttribute('target', '_blank')
+    expect(topicUrlLink).toHaveAttribute('target', '_blank')
 
-    const runLink = within(card).getByRole('link', {
+    const topicRunLink = within(topicsSlot).getByRole('link', {
       name: /view topic run/i,
     })
-    expect(runLink).toHaveAttribute('href', '/topics?run=12')
+    expect(topicRunLink).toHaveAttribute('href', '/topics?run=12')
+
+    expect(
+      within(similaritySlot).getByText('Pemetaan_Author_Topic_v10_qwen.ipynb'),
+    ).toBeInTheDocument()
+    expect(
+      within(similaritySlot).getByText('2026-03-16 08:15 GMT+8'),
+    ).toBeInTheDocument()
+
+    const similarityUrlLink = within(similaritySlot).getByRole('link', {
+      name: /colab\.research\.google\.com\/drive\/similarity-v10/i,
+    })
+    expect(similarityUrlLink).toHaveAttribute(
+      'href',
+      'https://colab.research.google.com/drive/similarity-v10',
+    )
+    expect(similarityUrlLink).toHaveAttribute('target', '_blank')
+
+    const similarityRunLink = within(similaritySlot).getByRole('link', {
+      name: /view similarity run/i,
+    })
+    expect(similarityRunLink).toHaveAttribute('href', '/similarity?run=34')
+
     expect(
       within(card).queryByText(/no topic runs yet/i),
     ).not.toBeInTheDocument()
+    expect(
+      within(card).queryByText(/no similarity runs yet/i),
+    ).not.toBeInTheDocument()
   })
 
-  it('falls back to the Topic Run id heading and No URL when notebook fields are empty', () => {
+  it('falls back to the run id heading and No URL in both slots when notebook fields are empty', () => {
     const data = makeDashboardData({
       lastUsedNotebooks: {
         topic: {
@@ -819,29 +855,95 @@ describe('DashboardPage', () => {
           notebookUrl: '',
           createdAt: new Date('2026-03-20T09:05:00.000Z'),
         },
+        similarity: {
+          id: 18,
+          notebook: '',
+          notebookUrl: '',
+          createdAt: new Date('2026-03-21T01:10:00.000Z'),
+        },
       },
     })
 
     render(<DashboardPage initialData={data} />)
 
     const card = screen.getByLabelText(/last used notebooks/i)
-    expect(within(card).getByText('Topic Run #8')).toBeInTheDocument()
-    expect(within(card).getByText('2026-03-20 17:05 GMT+8')).toBeInTheDocument()
-    expect(within(card).getByText('No URL')).toBeInTheDocument()
-    expect(within(card).queryAllByRole('link')).toHaveLength(1)
-    expect(within(card).getByRole('link')).toHaveAttribute(
+    const topicsSlot = within(card).getByLabelText('Topics')
+    const similaritySlot = within(card).getByLabelText('Similarity')
+    expect(within(topicsSlot).getByText('Topic Run #8')).toBeInTheDocument()
+    expect(
+      within(topicsSlot).getByText('2026-03-20 17:05 GMT+8'),
+    ).toBeInTheDocument()
+    expect(within(topicsSlot).getByText('No URL')).toBeInTheDocument()
+    expect(within(topicsSlot).getByRole('link')).toHaveAttribute(
       'href',
       '/topics?run=8',
     )
+
+    expect(
+      within(similaritySlot).getByText('Similarity Run #18'),
+    ).toBeInTheDocument()
+    expect(
+      within(similaritySlot).getByText('2026-03-21 09:10 GMT+8'),
+    ).toBeInTheDocument()
+    expect(within(similaritySlot).getByText('No URL')).toBeInTheDocument()
+    expect(within(similaritySlot).getByRole('link')).toHaveAttribute(
+      'href',
+      '/similarity?run=18',
+    )
+    expect(within(card).queryAllByRole('link')).toHaveLength(2)
   })
 
-  it('shows a muted empty Topics slot with no link when no Topic Runs exist', () => {
+  it('shows muted empty Topics and Similarity slots with no links when no runs exist', () => {
     render(<DashboardPage initialData={makeDashboardData()} />)
 
     const card = screen.getByLabelText(/last used notebooks/i)
-    expect(within(card).getByText('Topics')).toBeInTheDocument()
-    const emptyMessage = within(card).getByText('No Topic Runs yet.')
-    expect(emptyMessage).toHaveClass('text-muted-foreground')
+    const topicsSlot = within(card).getByLabelText('Topics')
+    const similaritySlot = within(card).getByLabelText('Similarity')
+    expect(within(topicsSlot).getByText('Topics')).toBeInTheDocument()
+    expect(
+      within(similaritySlot).getByText('Similarity'),
+    ).toBeInTheDocument()
+
+    const topicEmptyMessage = within(topicsSlot).getByText(
+      'No Topic Runs yet.',
+    )
+    const similarityEmptyMessage = within(similaritySlot).getByText(
+      'No Similarity Runs yet.',
+    )
+    expect(topicEmptyMessage).toHaveClass('text-muted-foreground')
+    expect(similarityEmptyMessage).toHaveClass('text-muted-foreground')
     expect(within(card).queryAllByRole('link')).toHaveLength(0)
+  })
+
+  it('always renders both slots with the same structure when only one source has runs', () => {
+    const data = makeDashboardData({
+      lastUsedNotebooks: {
+        topic: {
+          id: 5,
+          notebook: 'Pemodelan_Topik_Saran_v2_Basa_DB.ipynb',
+          notebookUrl: '',
+          createdAt: new Date('2026-03-15T02:30:00.000Z'),
+        },
+        similarity: null,
+      },
+    })
+
+    render(<DashboardPage initialData={data} />)
+
+    const card = screen.getByLabelText(/last used notebooks/i)
+    const topicsSlot = within(card).getByLabelText('Topics')
+    const similaritySlot = within(card).getByLabelText('Similarity')
+    expect(topicsSlot.tagName).toBe('SECTION')
+    expect(similaritySlot.tagName).toBe('SECTION')
+    expect(topicsSlot).toHaveClass('space-y-2')
+    expect(similaritySlot).toHaveClass('space-y-2')
+    expect(
+      within(topicsSlot).getByText('Pemodelan_Topik_Saran_v2_Basa_DB.ipynb'),
+    ).toBeInTheDocument()
+    expect(
+      within(similaritySlot).getByText('No Similarity Runs yet.'),
+    ).toBeInTheDocument()
+    expect(within(card).queryByText('No Topic Runs yet.')).not.toBeInTheDocument()
+    expect(within(card).queryAllByRole('link')).toHaveLength(1)
   })
 })

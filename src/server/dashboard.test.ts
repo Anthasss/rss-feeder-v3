@@ -43,9 +43,16 @@ function makeFetchRun(
 
 function makeInMemoryDashboardRepository({
   topicRuns = [],
+  similarityRuns = [],
 }: {
   topicRuns?: LatestRunNotebook[]
+  similarityRuns?: LatestRunNotebook[]
 } = {}): DashboardRepository {
+  const sortNewestFirst = (runs: LatestRunNotebook[]) =>
+    [...runs].sort(
+      (a, b) =>
+        b.createdAt.getTime() - a.createdAt.getTime() || b.id - a.id,
+    )
   return {
     getFeedCounts: vi.fn().mockResolvedValue({
       total: 0,
@@ -62,13 +69,14 @@ function makeInMemoryDashboardRepository({
     getSaranCounts: vi.fn().mockResolvedValue({ generated: 0, manual: 0 }),
     listFeeds: vi.fn().mockResolvedValue([]),
     listRecentFetchRuns: vi.fn().mockResolvedValue([]),
-    getLatestTopicRunNotebook: vi.fn().mockImplementation(async () => {
-      const [latest] = [...topicRuns].sort(
-        (a, b) =>
-          b.createdAt.getTime() - a.createdAt.getTime() || b.id - a.id,
-      )
-      return latest ?? null
-    }),
+    getLatestTopicRunNotebook: vi
+      .fn()
+      .mockImplementation(async () => sortNewestFirst(topicRuns)[0] ?? null),
+    getLatestSimilarityRunNotebook: vi
+      .fn()
+      .mockImplementation(
+        async () => sortNewestFirst(similarityRuns)[0] ?? null,
+      ),
   }
 }
 
@@ -115,6 +123,7 @@ describe('getDashboardData', () => {
       listFeeds: vi.fn().mockResolvedValue(feeds),
       listRecentFetchRuns: vi.fn().mockResolvedValue(recentFetchRuns),
       getLatestTopicRunNotebook: vi.fn().mockResolvedValue(null),
+      getLatestSimilarityRunNotebook: vi.fn().mockResolvedValue(null),
     }
 
     const result = await getDashboardData({ repo })
@@ -145,7 +154,7 @@ describe('getDashboardData', () => {
       },
       feeds,
       recentFetchRuns,
-      lastUsedNotebooks: { topic: null },
+      lastUsedNotebooks: { topic: null, similarity: null },
     })
   })
 
@@ -167,6 +176,7 @@ describe('getDashboardData', () => {
       listFeeds: vi.fn().mockResolvedValue([]),
       listRecentFetchRuns: vi.fn().mockResolvedValue([]),
       getLatestTopicRunNotebook: vi.fn().mockResolvedValue(null),
+      getLatestSimilarityRunNotebook: vi.fn().mockResolvedValue(null),
     }
 
     const result = await getDashboardData({ repo })
@@ -194,7 +204,7 @@ describe('getDashboardData', () => {
       },
       feeds: [],
       recentFetchRuns: [],
-      lastUsedNotebooks: { topic: null },
+      lastUsedNotebooks: { topic: null, similarity: null },
     })
   })
 
@@ -252,6 +262,7 @@ describe('getDashboardData', () => {
       listFeeds: vi.fn().mockResolvedValue(feeds),
       listRecentFetchRuns: vi.fn().mockResolvedValue(recentFetchRuns),
       getLatestTopicRunNotebook: vi.fn().mockResolvedValue(null),
+      getLatestSimilarityRunNotebook: vi.fn().mockResolvedValue(null),
     }
 
     const result = await getDashboardData({ repo })
@@ -281,6 +292,7 @@ describe('getDashboardData', () => {
       listFeeds: vi.fn().mockResolvedValue([makeFeedItem()]),
       listRecentFetchRuns: vi.fn().mockResolvedValue([]),
       getLatestTopicRunNotebook: vi.fn().mockResolvedValue(null),
+      getLatestSimilarityRunNotebook: vi.fn().mockResolvedValue(null),
     }
 
     await getDashboardData({ repo, recentLimit: 5 })
@@ -288,25 +300,36 @@ describe('getDashboardData', () => {
     expect(repo.listRecentFetchRuns).toHaveBeenCalledWith(5)
   })
 
-  it('includes the newest Topic Run Notebook in the single dashboard payload', async () => {
+  it('includes the newest Topic Run and Similarity Run Notebooks in the single dashboard payload', async () => {
     const latestTopicRunNotebook: LatestRunNotebook = {
       id: 12,
       notebook: 'Pemodelan_Topik_Saran_v2_Basa_DB.ipynb',
       notebookUrl: 'https://colab.research.google.com/drive/topic-v2',
       createdAt: new Date('2026-03-15T10:30:00.000Z'),
     }
+    const latestSimilarityRunNotebook: LatestRunNotebook = {
+      id: 34,
+      notebook: 'Pemetaan_Author_Topic_v10_qwen.ipynb',
+      notebookUrl: 'https://colab.research.google.com/drive/similarity-v10',
+      createdAt: new Date('2026-03-16T08:00:00.000Z'),
+    }
     const repo: DashboardRepository = {
       ...makeInMemoryDashboardRepository(),
       getLatestTopicRunNotebook: vi
         .fn()
         .mockResolvedValue(latestTopicRunNotebook),
+      getLatestSimilarityRunNotebook: vi
+        .fn()
+        .mockResolvedValue(latestSimilarityRunNotebook),
     }
 
     const result = await getDashboardData({ repo })
 
     expect(repo.getLatestTopicRunNotebook).toHaveBeenCalledTimes(1)
+    expect(repo.getLatestSimilarityRunNotebook).toHaveBeenCalledTimes(1)
     expect(result.lastUsedNotebooks).toEqual({
       topic: latestTopicRunNotebook,
+      similarity: latestSimilarityRunNotebook,
     })
   })
 
@@ -349,6 +372,7 @@ describe('getDashboardData', () => {
         notebookUrl: 'https://example.com/higher-id',
         createdAt: new Date('2026-03-15T10:30:00.000Z'),
       },
+      similarity: null,
     })
   })
 
@@ -379,14 +403,157 @@ describe('getDashboardData', () => {
         notebookUrl: '',
         createdAt: new Date('2026-03-15T10:30:00.000Z'),
       },
+      similarity: null,
     })
   })
 
   it('returns null for the newest Topic Run Notebook when no Topic Runs exist', async () => {
-    const repo = makeInMemoryDashboardRepository()
+    const repo = makeInMemoryDashboardRepository({
+      similarityRuns: [
+        {
+          id: 3,
+          notebook: 'Pemetaan_Author_Topic_v10_qwen.ipynb',
+          notebookUrl: 'https://example.com/similarity',
+          createdAt: new Date('2026-03-15T10:30:00.000Z'),
+        },
+      ],
+    })
 
     const result = await getDashboardData({ repo })
 
-    expect(result.lastUsedNotebooks).toEqual({ topic: null })
+    expect(result.lastUsedNotebooks).toEqual({
+      topic: null,
+      similarity: {
+        id: 3,
+        notebook: 'Pemetaan_Author_Topic_v10_qwen.ipynb',
+        notebookUrl: 'https://example.com/similarity',
+        createdAt: new Date('2026-03-15T10:30:00.000Z'),
+      },
+    })
+  })
+
+  it('selects the newest Similarity Run by creation time with id as tie-break alongside Topic Runs', async () => {
+    const repo = makeInMemoryDashboardRepository({
+      topicRuns: [
+        {
+          id: 5,
+          notebook: 'topic-modeling.ipynb',
+          notebookUrl: 'https://example.com/topic',
+          createdAt: new Date('2026-03-15T10:30:00.000Z'),
+        },
+      ],
+      similarityRuns: [
+        {
+          id: 40,
+          notebook: 'higher-id-but-older.ipynb',
+          notebookUrl: 'https://example.com/older',
+          createdAt: new Date('2026-03-10T00:00:00.000Z'),
+        },
+        {
+          id: 31,
+          notebook: 'same-timestamp-lower-id.ipynb',
+          notebookUrl: 'https://example.com/lower-id',
+          createdAt: new Date('2026-03-15T10:30:00.000Z'),
+        },
+        {
+          id: 32,
+          notebook: 'same-timestamp-higher-id.ipynb',
+          notebookUrl: 'https://example.com/higher-id',
+          createdAt: new Date('2026-03-15T10:30:00.000Z'),
+        },
+        {
+          id: 30,
+          notebook: 'oldest.ipynb',
+          notebookUrl: '',
+          createdAt: new Date('2026-03-01T00:00:00.000Z'),
+        },
+      ],
+    })
+
+    const result = await getDashboardData({ repo })
+
+    expect(result.lastUsedNotebooks).toEqual({
+      topic: {
+        id: 5,
+        notebook: 'topic-modeling.ipynb',
+        notebookUrl: 'https://example.com/topic',
+        createdAt: new Date('2026-03-15T10:30:00.000Z'),
+      },
+      similarity: {
+        id: 32,
+        notebook: 'same-timestamp-higher-id.ipynb',
+        notebookUrl: 'https://example.com/higher-id',
+        createdAt: new Date('2026-03-15T10:30:00.000Z'),
+      },
+    })
+  })
+
+  it('preserves empty notebook and notebookUrl values on the newest Similarity Run', async () => {
+    const repo = makeInMemoryDashboardRepository({
+      topicRuns: [
+        {
+          id: 5,
+          notebook: 'topic-modeling.ipynb',
+          notebookUrl: 'https://example.com/topic',
+          createdAt: new Date('2026-03-14T00:00:00.000Z'),
+        },
+      ],
+      similarityRuns: [
+        {
+          id: 17,
+          notebook: 'older-named.ipynb',
+          notebookUrl: 'https://example.com/older-named',
+          createdAt: new Date('2026-03-01T00:00:00.000Z'),
+        },
+        {
+          id: 18,
+          notebook: '',
+          notebookUrl: '',
+          createdAt: new Date('2026-03-15T10:30:00.000Z'),
+        },
+      ],
+    })
+
+    const result = await getDashboardData({ repo })
+
+    expect(result.lastUsedNotebooks).toEqual({
+      topic: {
+        id: 5,
+        notebook: 'topic-modeling.ipynb',
+        notebookUrl: 'https://example.com/topic',
+        createdAt: new Date('2026-03-14T00:00:00.000Z'),
+      },
+      similarity: {
+        id: 18,
+        notebook: '',
+        notebookUrl: '',
+        createdAt: new Date('2026-03-15T10:30:00.000Z'),
+      },
+    })
+  })
+
+  it('returns null for the newest Similarity Run Notebook when no Similarity Runs exist', async () => {
+    const repo = makeInMemoryDashboardRepository({
+      topicRuns: [
+        {
+          id: 7,
+          notebook: 'topic-modeling.ipynb',
+          notebookUrl: 'https://example.com/topic',
+          createdAt: new Date('2026-03-15T10:30:00.000Z'),
+        },
+      ],
+    })
+
+    const result = await getDashboardData({ repo })
+
+    expect(result.lastUsedNotebooks).toEqual({
+      topic: {
+        id: 7,
+        notebook: 'topic-modeling.ipynb',
+        notebookUrl: 'https://example.com/topic',
+        createdAt: new Date('2026-03-15T10:30:00.000Z'),
+      },
+      similarity: null,
+    })
   })
 })
