@@ -84,6 +84,23 @@ interface DashboardDeps {
   recentLimit?: number
 }
 
+async function selectLatestRunNotebook(
+  db: ReturnType<typeof getDb>,
+  table: typeof topicRuns | typeof similarityRuns,
+): Promise<LatestRunNotebook | null> {
+  const [run] = await db
+    .select({
+      id: table.id,
+      notebook: table.notebook,
+      notebookUrl: table.notebookUrl,
+      createdAt: table.createdAt,
+    })
+    .from(table)
+    .orderBy(desc(table.createdAt), desc(table.id))
+    .limit(1)
+  return run ?? null
+}
+
 export function createDrizzleDashboardRepository(
   db = getDb(),
 ): DashboardRepository {
@@ -202,31 +219,11 @@ export function createDrizzleDashboardRepository(
     },
 
     async getLatestTopicRunNotebook() {
-      const [run] = await db
-        .select({
-          id: topicRuns.id,
-          notebook: topicRuns.notebook,
-          notebookUrl: topicRuns.notebookUrl,
-          createdAt: topicRuns.createdAt,
-        })
-        .from(topicRuns)
-        .orderBy(desc(topicRuns.createdAt), desc(topicRuns.id))
-        .limit(1)
-      return run ?? null
+      return selectLatestRunNotebook(db, topicRuns)
     },
 
     async getLatestSimilarityRunNotebook() {
-      const [run] = await db
-        .select({
-          id: similarityRuns.id,
-          notebook: similarityRuns.notebook,
-          notebookUrl: similarityRuns.notebookUrl,
-          createdAt: similarityRuns.createdAt,
-        })
-        .from(similarityRuns)
-        .orderBy(desc(similarityRuns.createdAt), desc(similarityRuns.id))
-        .limit(1)
-      return run ?? null
+      return selectLatestRunNotebook(db, similarityRuns)
     },
   }
 }

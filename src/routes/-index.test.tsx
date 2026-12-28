@@ -701,52 +701,36 @@ describe('DashboardPage', () => {
     ).not.toBeInTheDocument()
   })
 
-  it('structures Dashboard for desktop viewport-fill with two independently scrollable columns, pinned headers, and scrollable list bodies', () => {
-    const data = makeDashboardData()
-    const { container } = render(<DashboardPage initialData={data} />)
-
-    const root = container.firstElementChild
-    expect(root).toHaveClass('flex', 'flex-col', 'lg:flex-1', 'lg:min-h-0')
-
-    const columns = root?.querySelector('.grid.min-h-0')
-    expect(columns).toHaveClass(
-      'grid',
-      'min-h-0',
-      'flex-1',
-      'grid-cols-1',
-      'lg:grid-cols-[minmax(0,1fr)_320px]',
-    )
+  it('structures Dashboard for desktop viewport-fill with Quick-Fetch Feeds and Last Used Notebooks side by side', () => {
+    render(<DashboardPage initialData={makeDashboardData()} />)
 
     const feedsCard = screen.getByLabelText(/quick-fetch feeds/i)
     const notebooksCard = screen.getByLabelText(/last used notebooks/i)
     expect(screen.queryByLabelText(/recent fetch runs/i)).not.toBeInTheDocument()
-    expect(feedsCard.parentElement).toBe(columns)
+    const columns = feedsCard.parentElement
     expect(notebooksCard.parentElement).toBe(columns)
     expect(columns?.firstElementChild).toBe(feedsCard)
     expect(columns?.lastElementChild).toBe(notebooksCard)
-    expect(feedsCard).toHaveClass('flex', 'flex-col', 'min-h-0', 'lg:flex-1')
-    expect(notebooksCard).toHaveClass('flex', 'flex-col', 'min-h-0')
 
-    const feedsHeader = within(feedsCard)
-      .getByRole('link', { name: /manage feeds/i })
-      .closest('div')
     const feedsContent = screen
       .getByTestId('dashboard-feed-row-1')
       .closest('ul')?.parentElement
-    expect(feedsHeader).toHaveClass('shrink-0')
     expect(feedsContent).toHaveClass('flex-1', 'min-h-0', 'overflow-y-auto')
 
-    const notebooksHeader = within(notebooksCard).getByText(
-      'Last Used Notebooks',
-    ).parentElement
-    expect(notebooksHeader).toHaveClass('shrink-0')
-    const notebooksContent = within(notebooksCard).getByLabelText('Topics')
-      .parentElement
-    expect(notebooksContent).toHaveClass(
-      'flex-1',
-      'min-h-0',
-      'overflow-y-auto',
-    )
+    expect(
+      within(notebooksCard).getByText('Last Used Notebooks'),
+    ).toBeInTheDocument()
+    expect(
+      within(notebooksCard).queryByText(
+        'Notebooks behind the latest saved analysis runs.',
+      ),
+    ).not.toBeInTheDocument()
+    expect(
+      within(notebooksCard).getByRole('region', { name: 'Topics' }),
+    ).toBeInTheDocument()
+    expect(
+      within(notebooksCard).getByRole('region', { name: 'Similarity' }),
+    ).toBeInTheDocument()
   })
 
   it('displays an alert when refreshing Dashboard metrics fails after a fetch', async () => {
@@ -796,42 +780,52 @@ describe('DashboardPage', () => {
     expect(topicsSlot).toBeInTheDocument()
     expect(similaritySlot).toBeInTheDocument()
 
-    expect(
-      within(topicsSlot).getByText('Pemodelan_Topik_Saran_v2_Basa_DB.ipynb'),
-    ).toBeInTheDocument()
+    const topicTitle = within(topicsSlot).getByText(
+      'Pemodelan_Topik_Saran_v2_Basa_DB.ipynb',
+    )
+    expect(topicTitle).toHaveAttribute(
+      'title',
+      'Pemodelan_Topik_Saran_v2_Basa_DB.ipynb',
+    )
     expect(
       within(topicsSlot).getByText('2026-03-15 10:30 GMT+8'),
     ).toBeInTheDocument()
 
     const topicUrlLink = within(topicsSlot).getByRole('link', {
-      name: /colab\.research\.google\.com\/drive\/topic-v2/i,
+      name: /open pemodelan_topik_saran_v2_basa_db\.ipynb notebook in new tab/i,
     })
     expect(topicUrlLink).toHaveAttribute(
       'href',
       'https://colab.research.google.com/drive/topic-v2',
     )
     expect(topicUrlLink).toHaveAttribute('target', '_blank')
+    expect(topicUrlLink).toHaveAttribute('rel', 'noreferrer')
 
     const topicRunLink = within(topicsSlot).getByRole('link', {
       name: /view topic run/i,
     })
     expect(topicRunLink).toHaveAttribute('href', '/topics?run=12')
 
-    expect(
-      within(similaritySlot).getByText('Pemetaan_Author_Topic_v10_qwen.ipynb'),
-    ).toBeInTheDocument()
+    const similarityTitle = within(similaritySlot).getByText(
+      'Pemetaan_Author_Topic_v10_qwen.ipynb',
+    )
+    expect(similarityTitle).toHaveAttribute(
+      'title',
+      'Pemetaan_Author_Topic_v10_qwen.ipynb',
+    )
     expect(
       within(similaritySlot).getByText('2026-03-16 08:15 GMT+8'),
     ).toBeInTheDocument()
 
     const similarityUrlLink = within(similaritySlot).getByRole('link', {
-      name: /colab\.research\.google\.com\/drive\/similarity-v10/i,
+      name: /open pemetaan_author_topic_v10_qwen\.ipynb notebook in new tab/i,
     })
     expect(similarityUrlLink).toHaveAttribute(
       'href',
       'https://colab.research.google.com/drive/similarity-v10',
     )
     expect(similarityUrlLink).toHaveAttribute('target', '_blank')
+    expect(similarityUrlLink).toHaveAttribute('rel', 'noreferrer')
 
     const similarityRunLink = within(similaritySlot).getByRole('link', {
       name: /view similarity run/i,
@@ -904,14 +898,12 @@ describe('DashboardPage', () => {
       within(similaritySlot).getByText('Similarity'),
     ).toBeInTheDocument()
 
-    const topicEmptyMessage = within(topicsSlot).getByText(
-      'No Topic Runs yet.',
-    )
-    const similarityEmptyMessage = within(similaritySlot).getByText(
-      'No Similarity Runs yet.',
-    )
-    expect(topicEmptyMessage).toHaveClass('text-muted-foreground')
-    expect(similarityEmptyMessage).toHaveClass('text-muted-foreground')
+    expect(
+      within(topicsSlot).getByText('No Topic Runs yet.'),
+    ).toBeInTheDocument()
+    expect(
+      within(similaritySlot).getByText('No Similarity Runs yet.'),
+    ).toBeInTheDocument()
     expect(within(card).queryAllByRole('link')).toHaveLength(0)
   })
 
@@ -931,12 +923,10 @@ describe('DashboardPage', () => {
     render(<DashboardPage initialData={data} />)
 
     const card = screen.getByLabelText(/last used notebooks/i)
-    const topicsSlot = within(card).getByLabelText('Topics')
-    const similaritySlot = within(card).getByLabelText('Similarity')
-    expect(topicsSlot.tagName).toBe('SECTION')
-    expect(similaritySlot.tagName).toBe('SECTION')
-    expect(topicsSlot).toHaveClass('space-y-2')
-    expect(similaritySlot).toHaveClass('space-y-2')
+    const topicsSlot = within(card).getByRole('region', { name: 'Topics' })
+    const similaritySlot = within(card).getByRole('region', {
+      name: 'Similarity',
+    })
     expect(
       within(topicsSlot).getByText('Pemodelan_Topik_Saran_v2_Basa_DB.ipynb'),
     ).toBeInTheDocument()

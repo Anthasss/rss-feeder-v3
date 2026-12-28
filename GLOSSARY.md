@@ -41,8 +41,8 @@ A recorded execution of the similarity analysis notebook (`Pemetaan_Author_Topic
 _Avoid_: Experiment, job, execution
 
 **Notebook**:
-The named notebook file and external URL recorded as free-text attributes (`notebook`, `notebook_url`) on a **Topic Run** by the external notebook that produced it; it is not a stored entity with its own ID, and "last used" refers to the **Notebook** on the newest run rather than a separate usage log.
-_Avoid_: Last used notebook, notebook registry, script
+The named notebook file and external URL recorded as free text on a **Topic Run** or **Similarity Run** by the external notebook that produced it; it is not a stored entity with its own ID, and "last used" refers to the **Notebook** on the newest run rather than a separate usage log.
+_Avoid_: Notebook registry, usage log, script
 
 **SINTA Author**:
 A researcher record from the SINTA (Science and Technology Index) database, uniquely identified by a numeric SINTA ID, with name and department affiliation. Imported in bulk from CSV and stored in the `sinta_authors` table.

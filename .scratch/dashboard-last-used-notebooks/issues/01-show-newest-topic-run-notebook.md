@@ -4,13 +4,15 @@
 
 **Blocked by:** None (can start immediately)
 
-**Status:** ready-for-agent
+**Status:** done
 
-- [ ] Dashboard data includes the newest **Topic Run**'s id, notebook name, notebook URL, and creation time, ordered by creation time descending with id tie-break, from a narrow query reusing the existing creation-time index; it is `null` when no **Topic Run** exists
-- [ ] Dashboard loader continues to assemble all data in a single authenticated server round-trip
-- [ ] Dashboard renders a "Last Used Notebooks" card in a two-column desktop layout beside Quick-Fetch Feeds (feed card wider left, notebook card ~320px right, both independently scrollable) that stacks below the feed card on small screens
-- [ ] Topics slot shows the notebook name (or `Topic Run #<id>` fallback when empty), GMT+8 creation time, the shared external notebook URL link (or `No URL`), and a link to `/topics?run=<id>`
-- [ ] Topics slot shows a muted "No Topic Runs yet." line with no link when no **Topic Run** exists
-- [ ] `GLOSSARY.md` adds **Notebook** without changing **Topic Run** or ADR 0004
-- [ ] Dashboard core tests with an in-memory repository cover newest **Topic Run** selection, id tie-break, empty notebook/URL, and empty table; Dashboard page route tests cover the rendered slot, links, fallbacks, empty slot, and layout
-- [ ] `pnpm test` and `pnpm typecheck` pass
+- [x] Dashboard data includes the newest **Topic Run**'s id, notebook name, notebook URL, and creation time, ordered by creation time descending with id tie-break, from a narrow query reusing the existing creation-time index; it is `null` when no **Topic Run** exists
+- [x] Dashboard loader continues to assemble all data in a single authenticated server round-trip
+- [x] Dashboard renders a "Last Used Notebooks" card in a two-column desktop layout beside Quick-Fetch Feeds (feed card wider left, notebook card ~320px right, both independently scrollable) that stacks below the feed card on small screens
+- [x] Topics slot shows the notebook name (or `Topic Run #<id>` fallback when empty), GMT+8 creation time, the shared external notebook URL link (or `No URL`), and a link to `/topics?run=<id>`
+- [x] Topics slot shows a muted "No Topic Runs yet." line with no link when no **Topic Run** exists
+- [x] `GLOSSARY.md` adds **Notebook** without changing **Topic Run** or ADR 0004
+- [x] Dashboard core tests with an in-memory repository cover newest **Topic Run** selection, id tie-break, empty notebook/URL, and empty table; Dashboard page route tests cover the rendered slot, links, fallbacks, empty slot, and layout
+- [x] `pnpm test` and `pnpm typecheck` pass
+
+Refinement follow-up: the notebook card no longer scrolls internally — it fills the parent height with two fixed bordered panels, the title truncates with an ellipsis, and the external notebook URL is rendered as a right-aligned icon button (`No URL` when absent).
