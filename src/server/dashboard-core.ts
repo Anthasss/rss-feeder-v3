@@ -6,6 +6,7 @@ import {
   generatedSaran,
   getDb,
   saran,
+  similarityRuns,
   topicRuns,
   type SaranStatus,
 } from '@/db'
@@ -53,6 +54,7 @@ export interface LatestRunNotebook {
 
 export interface LastUsedNotebooks {
   topic: LatestRunNotebook | null
+  similarity: LatestRunNotebook | null
 }
 
 export interface DashboardData {
@@ -74,6 +76,7 @@ export interface DashboardRepository {
   listFeeds: () => Promise<DashboardFeedItem[]>
   listRecentFetchRuns: (limit: number) => Promise<FetchRunHistoryItem[]>
   getLatestTopicRunNotebook: () => Promise<LatestRunNotebook | null>
+  getLatestSimilarityRunNotebook: () => Promise<LatestRunNotebook | null>
 }
 
 interface DashboardDeps {
@@ -211,13 +214,27 @@ export function createDrizzleDashboardRepository(
         .limit(1)
       return run ?? null
     },
+
+    async getLatestSimilarityRunNotebook() {
+      const [run] = await db
+        .select({
+          id: similarityRuns.id,
+          notebook: similarityRuns.notebook,
+          notebookUrl: similarityRuns.notebookUrl,
+          createdAt: similarityRuns.createdAt,
+        })
+        .from(similarityRuns)
+        .orderBy(desc(similarityRuns.createdAt), desc(similarityRuns.id))
+        .limit(1)
+      return run ?? null
+    },
   }
 }
 
 /**
  * Returns aggregated Dashboard metrics (Feed active/disabled counts and total
  * Article count), Feeds list for quick-fetch controls, recent Fetch Runs, and
- * the Notebook recorded on the newest Topic Run.
+ * the Notebooks recorded on the newest Topic Run and Similarity Run.
  */
 export async function getDashboardData(
   deps: DashboardDeps,
@@ -232,6 +249,7 @@ export async function getDashboardData(
     feedList,
     recentFetchRuns,
     latestTopicRunNotebook,
+    latestSimilarityRunNotebook,
   ] = await Promise.all([
     deps.repo.getFeedCounts(),
     deps.repo.getArticleCount(),
@@ -240,6 +258,7 @@ export async function getDashboardData(
     deps.repo.listFeeds(),
     deps.repo.listRecentFetchRuns(recentLimit),
     deps.repo.getLatestTopicRunNotebook(),
+    deps.repo.getLatestSimilarityRunNotebook(),
   ])
 
   return {
@@ -255,6 +274,7 @@ export async function getDashboardData(
     recentFetchRuns,
     lastUsedNotebooks: {
       topic: latestTopicRunNotebook,
+      similarity: latestSimilarityRunNotebook,
     },
   }
 }
