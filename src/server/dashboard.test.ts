@@ -4,6 +4,7 @@ import {
   getDashboardData,
   type DashboardFeedItem,
   type DashboardRepository,
+  type LatestRunNotebook,
 } from './dashboard-core'
 import type { FetchRunHistoryItem } from './history-core'
 
@@ -37,6 +38,37 @@ function makeFetchRun(
     skippedCount: 2,
     errorMessage: null,
     ...overrides,
+  }
+}
+
+function makeInMemoryDashboardRepository({
+  topicRuns = [],
+}: {
+  topicRuns?: LatestRunNotebook[]
+} = {}): DashboardRepository {
+  return {
+    getFeedCounts: vi.fn().mockResolvedValue({
+      total: 0,
+      active: 0,
+      disabled: 0,
+    }),
+    getArticleCount: vi.fn().mockResolvedValue(0),
+    getArticleSaranStatusCounts: vi.fn().mockResolvedValue({
+      pending: 0,
+      completed: 0,
+      no_problem: 0,
+      error: 0,
+    }),
+    getSaranCounts: vi.fn().mockResolvedValue({ generated: 0, manual: 0 }),
+    listFeeds: vi.fn().mockResolvedValue([]),
+    listRecentFetchRuns: vi.fn().mockResolvedValue([]),
+    getLatestTopicRunNotebook: vi.fn().mockImplementation(async () => {
+      const [latest] = [...topicRuns].sort(
+        (a, b) =>
+          b.createdAt.getTime() - a.createdAt.getTime() || b.id - a.id,
+      )
+      return latest ?? null
+    }),
   }
 }
 
@@ -82,6 +114,7 @@ describe('getDashboardData', () => {
       getSaranCounts: vi.fn().mockResolvedValue({ generated: 70, manual: 17 }),
       listFeeds: vi.fn().mockResolvedValue(feeds),
       listRecentFetchRuns: vi.fn().mockResolvedValue(recentFetchRuns),
+      getLatestTopicRunNotebook: vi.fn().mockResolvedValue(null),
     }
 
     const result = await getDashboardData({ repo })
@@ -112,6 +145,7 @@ describe('getDashboardData', () => {
       },
       feeds,
       recentFetchRuns,
+      lastUsedNotebooks: { topic: null },
     })
   })
 
@@ -132,6 +166,7 @@ describe('getDashboardData', () => {
       getSaranCounts: vi.fn().mockResolvedValue({ generated: 0, manual: 0 }),
       listFeeds: vi.fn().mockResolvedValue([]),
       listRecentFetchRuns: vi.fn().mockResolvedValue([]),
+      getLatestTopicRunNotebook: vi.fn().mockResolvedValue(null),
     }
 
     const result = await getDashboardData({ repo })
@@ -159,6 +194,7 @@ describe('getDashboardData', () => {
       },
       feeds: [],
       recentFetchRuns: [],
+      lastUsedNotebooks: { topic: null },
     })
   })
 
@@ -215,6 +251,7 @@ describe('getDashboardData', () => {
       getSaranCounts: vi.fn().mockResolvedValue({ generated: 0, manual: 0 }),
       listFeeds: vi.fn().mockResolvedValue(feeds),
       listRecentFetchRuns: vi.fn().mockResolvedValue(recentFetchRuns),
+      getLatestTopicRunNotebook: vi.fn().mockResolvedValue(null),
     }
 
     const result = await getDashboardData({ repo })
@@ -243,10 +280,113 @@ describe('getDashboardData', () => {
       getSaranCounts: vi.fn().mockResolvedValue({ generated: 0, manual: 0 }),
       listFeeds: vi.fn().mockResolvedValue([makeFeedItem()]),
       listRecentFetchRuns: vi.fn().mockResolvedValue([]),
+      getLatestTopicRunNotebook: vi.fn().mockResolvedValue(null),
     }
 
     await getDashboardData({ repo, recentLimit: 5 })
 
     expect(repo.listRecentFetchRuns).toHaveBeenCalledWith(5)
+  })
+
+  it('includes the newest Topic Run Notebook in the single dashboard payload', async () => {
+    const latestTopicRunNotebook: LatestRunNotebook = {
+      id: 12,
+      notebook: 'Pemodelan_Topik_Saran_v2_Basa_DB.ipynb',
+      notebookUrl: 'https://colab.research.google.com/drive/topic-v2',
+      createdAt: new Date('2026-03-15T10:30:00.000Z'),
+    }
+    const repo: DashboardRepository = {
+      ...makeInMemoryDashboardRepository(),
+      getLatestTopicRunNotebook: vi
+        .fn()
+        .mockResolvedValue(latestTopicRunNotebook),
+    }
+
+    const result = await getDashboardData({ repo })
+
+    expect(repo.getLatestTopicRunNotebook).toHaveBeenCalledTimes(1)
+    expect(result.lastUsedNotebooks).toEqual({
+      topic: latestTopicRunNotebook,
+    })
+  })
+
+  it('selects the newest Topic Run by creation time with id as tie-break', async () => {
+    const repo = makeInMemoryDashboardRepository({
+      topicRuns: [
+        {
+          id: 20,
+          notebook: 'higher-id-but-older.ipynb',
+          notebookUrl: 'https://example.com/older',
+          createdAt: new Date('2026-03-10T00:00:00.000Z'),
+        },
+        {
+          id: 11,
+          notebook: 'same-timestamp-lower-id.ipynb',
+          notebookUrl: 'https://example.com/lower-id',
+          createdAt: new Date('2026-03-15T10:30:00.000Z'),
+        },
+        {
+          id: 12,
+          notebook: 'same-timestamp-higher-id.ipynb',
+          notebookUrl: 'https://example.com/higher-id',
+          createdAt: new Date('2026-03-15T10:30:00.000Z'),
+        },
+        {
+          id: 10,
+          notebook: 'oldest.ipynb',
+          notebookUrl: '',
+          createdAt: new Date('2026-03-01T00:00:00.000Z'),
+        },
+      ],
+    })
+
+    const result = await getDashboardData({ repo })
+
+    expect(result.lastUsedNotebooks).toEqual({
+      topic: {
+        id: 12,
+        notebook: 'same-timestamp-higher-id.ipynb',
+        notebookUrl: 'https://example.com/higher-id',
+        createdAt: new Date('2026-03-15T10:30:00.000Z'),
+      },
+    })
+  })
+
+  it('preserves empty notebook and notebookUrl values on the newest Topic Run', async () => {
+    const repo = makeInMemoryDashboardRepository({
+      topicRuns: [
+        {
+          id: 7,
+          notebook: 'older-named.ipynb',
+          notebookUrl: 'https://example.com/older-named',
+          createdAt: new Date('2026-03-01T00:00:00.000Z'),
+        },
+        {
+          id: 8,
+          notebook: '',
+          notebookUrl: '',
+          createdAt: new Date('2026-03-15T10:30:00.000Z'),
+        },
+      ],
+    })
+
+    const result = await getDashboardData({ repo })
+
+    expect(result.lastUsedNotebooks).toEqual({
+      topic: {
+        id: 8,
+        notebook: '',
+        notebookUrl: '',
+        createdAt: new Date('2026-03-15T10:30:00.000Z'),
+      },
+    })
+  })
+
+  it('returns null for the newest Topic Run Notebook when no Topic Runs exist', async () => {
+    const repo = makeInMemoryDashboardRepository()
+
+    const result = await getDashboardData({ repo })
+
+    expect(result.lastUsedNotebooks).toEqual({ topic: null })
   })
 })

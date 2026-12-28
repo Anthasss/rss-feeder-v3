@@ -25,13 +25,27 @@ vi.mock('@tanstack/react-router', () => ({
   createFileRoute: () => (opts: Record<string, unknown>) => opts,
   Link: ({
     to,
+    search,
     children,
     ...props
   }: {
     to: string
+    search?: Record<string, unknown>
     children: React.ReactNode
   } & React.AnchorHTMLAttributes<HTMLAnchorElement>) => (
-    <a href={to} {...props}>
+    <a
+      href={
+        search
+          ? `${to}?${new URLSearchParams(
+              Object.entries(search).map(([key, value]) => [
+                key,
+                String(value),
+              ]),
+            ).toString()}`
+          : to
+      }
+      {...props}
+    >
       {children}
     </a>
   ),
@@ -133,6 +147,9 @@ function makeDashboardData(
         errorMessage: 'HTTP 502 Bad Gateway',
       },
     ],
+    lastUsedNotebooks: {
+      topic: null,
+    },
     ...overrides,
   }
 }
@@ -683,18 +700,31 @@ describe('DashboardPage', () => {
     ).not.toBeInTheDocument()
   })
 
-  it('structures Dashboard for desktop viewport-fill with a single full-width Quick-Fetch card, pinned header, and scrollable list body', () => {
+  it('structures Dashboard for desktop viewport-fill with two independently scrollable columns, pinned headers, and scrollable list bodies', () => {
     const data = makeDashboardData()
     const { container } = render(<DashboardPage initialData={data} />)
 
     const root = container.firstElementChild
     expect(root).toHaveClass('flex', 'flex-col', 'lg:flex-1', 'lg:min-h-0')
 
+    const columns = root?.querySelector('.grid.min-h-0')
+    expect(columns).toHaveClass(
+      'grid',
+      'min-h-0',
+      'flex-1',
+      'grid-cols-1',
+      'lg:grid-cols-[minmax(0,1fr)_320px]',
+    )
+
     const feedsCard = screen.getByLabelText(/quick-fetch feeds/i)
+    const notebooksCard = screen.getByLabelText(/last used notebooks/i)
     expect(screen.queryByLabelText(/recent fetch runs/i)).not.toBeInTheDocument()
-    expect(feedsCard.parentElement).toBe(root)
+    expect(feedsCard.parentElement).toBe(columns)
+    expect(notebooksCard.parentElement).toBe(columns)
+    expect(columns?.firstElementChild).toBe(feedsCard)
+    expect(columns?.lastElementChild).toBe(notebooksCard)
     expect(feedsCard).toHaveClass('flex', 'flex-col', 'min-h-0', 'lg:flex-1')
-    expect(root).not.toHaveClass('grid', 'lg:grid-cols-2')
+    expect(notebooksCard).toHaveClass('flex', 'flex-col', 'min-h-0')
 
     const feedsHeader = within(feedsCard)
       .getByRole('link', { name: /manage feeds/i })
@@ -704,6 +734,18 @@ describe('DashboardPage', () => {
       .closest('ul')?.parentElement
     expect(feedsHeader).toHaveClass('shrink-0')
     expect(feedsContent).toHaveClass('flex-1', 'min-h-0', 'overflow-y-auto')
+
+    const notebooksHeader = within(notebooksCard).getByText(
+      'Last Used Notebooks',
+    ).parentElement
+    expect(notebooksHeader).toHaveClass('shrink-0')
+    const notebooksContent = within(notebooksCard).getByLabelText('Topics')
+      .parentElement
+    expect(notebooksContent).toHaveClass(
+      'flex-1',
+      'min-h-0',
+      'overflow-y-auto',
+    )
   })
 
   it('displays an alert when refreshing Dashboard metrics fails after a fetch', async () => {
@@ -724,5 +766,82 @@ describe('DashboardPage', () => {
         expect.objectContaining({ id: 'dashboard-refresh-error' }),
       )
     })
+  })
+
+  it('renders the newest Topic Run Notebook in the Last Used Notebooks card', () => {
+    const data = makeDashboardData({
+      lastUsedNotebooks: {
+        topic: {
+          id: 12,
+          notebook: 'Pemodelan_Topik_Saran_v2_Basa_DB.ipynb',
+          notebookUrl: 'https://colab.research.google.com/drive/topic-v2',
+          createdAt: new Date('2026-03-15T02:30:00.000Z'),
+        },
+      },
+    })
+
+    render(<DashboardPage initialData={data} />)
+
+    const card = screen.getByLabelText(/last used notebooks/i)
+    expect(within(card).getByText('Last Used Notebooks')).toBeInTheDocument()
+    expect(within(card).getByText('Topics')).toBeInTheDocument()
+    expect(
+      within(card).getByText('Pemodelan_Topik_Saran_v2_Basa_DB.ipynb'),
+    ).toBeInTheDocument()
+    expect(
+      within(card).getByText('2026-03-15 10:30 GMT+8'),
+    ).toBeInTheDocument()
+
+    const urlLink = within(card).getByRole('link', {
+      name: /colab\.research\.google\.com\/drive\/topic-v2/i,
+    })
+    expect(urlLink).toHaveAttribute(
+      'href',
+      'https://colab.research.google.com/drive/topic-v2',
+    )
+    expect(urlLink).toHaveAttribute('target', '_blank')
+
+    const runLink = within(card).getByRole('link', {
+      name: /view topic run/i,
+    })
+    expect(runLink).toHaveAttribute('href', '/topics?run=12')
+    expect(
+      within(card).queryByText(/no topic runs yet/i),
+    ).not.toBeInTheDocument()
+  })
+
+  it('falls back to the Topic Run id heading and No URL when notebook fields are empty', () => {
+    const data = makeDashboardData({
+      lastUsedNotebooks: {
+        topic: {
+          id: 8,
+          notebook: '',
+          notebookUrl: '',
+          createdAt: new Date('2026-03-20T09:05:00.000Z'),
+        },
+      },
+    })
+
+    render(<DashboardPage initialData={data} />)
+
+    const card = screen.getByLabelText(/last used notebooks/i)
+    expect(within(card).getByText('Topic Run #8')).toBeInTheDocument()
+    expect(within(card).getByText('2026-03-20 17:05 GMT+8')).toBeInTheDocument()
+    expect(within(card).getByText('No URL')).toBeInTheDocument()
+    expect(within(card).queryAllByRole('link')).toHaveLength(1)
+    expect(within(card).getByRole('link')).toHaveAttribute(
+      'href',
+      '/topics?run=8',
+    )
+  })
+
+  it('shows a muted empty Topics slot with no link when no Topic Runs exist', () => {
+    render(<DashboardPage initialData={makeDashboardData()} />)
+
+    const card = screen.getByLabelText(/last used notebooks/i)
+    expect(within(card).getByText('Topics')).toBeInTheDocument()
+    const emptyMessage = within(card).getByText('No Topic Runs yet.')
+    expect(emptyMessage).toHaveClass('text-muted-foreground')
+    expect(within(card).queryAllByRole('link')).toHaveLength(0)
   })
 })

@@ -6,6 +6,7 @@ import {
   generatedSaran,
   getDb,
   saran,
+  topicRuns,
   type SaranStatus,
 } from '@/db'
 import type { FetchRunHistoryItem } from './history-core'
@@ -43,10 +44,22 @@ interface DashboardMetrics {
   }
 }
 
+export interface LatestRunNotebook {
+  id: number
+  notebook: string
+  notebookUrl: string
+  createdAt: Date
+}
+
+export interface LastUsedNotebooks {
+  topic: LatestRunNotebook | null
+}
+
 export interface DashboardData {
   metrics: DashboardMetrics
   feeds: DashboardFeedItem[]
   recentFetchRuns: FetchRunHistoryItem[]
+  lastUsedNotebooks: LastUsedNotebooks
 }
 
 export interface DashboardRepository {
@@ -60,6 +73,7 @@ export interface DashboardRepository {
   getSaranCounts: () => Promise<{ generated: number; manual: number }>
   listFeeds: () => Promise<DashboardFeedItem[]>
   listRecentFetchRuns: (limit: number) => Promise<FetchRunHistoryItem[]>
+  getLatestTopicRunNotebook: () => Promise<LatestRunNotebook | null>
 }
 
 interface DashboardDeps {
@@ -183,12 +197,27 @@ export function createDrizzleDashboardRepository(
         .orderBy(desc(fetchRuns.startedAt), desc(fetchRuns.id))
         .limit(limit)
     },
+
+    async getLatestTopicRunNotebook() {
+      const [run] = await db
+        .select({
+          id: topicRuns.id,
+          notebook: topicRuns.notebook,
+          notebookUrl: topicRuns.notebookUrl,
+          createdAt: topicRuns.createdAt,
+        })
+        .from(topicRuns)
+        .orderBy(desc(topicRuns.createdAt), desc(topicRuns.id))
+        .limit(1)
+      return run ?? null
+    },
   }
 }
 
 /**
  * Returns aggregated Dashboard metrics (Feed active/disabled counts and total
- * Article count), Feeds list for quick-fetch controls, and recent Fetch Runs.
+ * Article count), Feeds list for quick-fetch controls, recent Fetch Runs, and
+ * the Notebook recorded on the newest Topic Run.
  */
 export async function getDashboardData(
   deps: DashboardDeps,
@@ -202,6 +231,7 @@ export async function getDashboardData(
     saranCounts,
     feedList,
     recentFetchRuns,
+    latestTopicRunNotebook,
   ] = await Promise.all([
     deps.repo.getFeedCounts(),
     deps.repo.getArticleCount(),
@@ -209,6 +239,7 @@ export async function getDashboardData(
     deps.repo.getSaranCounts(),
     deps.repo.listFeeds(),
     deps.repo.listRecentFetchRuns(recentLimit),
+    deps.repo.getLatestTopicRunNotebook(),
   ])
 
   return {
@@ -222,5 +253,8 @@ export async function getDashboardData(
     },
     feeds: feedList,
     recentFetchRuns,
+    lastUsedNotebooks: {
+      topic: latestTopicRunNotebook,
+    },
   }
 }

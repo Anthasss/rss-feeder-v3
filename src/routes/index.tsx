@@ -4,6 +4,7 @@ import { createFileRoute } from '@tanstack/react-router'
 // NOTE: Components
 import { BulkFetchProgressToast } from '@/components/bulk-fetch-progress-toast'
 import { DashboardSummaryCards } from '@/components/dashboard/dashboard-summary-cards'
+import { LastUsedNotebooksCard } from '@/components/dashboard/last-used-notebooks-card'
 import { QuickFetchFeedsCard } from '@/components/dashboard/quick-fetch-feeds-card'
 
 // NOTE: Hooks
@@ -62,14 +63,17 @@ export function DashboardPage({ initialData }: DashboardPageProps) {
         />
       )}
 
-      {/* NOTE: The single full-width fetch related card at the bottom */}
-      <QuickFetchFeedsCard
-        feeds={data.feeds}
-        progressByFeedId={progressByFeedId}
-        isBulkFetching={isBulkFetching}
-        onFetchFeed={(feed) => void handleFetchSingle(feed)}
-        recentFetchRuns={data.recentFetchRuns}
-      />
+      {/* NOTE: Two-column desktop grid with independently scrollable cards */}
+      <div className="grid min-h-0 flex-1 grid-cols-1 gap-4 lg:grid-cols-[minmax(0,1fr)_320px]">
+        <QuickFetchFeedsCard
+          feeds={data.feeds}
+          progressByFeedId={progressByFeedId}
+          isBulkFetching={isBulkFetching}
+          onFetchFeed={(feed) => void handleFetchSingle(feed)}
+          recentFetchRuns={data.recentFetchRuns}
+        />
+        <LastUsedNotebooksCard lastUsedNotebooks={data.lastUsedNotebooks} />
+      </div>
     </div>
   )
 }
