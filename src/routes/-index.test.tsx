@@ -200,6 +200,7 @@ describe('DashboardPage', () => {
 
   afterEach(() => {
     cleanup()
+    vi.useRealTimers()
   })
 
   it('renders Feed counts (active vs disabled), total Article count, and recent Fetch Runs summary', () => {
@@ -754,6 +755,8 @@ describe('DashboardPage', () => {
   })
 
   it('renders the newest Topic Run and Similarity Run Notebooks in the Last Used Notebooks card', () => {
+    vi.useFakeTimers({ toFake: ['Date'] })
+    vi.setSystemTime(new Date('2026-03-22T00:00:00.000Z'))
     const data = makeDashboardData({
       lastUsedNotebooks: {
         topic: {
@@ -787,9 +790,8 @@ describe('DashboardPage', () => {
       'title',
       'Pemodelan_Topik_Saran_v2_Basa_DB.ipynb',
     )
-    expect(
-      within(topicsSlot).getByText('2026-03-15 10:30 GMT+8'),
-    ).toBeInTheDocument()
+    const topicAge = within(topicsSlot).getByText('7 days ago')
+    expect(topicAge).toHaveAttribute('title', '2026-03-15 10:30 GMT+8')
 
     const topicUrlLink = within(topicsSlot).getByRole('link', {
       name: /open pemodelan_topik_saran_v2_basa_db\.ipynb notebook in new tab/i,
@@ -800,6 +802,8 @@ describe('DashboardPage', () => {
     )
     expect(topicUrlLink).toHaveAttribute('target', '_blank')
     expect(topicUrlLink).toHaveAttribute('rel', 'noreferrer')
+    expect(topicUrlLink).toHaveClass('absolute', 'inset-0')
+    expect(within(topicsSlot).queryByRole('button')).not.toBeInTheDocument()
 
     const topicRunLink = within(topicsSlot).getByRole('link', {
       name: /view topic run/i,
@@ -813,9 +817,8 @@ describe('DashboardPage', () => {
       'title',
       'Pemetaan_Author_Topic_v10_qwen.ipynb',
     )
-    expect(
-      within(similaritySlot).getByText('2026-03-16 08:15 GMT+8'),
-    ).toBeInTheDocument()
+    const similarityAge = within(similaritySlot).getByText('6 days ago')
+    expect(similarityAge).toHaveAttribute('title', '2026-03-16 08:15 GMT+8')
 
     const similarityUrlLink = within(similaritySlot).getByRole('link', {
       name: /open pemetaan_author_topic_v10_qwen\.ipynb notebook in new tab/i,
@@ -826,6 +829,10 @@ describe('DashboardPage', () => {
     )
     expect(similarityUrlLink).toHaveAttribute('target', '_blank')
     expect(similarityUrlLink).toHaveAttribute('rel', 'noreferrer')
+    expect(similarityUrlLink).toHaveClass('absolute', 'inset-0')
+    expect(
+      within(similaritySlot).queryByRole('button'),
+    ).not.toBeInTheDocument()
 
     const similarityRunLink = within(similaritySlot).getByRole('link', {
       name: /view similarity run/i,
@@ -841,6 +848,8 @@ describe('DashboardPage', () => {
   })
 
   it('falls back to the run id heading and No URL in both slots when notebook fields are empty', () => {
+    vi.useFakeTimers({ toFake: ['Date'] })
+    vi.setSystemTime(new Date('2026-03-22T00:00:00.000Z'))
     const data = makeDashboardData({
       lastUsedNotebooks: {
         topic: {
@@ -864,9 +873,7 @@ describe('DashboardPage', () => {
     const topicsSlot = within(card).getByLabelText('Topics')
     const similaritySlot = within(card).getByLabelText('Similarity')
     expect(within(topicsSlot).getByText('Topic Run #8')).toBeInTheDocument()
-    expect(
-      within(topicsSlot).getByText('2026-03-20 17:05 GMT+8'),
-    ).toBeInTheDocument()
+    expect(within(topicsSlot).getByText('2 days ago')).toBeInTheDocument()
     expect(within(topicsSlot).getByText('No URL')).toBeInTheDocument()
     expect(within(topicsSlot).getByRole('link')).toHaveAttribute(
       'href',
@@ -876,9 +883,7 @@ describe('DashboardPage', () => {
     expect(
       within(similaritySlot).getByText('Similarity Run #18'),
     ).toBeInTheDocument()
-    expect(
-      within(similaritySlot).getByText('2026-03-21 09:10 GMT+8'),
-    ).toBeInTheDocument()
+    expect(within(similaritySlot).getByText('Yesterday')).toBeInTheDocument()
     expect(within(similaritySlot).getByText('No URL')).toBeInTheDocument()
     expect(within(similaritySlot).getByRole('link')).toHaveAttribute(
       'href',
@@ -935,5 +940,38 @@ describe('DashboardPage', () => {
     ).toBeInTheDocument()
     expect(within(card).queryByText('No Topic Runs yet.')).not.toBeInTheDocument()
     expect(within(card).queryAllByRole('link')).toHaveLength(1)
+  })
+
+  it('caps runs older than 30 days at "last used 30+ days ago" and shows "Today" for same-day runs', () => {
+    vi.useFakeTimers({ toFake: ['Date'] })
+    vi.setSystemTime(new Date('2026-03-22T00:00:00.000Z'))
+    const data = makeDashboardData({
+      lastUsedNotebooks: {
+        topic: {
+          id: 3,
+          notebook: 'old.ipynb',
+          notebookUrl: '',
+          createdAt: new Date('2026-02-15T02:30:00.000Z'), // 35 GMT+8 days ago
+        },
+        similarity: {
+          id: 4,
+          notebook: 'fresh.ipynb',
+          notebookUrl: '',
+          createdAt: new Date('2026-03-21T16:00:00.000Z'), // 2026-03-22 00:00 GMT+8
+        },
+      },
+    })
+
+    render(<DashboardPage initialData={data} />)
+
+    const card = screen.getByLabelText(/last used notebooks/i)
+    expect(
+      within(within(card).getByLabelText('Topics')).getByText(
+        'last used 30+ days ago',
+      ),
+    ).toBeInTheDocument()
+    expect(
+      within(within(card).getByLabelText('Similarity')).getByText('Today'),
+    ).toBeInTheDocument()
   })
 })

@@ -1,4 +1,5 @@
 const GMT8_OFFSET_MS = 8 * 60 * 60 * 1000
+const MS_PER_DAY = 24 * 60 * 60 * 1000
 const DATE_ONLY_PATTERN = /^\d{4}-\d{2}-\d{2}$/
 
 function pad2(value: number): string {
@@ -33,6 +34,45 @@ export function formatGmt8Timestamp(
   const minutes = pad2(shifted.getUTCMinutes())
 
   return `${year}-${month}-${day} ${hours}:${minutes} GMT+8`
+}
+
+function gmt8CalendarDay(date: Date): number {
+  return Math.floor((date.getTime() + GMT8_OFFSET_MS) / MS_PER_DAY)
+}
+
+/**
+ * Formats how many GMT+8 calendar days ago a `Date` or ISO string occurred:
+ * `Today`, `Yesterday`, `${days} days ago` up to 30 days, or
+ * `last used 30+ days ago` beyond that.
+ */
+export function formatDaysAgo(
+  value: Date | string | null | undefined,
+  now: Date = new Date(),
+  fallback = '—',
+): string {
+  if (value === null || value === undefined) {
+    return fallback
+  }
+  if (typeof value === 'string' && value.trim().length === 0) {
+    return fallback
+  }
+
+  const date = value instanceof Date ? value : new Date(value)
+  if (Number.isNaN(date.getTime()) || Number.isNaN(now.getTime())) {
+    return fallback
+  }
+
+  const days = gmt8CalendarDay(now) - gmt8CalendarDay(date)
+  if (days <= 0) {
+    return 'Today'
+  }
+  if (days === 1) {
+    return 'Yesterday'
+  }
+  if (days <= 30) {
+    return `${days} days ago`
+  }
+  return 'last used 30+ days ago'
 }
 
 /**

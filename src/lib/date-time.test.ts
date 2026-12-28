@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import {
+  formatDaysAgo,
   formatDuration,
   formatGmt8Timestamp,
   parseGmt8DateBoundary,
@@ -36,6 +37,47 @@ describe('formatGmt8Timestamp', () => {
       'Unknown date',
     )
     expect(formatGmt8Timestamp(new Date('invalid'), 'Never')).toBe('Never')
+  })
+})
+
+describe('formatDaysAgo', () => {
+  const now = new Date('2026-03-22T00:00:00.000Z') // 2026-03-22 08:00 GMT+8
+
+  it('uses GMT+8 calendar day boundaries', () => {
+    expect(
+      formatDaysAgo(new Date('2026-03-21T15:59:59.999Z'), now),
+    ).toBe('Yesterday') // 2026-03-21 23:59 GMT+8
+    expect(
+      formatDaysAgo(new Date('2026-03-21T16:00:00.000Z'), now),
+    ).toBe('Today') // 2026-03-22 00:00 GMT+8
+    expect(
+      formatDaysAgo(new Date('2026-03-22T00:00:00.000Z'), now),
+    ).toBe('Today')
+  })
+
+  it('formats Today, Yesterday, and 2 through 30 days ago', () => {
+    expect(formatDaysAgo('2026-03-24T01:00:00.000Z', now)).toBe('Today')
+    expect(formatDaysAgo('2026-03-21T01:00:00.000Z', now)).toBe('Yesterday')
+    expect(formatDaysAgo('2026-03-20T01:00:00.000Z', now)).toBe('2 days ago')
+    expect(formatDaysAgo('2026-02-20T01:00:00.000Z', now)).toBe('30 days ago')
+  })
+
+  it('caps anything older than 30 days at 30+ days ago', () => {
+    expect(formatDaysAgo('2026-02-19T01:00:00.000Z', now)).toBe(
+      'last used 30+ days ago',
+    )
+    expect(formatDaysAgo('2020-01-01T00:00:00.000Z', now)).toBe(
+      'last used 30+ days ago',
+    )
+  })
+
+  it('returns the provided fallback for null, undefined, empty, or invalid inputs', () => {
+    expect(formatDaysAgo(null, now)).toBe('—')
+    expect(formatDaysAgo(undefined, now, 'Never')).toBe('Never')
+    expect(formatDaysAgo('', now, 'Unknown date')).toBe('Unknown date')
+    expect(formatDaysAgo('   ', now)).toBe('—')
+    expect(formatDaysAgo('not-a-date', now)).toBe('—')
+    expect(formatDaysAgo(new Date('invalid'), now)).toBe('—')
   })
 })
 
