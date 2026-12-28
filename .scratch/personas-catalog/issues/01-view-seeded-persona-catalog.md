@@ -4,7 +4,7 @@
 
 **Blocked by:** None (can start immediately)
 
-**Status:** ready-for-agent
+**Status:** done
 
 - [ ] Drizzle migration creates the `personas` table (serial id, non-null description, created/updated timestamps, case-insensitive unique description index) and seeds the 14 existing style descriptions; `generated_saran.persona` remains a plain text column.
 - [ ] `GLOSSARY.md` adds **Persona** and clarifies the persona snapshot on **Generated Saran**.

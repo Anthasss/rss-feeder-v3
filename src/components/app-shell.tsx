@@ -16,6 +16,7 @@ import {
   ScanSearch,
   Sparkles,
   Tags,
+  UserPen,
   Users,
 } from 'lucide-react'
 import { Toaster } from 'sonner'
@@ -45,6 +46,7 @@ const NAV_ITEMS = [
   { to: '/feeds', label: 'Feeds', icon: Rss },
   { to: '/articles', label: 'Articles', icon: Newspaper },
   { to: '/feed-history', label: 'Feed History', icon: History },
+  { to: '/personas', label: 'Personas', icon: UserPen },
   { to: '/saran', label: 'Saran', icon: Sparkles },
   { to: '/sinta-authors', label: 'SINTA Authors', icon: Users },
   {

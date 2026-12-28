@@ -21,8 +21,12 @@ A citizen-style suggestion stored as plain text with its creation time, written 
 _Avoid_: Suggestion, recommendation, comment, feedback
 
 **Generated Saran**:
-A **Saran** produced by the model from an **Article**, carrying the generation metadata in a one-to-one child record: the source **Article**, the public problem (`masalah`), a verbatim supporting quote (`bukti_kutipan`), and the writer persona.
+A **Saran** produced by the model from an **Article**, carrying the generation metadata in a one-to-one child record: the source **Article**, the public problem (`masalah`), a verbatim supporting quote (`bukti_kutipan`), and the writer **Persona** recorded as a plain-text snapshot at generation time — not a live reference to the Persona catalog, so editing or deleting a catalog entry never changes existing Generated Saran or their Persona filter values.
 _Avoid_: AI suggestion, synthetic Saran
+
+**Persona**:
+A saved Indonesian writing-style description in the database-backed catalog, used as one `Penulis` when generating **Generated Saran**. Personas have a description plus creation and last-updated timestamps, are unique case-insensitively, and are listed in ascending id order so seeded styles stay stable.
+_Avoid_: Writer profile, style preset, character
 
 **Manual Saran**:
 A **Saran** without **Generated Saran** metadata, written by a human in the kotak saran app and stored without an **Article**, problem, quote, or persona.
