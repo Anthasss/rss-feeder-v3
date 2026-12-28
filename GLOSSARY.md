@@ -36,6 +36,10 @@ _Avoid_: Experiment, job, execution
 A numbered cluster of keywords produced by one modeling method within a **Topic Run**, paired with its LLM-generated label, one-sentence interpretation, and optional coherence and document-count metrics.
 _Avoid_: Cluster, theme, category
 
+**Notebook**:
+The named notebook file and external URL recorded as free-text attributes (`notebook`, `notebook_url`) on a **Topic Run** by the external notebook that produced it; it is not a stored entity with its own ID, and "last used" refers to the **Notebook** on the newest run rather than a separate usage log.
+_Avoid_: Last used notebook, notebook registry, script
+
 **SINTA Author**:
 A researcher record from the SINTA (Science and Technology Index) database, uniquely identified by a numeric SINTA ID, with name and department affiliation. Imported in bulk from CSV and stored in the `sinta_authors` table.
 _Avoid_: Researcher, scholar, profile
