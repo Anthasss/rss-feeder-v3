@@ -6,10 +6,10 @@
 
 **Status:** done
 
-- [ ] Drizzle migration creates the `personas` table (serial id, non-null description, created/updated timestamps, case-insensitive unique description index) and seeds the 14 existing style descriptions; `generated_saran.persona` remains a plain text column.
-- [ ] `GLOSSARY.md` adds **Persona** and clarifies the persona snapshot on **Generated Saran**.
-- [ ] Authenticated read path returns Personas in stable ascending-id order; unauthenticated access is rejected.
-- [ ] "Personas" nav link appears between "Feed History" and "Saran", with the top bar showing "Personas" on that route.
-- [ ] `/personas` renders each description with created/updated timestamps, plus an empty state when the catalog is empty.
-- [ ] Core tests (in-memory repository), route tests (mocked server functions), and the ordered-navigation test cover the above.
-- [ ] `pnpm test`, `pnpm typecheck`, and `pnpm generate-routes` pass.
+- [x] Drizzle migration creates the `personas` table (serial id, non-null description, created/updated timestamps, case-insensitive unique description index) and seeds the 14 existing style descriptions; `generated_saran.persona` remains a plain text column.
+- [x] `GLOSSARY.md` adds **Persona** and clarifies the persona snapshot on **Generated Saran**.
+- [x] Authenticated read path returns Personas in stable ascending-id order; unauthenticated access is rejected.
+- [x] "Personas" nav link appears between "Feed History" and "Saran", with the top bar showing "Personas" on that route.
+- [x] `/personas` renders each description with created/updated timestamps, plus an empty state when the catalog is empty.
+- [x] Core tests (in-memory repository), route tests (mocked server functions), and the ordered-navigation test cover the above.
+- [x] `pnpm test`, `pnpm typecheck`, and `pnpm generate-routes` pass.
