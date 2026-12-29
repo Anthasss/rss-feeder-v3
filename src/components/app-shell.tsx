@@ -22,11 +22,13 @@ import {
 import { Toaster } from 'sonner'
 import { ThemeToggle } from '@/components/theme-toggle'
 import { Button } from '@/components/ui/button'
+import { Separator } from '@/components/ui/separator'
 import {
   Sidebar,
   SidebarContent,
   SidebarGroup,
   SidebarGroupContent,
+  SidebarGroupLabel,
   SidebarHeader,
   SidebarInset,
   SidebarMenu,
@@ -41,33 +43,66 @@ import { useTheme } from '@/components/theme-provider'
 import { cn } from '@/lib/utils'
 import { logoutFn } from '@/server/auth'
 
-const NAV_ITEMS = [
-  { to: '/', label: 'Dashboard', icon: LayoutDashboard },
-  { to: '/feeds', label: 'Feeds', icon: Rss },
-  { to: '/articles', label: 'Articles', icon: Newspaper },
-  { to: '/feed-history', label: 'Feed History', icon: History },
-  { to: '/personas', label: 'Personas', icon: UserPen },
-  { to: '/saran', label: 'Saran', icon: Sparkles },
-  { to: '/sinta-authors', label: 'SINTA Authors', icon: Users },
+interface NavItem {
+  to: string
+  label: string
+  pageTitle?: string
+  icon: typeof LayoutDashboard
+}
+
+const DASHBOARD_ITEM: NavItem = { to: '/', label: 'Dashboard', icon: LayoutDashboard }
+
+const NAV_GROUPS: { label: string; items: NavItem[] }[] = [
   {
-    to: '/publications',
-    label: 'Publications',
-    pageTitle: 'SINTA Publications',
-    icon: BookOpen,
+    label: 'Feeds & Articles Generation',
+    items: [
+      { to: '/feeds', label: 'Feeds', icon: Rss },
+      { to: '/articles', label: 'Articles', icon: Newspaper },
+      { to: '/feed-history', label: 'Feed History', icon: History },
+    ],
   },
-  { to: '/topics', label: 'Topics', pageTitle: 'Topic Runs', icon: Tags },
   {
-    to: '/similarity',
-    label: 'Similarity',
-    pageTitle: 'Similarity Analysis',
-    icon: ScanSearch,
+    label: 'Saran Generation',
+    items: [
+      { to: '/personas', label: 'Personas', icon: UserPen },
+      { to: '/saran', label: 'Saran', icon: Sparkles },
+    ],
   },
-] as const
+  {
+    label: 'Authors & Publications Scraping',
+    items: [
+      { to: '/sinta-authors', label: 'SINTA Authors', icon: Users },
+      {
+        to: '/publications',
+        label: 'Publications',
+        pageTitle: 'SINTA Publications',
+        icon: BookOpen,
+      },
+    ],
+  },
+  {
+    label: 'Notebook Runs',
+    items: [
+      { to: '/topics', label: 'Topics', pageTitle: 'Topic Runs', icon: Tags },
+      {
+        to: '/similarity',
+        label: 'Similarity',
+        pageTitle: 'Similarity Analysis',
+        icon: ScanSearch,
+      },
+    ],
+  },
+]
+
+const ALL_NAV_ITEMS: NavItem[] = [
+  DASHBOARD_ITEM,
+  ...NAV_GROUPS.flatMap((group) => group.items),
+]
 
 function resolvePageTitle(pathname: string): string | undefined {
-  let match: (typeof NAV_ITEMS)[number] | undefined
+  let match: NavItem | undefined
 
-  for (const entry of NAV_ITEMS) {
+  for (const entry of ALL_NAV_ITEMS) {
     const matches =
       entry.to === '/'
         ? pathname === '/'
@@ -80,7 +115,7 @@ function resolvePageTitle(pathname: string): string | undefined {
   if (!match) {
     return undefined
   }
-  return 'pageTitle' in match ? match.pageTitle : match.label
+  return match.pageTitle ?? match.label
 }
 
 function Brand() {
@@ -114,36 +149,80 @@ function NavLinks({
   const activePathname = resolvedPathname ?? pathname
 
   return (
-    <>
-      {NAV_ITEMS.map(({ to, label, icon: Icon }) => {
-        const isActive =
-          to === '/' ? activePathname === '/' : activePathname.startsWith(to)
-        const isPendingDestination =
-          isNavigating &&
-          (to === '/' ? pathname === '/' : pathname.startsWith(to))
+    <nav aria-label="Primary navigation" className="space-y-4">
+      <SidebarGroup className="p-0">
+        <SidebarGroupContent>
+          <SidebarMenu>
+            {(() => {
+              const { to, label, icon: Icon } = DASHBOARD_ITEM
+              const isActive = activePathname === '/'
+              const isPendingDestination = isNavigating && pathname === '/'
 
-        return (
-          <SidebarMenuItem key={to}>
-            <SidebarMenuButton
-              asChild
-              isActive={isActive}
-              tooltip={label}
-              aria-busy={isPendingDestination ? true : undefined}
-              className="data-[active=true]:shadow-[inset_2px_0_0_var(--primary)]"
-            >
-              <Link to={to}>
-                {isPendingDestination ? (
-                  <Loader2 className="animate-spin" aria-hidden="true" />
-                ) : (
-                  <Icon aria-hidden="true" />
-                )}
-                <span>{label}</span>
-              </Link>
-            </SidebarMenuButton>
-          </SidebarMenuItem>
-        )
-      })}
-    </>
+              return (
+                <SidebarMenuItem key={to}>
+                  <SidebarMenuButton
+                    asChild
+                    isActive={isActive}
+                    tooltip={label}
+                    aria-busy={isPendingDestination ? true : undefined}
+                    className="data-[active=true]:shadow-[inset_2px_0_0_var(--primary)]"
+                  >
+                    <Link to={to}>
+                      {isPendingDestination ? (
+                        <Loader2 className="animate-spin" aria-hidden="true" />
+                      ) : (
+                        <Icon aria-hidden="true" />
+                      )}
+                      <span>{label}</span>
+                    </Link>
+                  </SidebarMenuButton>
+                </SidebarMenuItem>
+              )
+            })()}
+          </SidebarMenu>
+        </SidebarGroupContent>
+      </SidebarGroup>
+
+      {NAV_GROUPS.map((group) => (
+        <React.Fragment key={group.label}>
+          <Separator className="my-2 group-data-[collapsible=icon]:block hidden bg-primary" />
+          <SidebarGroup className="p-0">
+            <SidebarGroupLabel className="px-2 text-xs font-medium text-primary uppercase tracking-wider group-data-[collapsible=icon]:hidden">
+              {group.label}
+            </SidebarGroupLabel>
+            <SidebarGroupContent className="mt-1">
+              <SidebarMenu>
+                {group.items.map(({ to, label, icon: Icon }) => {
+                  const isActive = activePathname.startsWith(to)
+                  const isPendingDestination = isNavigating && pathname.startsWith(to)
+
+                  return (
+                    <SidebarMenuItem key={to}>
+                      <SidebarMenuButton
+                        asChild
+                        isActive={isActive}
+                        tooltip={label}
+                        aria-busy={isPendingDestination ? true : undefined}
+                        className="data-[active=true]:shadow-[inset_2px_0_0_var(--primary)]"
+                      >
+                        <Link to={to}>
+                          {isPendingDestination ? (
+                            <Loader2 className="animate-spin" aria-hidden="true" />
+                          ) : (
+                            <Icon aria-hidden="true" />
+                          )}
+                          <span>{label}</span>
+                        </Link>
+                      </SidebarMenuButton>
+                    </SidebarMenuItem>
+                  )
+                })}
+              </SidebarMenu>
+            </SidebarGroupContent>
+          </SidebarGroup>
+        </React.Fragment>
+      ))}
+    </nav>
   )
 }
 
@@ -208,17 +287,13 @@ export function AppShell({ children }: { children: React.ReactNode }) {
           </SidebarHeader>
 
           <SidebarContent>
-            <SidebarGroup>
+            <SidebarGroup className="p-2">
               <SidebarGroupContent>
-                <nav aria-label="Primary navigation">
-                  <SidebarMenu>
-                    <NavLinks
-                      pathname={pathname}
-                      resolvedPathname={resolvedPathname}
-                      isNavigating={isNavigating}
-                    />
-                  </SidebarMenu>
-                </nav>
+                <NavLinks
+                  pathname={pathname}
+                  resolvedPathname={resolvedPathname}
+                  isNavigating={isNavigating}
+                />
               </SidebarGroupContent>
             </SidebarGroup>
           </SidebarContent>
