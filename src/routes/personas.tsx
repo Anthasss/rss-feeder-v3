@@ -4,6 +4,7 @@ import { createFileRoute } from '@tanstack/react-router'
 // NOTE: Components
 import { AddPersonaDialog } from '@/components/personas/add-persona-dialog'
 import { DeletePersonaDialog } from '@/components/personas/delete-persona-dialog'
+import { EditPersonaDialog } from '@/components/personas/edit-persona-dialog'
 import { PersonasListCard } from '@/components/personas/personas-list-card'
 
 // NOTE: Hooks
@@ -40,6 +41,10 @@ export function PersonasPage({ initialPersonas = [] }: PersonasPageProps) {
     openAddDialog,
     closeAddDialog,
     handlePersonaCreated,
+    editingPersona,
+    openEditDialog,
+    closeEditDialog,
+    handlePersonaUpdated,
     deletingPersona,
     setDeletingPersona,
     handlePersonaDeleted,
@@ -50,12 +55,18 @@ export function PersonasPage({ initialPersonas = [] }: PersonasPageProps) {
       <PersonasListCard
         personas={personas}
         onAddClick={openAddDialog}
+        onEditClick={openEditDialog}
         onDeleteClick={setDeletingPersona}
       />
       <AddPersonaDialog
         open={isAddOpen}
         onClose={closeAddDialog}
         onCreated={handlePersonaCreated}
+      />
+      <EditPersonaDialog
+        persona={editingPersona}
+        onClose={closeEditDialog}
+        onUpdated={handlePersonaUpdated}
       />
       <DeletePersonaDialog
         persona={deletingPersona}

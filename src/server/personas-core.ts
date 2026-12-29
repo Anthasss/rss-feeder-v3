@@ -29,16 +29,23 @@ export interface CreatePersonaInput {
   description: string
 }
 
+export interface UpdatePersonaInput {
+  id: number
+  description: string
+}
+
 export interface DeletePersonaInput {
   id: number
 }
 
 export interface PersonaRepository {
   listPersonas: () => Promise<Persona[]>
+  findPersonaById: (id: number) => Promise<Persona | null>
   findPersonaByDescriptionInsensitive: (
     description: string,
   ) => Promise<Persona | null>
   createPersona: (description: string) => Promise<Persona>
+  updatePersona: (id: number, description: string) => Promise<Persona | null>
   deletePersona: (id: number) => Promise<boolean>
 }
 
@@ -70,6 +77,14 @@ export function createDrizzlePersonaRepository(
     async listPersonas() {
       return db.select().from(personas).orderBy(asc(personas.id))
     },
+    async findPersonaById(id) {
+      const [row] = await db
+        .select()
+        .from(personas)
+        .where(eq(personas.id, id))
+        .limit(1)
+      return row ?? null
+    },
     async findPersonaByDescriptionInsensitive(description) {
       const [row] = await db
         .select()
@@ -85,6 +100,21 @@ export function createDrizzlePersonaRepository(
           .values({ description })
           .returning()
         return created
+      } catch (error) {
+        if (isUniqueViolation(error)) {
+          throw new DuplicatePersonaError(description)
+        }
+        throw error
+      }
+    },
+    async updatePersona(id, description) {
+      try {
+        const [updated] = await db
+          .update(personas)
+          .set({ description, updatedAt: new Date() })
+          .where(eq(personas.id, id))
+          .returning()
+        return updated ?? null
       } catch (error) {
         if (isUniqueViolation(error)) {
           throw new DuplicatePersonaError(description)
@@ -130,6 +160,39 @@ export async function createPersona(
   }
 
   return deps.repo.createPersona(trimmed)
+}
+
+/**
+ * Updates an existing Persona description after validating the id, trimming
+ * whitespace, checking length bounds, and enforcing case-insensitive uniqueness
+ * excluding the Persona being edited.
+ */
+export async function updatePersona(
+  input: UpdatePersonaInput,
+  deps: PersonaDeps,
+): Promise<Persona> {
+  const id = assertPositivePersonaId(input.id)
+  const errorMessage = validatePersonaDescription(input.description)
+  if (errorMessage) {
+    throw new PersonaValidationError(errorMessage)
+  }
+
+  const current = await deps.repo.findPersonaById(id)
+  if (!current) {
+    throw new PersonaNotFoundError(id)
+  }
+
+  const trimmed = input.description.trim()
+  const existing = await deps.repo.findPersonaByDescriptionInsensitive(trimmed)
+  if (existing && existing.id !== id) {
+    throw new DuplicatePersonaError(trimmed)
+  }
+
+  const updated = await deps.repo.updatePersona(id, trimmed)
+  if (!updated) {
+    throw new PersonaNotFoundError(id)
+  }
+  return updated
 }
 
 /**

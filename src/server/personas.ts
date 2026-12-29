@@ -6,8 +6,10 @@ import {
   createPersona,
   deletePersona,
   listPersonas,
+  updatePersona,
   type CreatePersonaInput,
   type DeletePersonaInput,
+  type UpdatePersonaInput,
 } from './personas-core'
 
 function assertPositivePersonaId(id: unknown): number {
@@ -35,6 +37,21 @@ export const createPersonaFn = createServerFn({ method: 'POST' })
   })
   .handler(async ({ data }) => {
     return createPersona(data, { repo: createDrizzlePersonaRepository() })
+  })
+
+export const updatePersonaFn = createServerFn({ method: 'POST' })
+  .middleware([authMiddleware])
+  .validator((data: UpdatePersonaInput) => {
+    if (!data || typeof data !== 'object' || typeof data.description !== 'string') {
+      throw new PersonaValidationError('Persona description must be a string.')
+    }
+    return {
+      id: assertPositivePersonaId(data.id),
+      description: data.description,
+    }
+  })
+  .handler(async ({ data }) => {
+    return updatePersona(data, { repo: createDrizzlePersonaRepository() })
   })
 
 export const deletePersonaFn = createServerFn({ method: 'POST' })

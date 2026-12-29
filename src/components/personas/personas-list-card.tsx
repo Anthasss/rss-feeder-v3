@@ -1,4 +1,4 @@
-import { Plus, Trash2 } from 'lucide-react'
+import { Pencil, Plus, Trash2 } from 'lucide-react'
 import { Button } from '@/components/ui/button'
 import {
   Card,
@@ -13,6 +13,7 @@ import { formatGmt8Timestamp } from '@/lib/date-time'
 interface PersonasListCardProps {
   personas: Persona[]
   onAddClick: () => void
+  onEditClick: (persona: Persona) => void
   onDeleteClick: (persona: Persona) => void
 }
 
@@ -23,6 +24,7 @@ interface PersonasListCardProps {
 export function PersonasListCard({
   personas,
   onAddClick,
+  onEditClick,
   onDeleteClick,
 }: PersonasListCardProps) {
   return (
@@ -65,7 +67,9 @@ export function PersonasListCard({
                   <th className="px-4 py-3 font-medium whitespace-nowrap">
                     Updated
                   </th>
-                  <th className="px-4 py-3 text-right font-medium">Actions</th>
+                  <th className="px-4 py-3 text-right font-medium whitespace-nowrap">
+                    Actions
+                  </th>
                 </tr>
               </thead>
               <tbody className="divide-y divide-border">
@@ -85,6 +89,16 @@ export function PersonasListCard({
                     </td>
                     <td className="px-4 py-3 text-right align-top">
                       <div className="flex flex-wrap items-center justify-end gap-1.5">
+                        <Button
+                          type="button"
+                          variant="outline"
+                          size="sm"
+                          aria-label={`Edit ${persona.description}`}
+                          onClick={() => onEditClick(persona)}
+                        >
+                          <Pencil className="h-3.5 w-3.5" />
+                          Edit
+                        </Button>
                         <Button
                           type="button"
                           variant="outline"

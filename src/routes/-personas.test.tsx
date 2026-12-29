@@ -12,6 +12,7 @@ import type { Persona } from '@/db/schema'
 
 const mockListPersonasFn = vi.fn()
 const mockCreatePersonaFn = vi.fn()
+const mockUpdatePersonaFn = vi.fn()
 const mockDeletePersonaFn = vi.fn()
 const mockShowErrorToast = vi.fn()
 
@@ -27,6 +28,7 @@ vi.mock('@tanstack/react-router', () => ({
 vi.mock('@/server/personas', () => ({
   listPersonasFn: () => mockListPersonasFn(),
   createPersonaFn: (args: unknown) => mockCreatePersonaFn(args),
+  updatePersonaFn: (args: unknown) => mockUpdatePersonaFn(args),
   deletePersonaFn: (args: unknown) => mockDeletePersonaFn(args),
 }))
 
@@ -46,6 +48,7 @@ describe('PersonasPage', () => {
   beforeEach(() => {
     mockListPersonasFn.mockReset()
     mockCreatePersonaFn.mockReset()
+    mockUpdatePersonaFn.mockReset()
     mockDeletePersonaFn.mockReset()
     mockShowErrorToast.mockReset()
   })
@@ -463,6 +466,235 @@ describe('PersonasPage', () => {
       within(screen.getByRole('table')).getByText(
         'guru sekolah dasar yang ramah',
       ),
+    ).toBeInTheDocument()
+  })
+
+  it('opens the Edit Persona dialog pre-filled, saves changes, closes the dialog, and updates the row immediately', async () => {
+    const initial = [
+      makePersona({
+        id: 1,
+        description: 'mahasiswa yang santai, pakai bahasa sehari-hari',
+      }),
+      makePersona({
+        id: 2,
+        description: 'ibu rumah tangga yang bicara apa adanya',
+      }),
+    ]
+    const updated = makePersona({
+      id: 1,
+      description: 'mahasiswa tingkat akhir yang santai',
+      updatedAt: new Date('2026-03-06T00:00:00.000Z'),
+    })
+    mockUpdatePersonaFn.mockResolvedValue(updated)
+
+    render(<PersonasPage initialPersonas={initial} />)
+
+    const rows = screen.getAllByRole('row').slice(1)
+    fireEvent.click(within(rows[0]!).getByRole('button', { name: /edit/i }))
+
+    const dialog = screen.getByRole('dialog', { name: /edit persona/i })
+    const input = within(dialog).getByLabelText(/description/i)
+    expect(input).toHaveValue(
+      'mahasiswa yang santai, pakai bahasa sehari-hari',
+    )
+
+    fireEvent.change(input, {
+      target: { value: '  mahasiswa tingkat akhir yang santai  ' },
+    })
+    fireEvent.click(within(dialog).getByRole('button', { name: /save changes/i }))
+
+    await waitFor(() => {
+      expect(mockUpdatePersonaFn).toHaveBeenCalledWith({
+        data: {
+          id: 1,
+          description: 'mahasiswa tingkat akhir yang santai',
+        },
+      })
+    })
+
+    await waitFor(() => {
+      expect(
+        screen.queryByRole('dialog', { name: /edit persona/i }),
+      ).not.toBeInTheDocument()
+    })
+
+    const updatedRows = screen.getAllByRole('row').slice(1)
+    expect(
+      within(updatedRows[0]!).getByText('mahasiswa tingkat akhir yang santai'),
+    ).toBeInTheDocument()
+    expect(
+      within(updatedRows[0]!).getByText('2026-03-06 08:00 GMT+8'),
+    ).toBeInTheDocument()
+    expect(
+      within(updatedRows[1]!).getByText(
+        'ibu rumah tangga yang bicara apa adanya',
+      ),
+    ).toBeInTheDocument()
+  })
+
+  it('shows validation errors and keeps the Edit Persona dialog open for blank or over-length input', () => {
+    render(<PersonasPage initialPersonas={[makePersona({ id: 1 })]} />)
+
+    fireEvent.click(screen.getByRole('button', { name: /edit/i }))
+    const dialog = screen.getByRole('dialog', { name: /edit persona/i })
+    const input = within(dialog).getByLabelText(/description/i)
+    const submitBtn = within(dialog).getByRole('button', {
+      name: /save changes/i,
+    })
+
+    fireEvent.change(input, { target: { value: '   ' } })
+    fireEvent.click(submitBtn)
+
+    expect(mockUpdatePersonaFn).not.toHaveBeenCalled()
+    expect(mockShowErrorToast).toHaveBeenCalledWith(
+      'Persona description is required.',
+      expect.anything(),
+    )
+    expect(
+      screen.getByRole('dialog', { name: /edit persona/i }),
+    ).toBeInTheDocument()
+
+    fireEvent.change(input, { target: { value: 'a'.repeat(501) } })
+    fireEvent.click(submitBtn)
+
+    expect(mockUpdatePersonaFn).not.toHaveBeenCalled()
+    expect(mockShowErrorToast).toHaveBeenCalledWith(
+      'Persona description must be at most 500 characters.',
+      expect.anything(),
+    )
+    expect(
+      screen.getByRole('dialog', { name: /edit persona/i }),
+    ).toBeInTheDocument()
+  })
+
+  it('surfaces duplicate, not-found, and server errors and keeps the Edit Persona dialog open', async () => {
+    mockUpdatePersonaFn
+      .mockRejectedValueOnce(
+        new Error('A Persona with description "ibu rumah tangga" already exists.'),
+      )
+      .mockRejectedValueOnce(new Error('Persona 1 was not found.'))
+      .mockRejectedValueOnce(new Error('Database unavailable.'))
+
+    render(<PersonasPage initialPersonas={[makePersona({ id: 1 })]} />)
+
+    fireEvent.click(screen.getByRole('button', { name: /edit/i }))
+    const dialog = screen.getByRole('dialog', { name: /edit persona/i })
+    const input = within(dialog).getByLabelText(/description/i)
+    const submitBtn = within(dialog).getByRole('button', {
+      name: /save changes/i,
+    })
+
+    fireEvent.change(input, { target: { value: 'ibu rumah tangga' } })
+    fireEvent.click(submitBtn)
+
+    await waitFor(() => {
+      expect(mockShowErrorToast).toHaveBeenCalledWith(
+        'A Persona with description "ibu rumah tangga" already exists.',
+        expect.anything(),
+      )
+    })
+    expect(
+      screen.getByRole('dialog', { name: /edit persona/i }),
+    ).toBeInTheDocument()
+
+    fireEvent.click(submitBtn)
+
+    await waitFor(() => {
+      expect(mockShowErrorToast).toHaveBeenCalledWith(
+        'Persona 1 was not found.',
+        expect.anything(),
+      )
+    })
+    expect(
+      screen.getByRole('dialog', { name: /edit persona/i }),
+    ).toBeInTheDocument()
+
+    fireEvent.click(submitBtn)
+
+    await waitFor(() => {
+      expect(mockShowErrorToast).toHaveBeenCalledWith(
+        'Database unavailable.',
+        expect.anything(),
+      )
+    })
+    expect(
+      screen.getByRole('dialog', { name: /edit persona/i }),
+    ).toBeInTheDocument()
+  })
+
+  it('closes Edit Persona dialog on Cancel and Escape without changes', () => {
+    render(<PersonasPage initialPersonas={[makePersona({ id: 1 })]} />)
+
+    fireEvent.click(screen.getByRole('button', { name: /edit/i }))
+    let dialog = screen.getByRole('dialog', { name: /edit persona/i })
+    fireEvent.change(within(dialog).getByLabelText(/description/i), {
+      target: { value: 'edited text that should be discarded' },
+    })
+    fireEvent.click(within(dialog).getByRole('button', { name: /cancel/i }))
+    expect(
+      screen.queryByRole('dialog', { name: /edit persona/i }),
+    ).not.toBeInTheDocument()
+
+    fireEvent.click(screen.getByRole('button', { name: /edit/i }))
+    dialog = screen.getByRole('dialog', { name: /edit persona/i })
+    expect(within(dialog).getByLabelText(/description/i)).toHaveValue(
+      'mahasiswa yang santai, pakai bahasa sehari-hari',
+    )
+    fireEvent.keyDown(window, { key: 'Escape' })
+    expect(
+      screen.queryByRole('dialog', { name: /edit persona/i }),
+    ).not.toBeInTheDocument()
+    expect(mockUpdatePersonaFn).not.toHaveBeenCalled()
+  })
+
+  it('blocks Edit Persona dialog dismissal while update submission is in flight', async () => {
+    let resolveUpdate!: (persona: Persona) => void
+    mockUpdatePersonaFn.mockImplementation(
+      () =>
+        new Promise<Persona>((resolve) => {
+          resolveUpdate = resolve
+        }),
+    )
+
+    render(<PersonasPage initialPersonas={[makePersona({ id: 1 })]} />)
+
+    fireEvent.click(screen.getByRole('button', { name: /edit/i }))
+    const dialog = screen.getByRole('dialog', { name: /edit persona/i })
+    fireEvent.change(within(dialog).getByLabelText(/description/i), {
+      target: { value: 'penulis artikel opini yang tajam' },
+    })
+    fireEvent.click(within(dialog).getByRole('button', { name: /save changes/i }))
+
+    await waitFor(() => {
+      expect(mockUpdatePersonaFn).toHaveBeenCalledTimes(1)
+    })
+
+    const cancelBtn = within(dialog).getByRole('button', { name: /cancel/i })
+    expect(cancelBtn).toBeDisabled()
+    fireEvent.click(cancelBtn)
+    fireEvent.keyDown(window, { key: 'Escape' })
+    if (dialog.parentElement) {
+      fireEvent.click(dialog.parentElement)
+    }
+
+    expect(
+      screen.getByRole('dialog', { name: /edit persona/i }),
+    ).toBeInTheDocument()
+
+    resolveUpdate(
+      makePersona({
+        id: 1,
+        description: 'penulis artikel opini yang tajam',
+      }),
+    )
+
+    await waitFor(() => {
+      expect(
+        screen.queryByRole('dialog', { name: /edit persona/i }),
+      ).not.toBeInTheDocument()
+    })
+    expect(
+      await screen.findByText('penulis artikel opini yang tajam'),
     ).toBeInTheDocument()
   })
 })
