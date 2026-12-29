@@ -907,6 +907,41 @@ describe('cron-core', () => {
     expect(articles.find((a) => a.id === 1)?.saranStatus).toBe('completed')
   })
 
+  it('logs the actionable empty-catalog message when cron Saran generation fails validation', async () => {
+    const articleText =
+      'Warga desa mengeluhkan jalan rusak parah sejak enam bulan terakhir sehingga menghambat aktivitas ekonomi dan akses sekolah anak-anak setiap hari.'
+    const pendingArticle = makeArticle({
+      id: 1,
+      externalId: 'no-personas-1',
+      contentText: articleText,
+      saranStatus: 'pending',
+    })
+    const { repo, articles } = createInMemoryCronRepo([], [pendingArticle], [])
+    const generateSaran = vi.fn<GenerateSaranFn>()
+    const warnSpy = vi.spyOn(console, 'warn').mockImplementation(() => {})
+
+    try {
+      const summary = await runCronFetch({ repo, generateSaran })
+
+      expect(summary.saran).toEqual({
+        attemptedCount: 1,
+        completedCount: 0,
+        noProblemCount: 0,
+        errorCount: 1,
+        generatedSaranCount: 0,
+        stoppedReason: 'completed',
+      })
+      expect(generateSaran).not.toHaveBeenCalled()
+      expect(articles[0]?.saranStatus).toBe('pending')
+      expect(warnSpy).toHaveBeenCalledWith(
+        '[cron] Saran generation failed:',
+        'No Personas are configured. Add at least one Persona on /personas before generating Saran.',
+      )
+    } finally {
+      warnSpy.mockRestore()
+    }
+  })
+
   it('skips Saran generation when saranBatchLimit is 0 and returns stoppedReason completed', async () => {
     const pendingArticle = makeArticle({
       id: 1,

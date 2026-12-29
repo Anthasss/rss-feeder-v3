@@ -53,11 +53,22 @@ interface PersonaDeps {
   repo: PersonaRepository
 }
 
-function assertPositivePersonaId(id: number): number {
+export function assertPositivePersonaId(id: unknown): number {
   if (typeof id !== 'number' || !Number.isInteger(id) || id <= 0) {
     throw new PersonaValidationError('Persona id must be a positive integer.')
   }
   return id
+}
+
+export function assertPersonaDescriptionPayload(data: unknown): string {
+  if (
+    !data ||
+    typeof data !== 'object' ||
+    typeof (data as { description?: unknown }).description !== 'string'
+  ) {
+    throw new PersonaValidationError('Persona description must be a string.')
+  }
+  return (data as { description: string }).description
 }
 
 function isUniqueViolation(error: unknown): boolean {

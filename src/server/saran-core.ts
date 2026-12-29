@@ -40,6 +40,9 @@ export type { ManualSaranRecord } from './manual-saran-core'
 
 export { isRateLimitError, isServiceUnavailableError }
 
+const EMPTY_PERSONA_CATALOG_MESSAGE =
+  'No Personas are configured. Add at least one Persona on /personas before generating Saran.'
+
 const DEFAULT_GEMINI_MODEL = 'gemini-3.5-flash-lite'
 const MIN_SARAN_PER_ARTICLE = 1
 const MAX_SARAN_PER_ARTICLE = 10
@@ -628,9 +631,18 @@ async function handleSaranGenerationError(
   throw error
 }
 
+function assertNonEmptyPersonaCatalog(
+  catalogPersonas: readonly string[],
+): void {
+  if (catalogPersonas.length === 0) {
+    throw new SaranValidationError(EMPTY_PERSONA_CATALOG_MESSAGE)
+  }
+}
+
 async function invokeSaranGenerator(
   article: Article,
   articleText: string,
+  catalogPersonas: readonly string[],
   deps: GenerateSaranDeps,
   now: () => Date,
 ): Promise<{
@@ -638,12 +650,7 @@ async function invokeSaranGenerator(
   n: number
   personas: string[]
 }> {
-  const catalogPersonas = await deps.repo.listPersonas()
-  if (catalogPersonas.length === 0) {
-    throw new SaranValidationError(
-      'No Personas are configured. Add at least one Persona on /personas before generating Saran.',
-    )
-  }
+  assertNonEmptyPersonaCatalog(catalogPersonas)
 
   const generateSaran = deps.generateSaran ?? createGeminiSaranGenerator()
   const seedKey = article.url ?? `article:${article.id}`
@@ -729,8 +736,17 @@ export async function generateSaranForArticle(
     input.retry,
     deps.repo,
   )
+  // Fail fast before scraping so an empty catalog never marks the Article errored.
+  const catalogPersonas = await deps.repo.listPersonas()
+  assertNonEmptyPersonaCatalog(catalogPersonas)
   const articleText = await extractArticleTextOrFail(article, deps, now)
-  const generation = await invokeSaranGenerator(article, articleText, deps, now)
+  const generation = await invokeSaranGenerator(
+    article,
+    articleText,
+    catalogPersonas,
+    deps,
+    now,
+  )
   return persistValidatedSaran(article, articleText, generation, deps.repo, now)
 }
 

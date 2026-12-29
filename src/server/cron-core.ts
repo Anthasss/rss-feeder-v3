@@ -15,6 +15,7 @@ import {
   isServiceUnavailableError,
   SaranRateLimitError,
   SaranServiceUnavailableError,
+  SaranValidationError,
   type GenerateSaranFn,
   type SaranRepository,
 } from './saran-core'
@@ -145,6 +146,9 @@ async function processCronSaranArticle(
       isServiceUnavailableError(error)
     ) {
       return 'continue'
+    }
+    if (error instanceof SaranValidationError) {
+      console.warn('[cron] Saran generation failed:', error.message)
     }
     summary.errorCount++
     return 'continue'

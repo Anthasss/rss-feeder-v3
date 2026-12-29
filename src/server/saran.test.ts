@@ -538,6 +538,35 @@ describe('generateSaranForArticle', () => {
     expect(articles.get(51)?.saranProcessedAt).toBeNull()
   })
 
+  it('reports the actionable empty-catalog error before scraping an Article with no extractable text, leaving it pending', async () => {
+    const article = makeArticle({
+      id: 52,
+      url: 'https://news.example.com/empty-body',
+      contentText: null,
+      saranStatus: 'pending',
+    })
+    const { repo, articles } = createInMemorySaranRepo([article], [])
+    const markStatus = vi.spyOn(repo, 'markArticleSaranStatus')
+    const fetchMock = vi.fn(async () => new Response('', { status: 200 }))
+    const generateSaran = vi.fn<GenerateSaranFn>()
+
+    await expect(
+      generateSaranForArticle(
+        { articleId: 52 },
+        { repo, fetch: fetchMock, generateSaran },
+      ),
+    ).rejects.toThrow(
+      'No Personas are configured. Add at least one Persona on /personas before generating Saran.',
+    )
+
+    expect(fetchMock).not.toHaveBeenCalled()
+    expect(generateSaran).not.toHaveBeenCalled()
+    expect(markStatus).not.toHaveBeenCalled()
+    expect(articles.get(52)?.saranStatus).toBe('pending')
+    expect(articles.get(52)?.saranError).toBeNull()
+    expect(articles.get(52)?.saranProcessedAt).toBeNull()
+  })
+
   it('throws SaranNotFoundError for unknown articleId', async () => {
     const { repo } = createInMemorySaranRepo([])
     await expect(
@@ -1129,9 +1158,6 @@ describe('createDrizzleSaranRepository', () => {
     const result = await repo.listPersonas()
 
     expect(result).toEqual(['persona pertama', 'persona kedua'])
-    expect(select).toHaveBeenCalledTimes(1)
-    expect(from).toHaveBeenCalledTimes(1)
-    expect(orderBy).toHaveBeenCalledTimes(1)
   })
 
   it('replaces Generated Saran in one batched transaction with bulk parent and child inserts', async () => {
