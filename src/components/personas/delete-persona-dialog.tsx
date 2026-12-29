@@ -3,6 +3,7 @@ import { showErrorToast } from '@/components/error-toast'
 import { Button } from '@/components/ui/button'
 import { DialogShell } from '@/components/ui/dialog-shell'
 import type { Persona } from '@/db/schema'
+import { useDialogEscape } from '@/hooks/use-dialog-escape'
 import { getErrorMessage } from '@/lib/error'
 import { deletePersonaFn } from '@/server/personas'
 
@@ -28,16 +29,7 @@ export function DeletePersonaDialog({
     onClose()
   }, [isDeleting, onClose])
 
-  React.useEffect(() => {
-    if (!persona) return
-    function handleKeyDown(event: KeyboardEvent) {
-      if (event.key === 'Escape' && !isDeleting) {
-        onClose()
-      }
-    }
-    window.addEventListener('keydown', handleKeyDown)
-    return () => window.removeEventListener('keydown', handleKeyDown)
-  }, [persona, isDeleting, onClose])
+  useDialogEscape(persona !== null, isDeleting, handleClose)
 
   async function handleConfirmDelete() {
     if (!persona) return

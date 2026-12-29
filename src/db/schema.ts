@@ -512,7 +512,6 @@ export type NewGeneratedSaran = typeof generatedSaran.$inferInsert
 export type SaranStatus = (typeof saranStatusEnum.enumValues)[number]
 
 export type Persona = typeof personas.$inferSelect
-export type NewPersona = typeof personas.$inferInsert
 
 export type TopicRun = typeof topicRuns.$inferSelect
 export type NewTopicRun = typeof topicRuns.$inferInsert

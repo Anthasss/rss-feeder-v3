@@ -47,7 +47,6 @@ export function usePersonasPage(initialPersonas: Persona[]) {
 
   return {
     personas,
-    setPersonas,
     isAddOpen,
     openAddDialog,
     closeAddDialog,
