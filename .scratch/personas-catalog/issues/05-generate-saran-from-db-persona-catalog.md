@@ -4,14 +4,14 @@
 
 **Blocked by:** 01: View the seeded Persona catalog on /personas
 
-**Status:** ready-for-agent
+**Status:** done
 
-- [ ] The hardcoded runtime persona list is retired; generation reads Persona descriptions from the database in stable ascending-id order.
-- [ ] The URL-seeded PRNG still selects 1–10 distinct Personas deterministically for a fixed catalog state; `n` is capped to `min(plannedN, catalog size)`.
-- [ ] Exact selected Persona descriptions are passed into the Gemini generator input; prompt builder, quote verification, deduplication, and Generated Saran persistence are unchanged.
-- [ ] An empty Persona catalog fails fast with a clear validation error and leaves the Article's `saran_status` untouched (pending/retryable).
-- [ ] Single-article, batch, and cron generation paths all receive the DB-backed repository method without behavior regressions.
-- [ ] Existing Generated Saran persona text and the `/saran` Persona filter remain snapshot-based.
-- [ ] Gemini Saran spec documentation reflects DB-backed personas, catalog-dependent determinism, `n` capping, and empty-catalog behavior.
-- [ ] Saran core and cron test repositories are updated; core tests cover DB loading, capping, empty-catalog failure, and exact generator payload.
-- [ ] `pnpm test` and `pnpm typecheck` pass.
+- [x] The hardcoded runtime persona list is retired; generation reads Persona descriptions from the database in stable ascending-id order.
+- [x] The URL-seeded PRNG still selects 1–10 distinct Personas deterministically for a fixed catalog state; `n` is capped to `min(plannedN, catalog size)`.
+- [x] Exact selected Persona descriptions are passed into the Gemini generator input; prompt builder, quote verification, deduplication, and Generated Saran persistence are unchanged.
+- [x] An empty Persona catalog fails fast with a clear validation error and leaves the Article's `saran_status` untouched (pending/retryable).
+- [x] Single-article, batch, and cron generation paths all receive the DB-backed repository method without behavior regressions.
+- [x] Existing Generated Saran persona text and the `/saran` Persona filter remain snapshot-based.
+- [x] Gemini Saran spec documentation reflects DB-backed personas, catalog-dependent determinism, `n` capping, and empty-catalog behavior.
+- [x] Saran core and cron test repositories are updated; core tests cover DB loading, capping, empty-catalog failure, and exact generator payload.
+- [x] `pnpm test` and `pnpm typecheck` pass.

@@ -57,6 +57,11 @@ function makeArticle(overrides: Partial<Article> = {}): Article {
 function createInMemoryCronRepo(
   initialFeeds: Feed[] = [],
   initialArticles: Article[] = [],
+  initialPersonas: string[] = [
+    'mahasiswa santai',
+    'ibu rumah tangga',
+    'pedagang kecil',
+  ],
 ): {
   repo: CronRepository
   feeds: Map<number, Feed>
@@ -66,6 +71,7 @@ function createInMemoryCronRepo(
 } {
   const feeds = new Map<number, Feed>(initialFeeds.map((f) => [f.id, { ...f }]))
   const articles: Article[] = initialArticles.map((a) => ({ ...a }))
+  const personas = [...initialPersonas]
   const fetchRuns: FetchRun[] = []
   const saranRows: SaranItemDto[] = []
   let nextArticleId =
@@ -74,6 +80,9 @@ function createInMemoryCronRepo(
   let nextSaranId = 1
 
   const repo: CronRepository = {
+    async listPersonas() {
+      return [...personas]
+    },
     async listActiveFeeds() {
       return [...feeds.values()]
         .filter((f) => f.isActive)
