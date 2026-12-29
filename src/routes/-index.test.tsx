@@ -764,12 +764,14 @@ describe('DashboardPage', () => {
           notebook: 'Pemodelan_Topik_Saran_v2_Basa_DB.ipynb',
           notebookUrl: 'https://colab.research.google.com/drive/topic-v2',
           createdAt: new Date('2026-03-15T02:30:00.000Z'),
+          saranCount: 245,
         },
         similarity: {
           id: 34,
           notebook: 'Pemetaan_Author_Topic_v10_qwen.ipynb',
           notebookUrl: 'https://colab.research.google.com/drive/similarity-v10',
           createdAt: new Date('2026-03-16T00:15:00.000Z'),
+          topicRunId: 12,
         },
       },
     })
@@ -857,12 +859,14 @@ describe('DashboardPage', () => {
           notebook: '',
           notebookUrl: '',
           createdAt: new Date('2026-03-20T09:05:00.000Z'),
+          saranCount: 245,
         },
         similarity: {
           id: 18,
           notebook: '',
           notebookUrl: '',
           createdAt: new Date('2026-03-21T01:10:00.000Z'),
+          topicRunId: 8,
         },
       },
     })
@@ -920,6 +924,7 @@ describe('DashboardPage', () => {
           notebook: 'Pemodelan_Topik_Saran_v2_Basa_DB.ipynb',
           notebookUrl: '',
           createdAt: new Date('2026-03-15T02:30:00.000Z'),
+          saranCount: 245,
         },
         similarity: null,
       },
@@ -952,12 +957,14 @@ describe('DashboardPage', () => {
           notebook: 'old.ipynb',
           notebookUrl: '',
           createdAt: new Date('2026-02-15T02:30:00.000Z'), // 35 GMT+8 days ago
+          saranCount: 245,
         },
         similarity: {
           id: 4,
           notebook: 'fresh.ipynb',
           notebookUrl: '',
           createdAt: new Date('2026-03-21T16:00:00.000Z'), // 2026-03-22 00:00 GMT+8
+          topicRunId: 3,
         },
       },
     })

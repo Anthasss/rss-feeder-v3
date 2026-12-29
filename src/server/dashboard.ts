@@ -8,6 +8,8 @@ import {
   type FeedLatestFetchRun,
   type LastUsedNotebooks,
   type LatestRunNotebook,
+  type LatestSimilarityRunNotebook,
+  type LatestTopicRunNotebook,
 } from './dashboard-core'
 
 export type {
@@ -16,6 +18,8 @@ export type {
   FeedLatestFetchRun,
   LastUsedNotebooks,
   LatestRunNotebook,
+  LatestSimilarityRunNotebook,
+  LatestTopicRunNotebook,
 }
 
 export const getDashboardDataFn = createServerFn({ method: 'GET' })

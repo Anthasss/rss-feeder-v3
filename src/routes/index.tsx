@@ -72,7 +72,10 @@ export function DashboardPage({ initialData }: DashboardPageProps) {
           onFetchFeed={(feed) => void handleFetchSingle(feed)}
           recentFetchRuns={data.recentFetchRuns}
         />
-        <LastUsedNotebooksCard lastUsedNotebooks={data.lastUsedNotebooks} />
+        <LastUsedNotebooksCard
+          lastUsedNotebooks={data.lastUsedNotebooks}
+          saran={data.metrics.saran}
+        />
       </div>
     </div>
   )

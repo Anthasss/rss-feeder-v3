@@ -90,3 +90,35 @@ A good test asserts externally visible behavior through a public seam — what d
 - Both `topic_runs` and `similarity_runs` already have `created_at` indexes, and both core modules already use `orderBy(desc(createdAt), desc(id))` for newest-first selection, so the dashboard queries follow the existing convention.
 - `docs/SPEC-DASHBOARD-SCROLL-AND-FETCH-TOAST.md` describes an older two-column Quick-Fetch + Recent Fetch Runs layout; it is historical context and does not describe the current single-card layout.
 - No ADR is proposed; **Notebook** and **Similarity Run** glossary definitions are the only documentation additions.
+
+## Follow-up: Stale Analysis Notification Bells
+
+### Problem Statement
+
+The Dashboard's **Last Used Notebooks** card shows the newest **Topic Run** and **Similarity Run**, but gives no signal when the underlying **Saran** dataset has grown since the newest **Topic Run**, or when the newest **Similarity Run** was produced from an older **Topic Run** than the current latest one.
+
+### Solution
+
+Each of the two panels gets a status-only notification bell at its top-right when its own condition holds:
+
+- **Topics**: `metrics.saran.generated + metrics.saran.manual > topic.saranCount` (strictly higher; equal shows no bell).
+- **Similarity**: `topic !== null && similarity !== null && similarity.topicRunId !== topic.id`.
+
+An empty panel never shows a bell. Both bells are independent and can appear at the same time.
+
+The bell is a small `Bell` icon in the panel's existing foreground color (`text-background`), placed at the top-right with `z-10` above the panel's full-area notebook-URL link overlay. Hovering or keyboard-focusing the bell itself reveals an explanatory tooltip (not hovering the rest of the panel); clicks on the bell are forwarded to that link overlay so they still open the notebook URL. The bell exposes an accessible label (`role="img"` + `aria-label`) with concrete figures:
+
+- Topics: `New Saran since Topic Run #<id>: <current> recorded vs <runSaranCount> used`
+- Similarity: `Similarity Run #<id> uses Topic Run #<topicRunId>; latest is Topic Run #<latestId>`
+
+### Data Contract
+
+`LatestRunNotebook` stays the shared base (`id`, `notebook`, `notebookUrl`, `createdAt`); `LatestTopicRunNotebook` adds `saranCount`, and `LatestSimilarityRunNotebook` adds `topicRunId`. Both newest-run queries stay narrow at five columns each (`created_at DESC, id DESC LIMIT 1`, reusing existing `created_at` indexes) inside the single `Promise.all` round-trip. `LastUsedNotebooksCard` receives `saran` from `metrics.saran` and derives both bell conditions; there are no extra payload flags, no schema or migration changes, no new dependencies, and no changes to `GLOSSARY.md` (the bell is a derived UI indicator over existing canonical terms).
+
+### Manual Saran Caveat (deliberate)
+
+"Current saran count" is **all Saran** (`generated + manual`), while `Pemodelan_Topik_Saran_v2_Basa_DB.ipynb` defaults to `INCLUDE_MANUAL = False` and `INNER JOIN generated_saran`, so `topic_runs.saran_count` reflects non-empty **Generated Saran** only. Adding only **Manual Saran** can therefore raise the Topics bell even though re-running the current notebook would produce the same count. This divergence is accepted intentionally; neither the count definition nor the notebook is changed.
+
+### Testing Decision (follow-up)
+
+No new or updated tests for this follow-up, as requested. Existing `DashboardData` fixtures in `src/routes/-index.test.tsx` were updated only with the two new required fields so `pnpm typecheck` remains clean.

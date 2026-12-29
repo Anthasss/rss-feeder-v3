@@ -52,9 +52,17 @@ export interface LatestRunNotebook {
   createdAt: Date
 }
 
+export interface LatestTopicRunNotebook extends LatestRunNotebook {
+  saranCount: number
+}
+
+export interface LatestSimilarityRunNotebook extends LatestRunNotebook {
+  topicRunId: number
+}
+
 export interface LastUsedNotebooks {
-  topic: LatestRunNotebook | null
-  similarity: LatestRunNotebook | null
+  topic: LatestTopicRunNotebook | null
+  similarity: LatestSimilarityRunNotebook | null
 }
 
 export interface DashboardData {
@@ -75,30 +83,13 @@ export interface DashboardRepository {
   getSaranCounts: () => Promise<{ generated: number; manual: number }>
   listFeeds: () => Promise<DashboardFeedItem[]>
   listRecentFetchRuns: (limit: number) => Promise<FetchRunHistoryItem[]>
-  getLatestTopicRunNotebook: () => Promise<LatestRunNotebook | null>
-  getLatestSimilarityRunNotebook: () => Promise<LatestRunNotebook | null>
+  getLatestTopicRunNotebook: () => Promise<LatestTopicRunNotebook | null>
+  getLatestSimilarityRunNotebook: () => Promise<LatestSimilarityRunNotebook | null>
 }
 
 interface DashboardDeps {
   repo: DashboardRepository
   recentLimit?: number
-}
-
-async function selectLatestRunNotebook(
-  db: ReturnType<typeof getDb>,
-  table: typeof topicRuns | typeof similarityRuns,
-): Promise<LatestRunNotebook | null> {
-  const [run] = await db
-    .select({
-      id: table.id,
-      notebook: table.notebook,
-      notebookUrl: table.notebookUrl,
-      createdAt: table.createdAt,
-    })
-    .from(table)
-    .orderBy(desc(table.createdAt), desc(table.id))
-    .limit(1)
-  return run ?? null
 }
 
 export function createDrizzleDashboardRepository(
@@ -219,11 +210,33 @@ export function createDrizzleDashboardRepository(
     },
 
     async getLatestTopicRunNotebook() {
-      return selectLatestRunNotebook(db, topicRuns)
+      const [run] = await db
+        .select({
+          id: topicRuns.id,
+          notebook: topicRuns.notebook,
+          notebookUrl: topicRuns.notebookUrl,
+          createdAt: topicRuns.createdAt,
+          saranCount: topicRuns.saranCount,
+        })
+        .from(topicRuns)
+        .orderBy(desc(topicRuns.createdAt), desc(topicRuns.id))
+        .limit(1)
+      return run ?? null
     },
 
     async getLatestSimilarityRunNotebook() {
-      return selectLatestRunNotebook(db, similarityRuns)
+      const [run] = await db
+        .select({
+          id: similarityRuns.id,
+          notebook: similarityRuns.notebook,
+          notebookUrl: similarityRuns.notebookUrl,
+          createdAt: similarityRuns.createdAt,
+          topicRunId: similarityRuns.topicRunId,
+        })
+        .from(similarityRuns)
+        .orderBy(desc(similarityRuns.createdAt), desc(similarityRuns.id))
+        .limit(1)
+      return run ?? null
     },
   }
 }
