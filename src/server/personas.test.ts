@@ -2,8 +2,10 @@ import { describe, expect, it } from 'vitest'
 import type { Persona } from '@/db/schema'
 import {
   DuplicatePersonaError,
+  PersonaNotFoundError,
   PersonaValidationError,
   createPersona,
+  deletePersona,
   listPersonas,
   type PersonaRepository,
 } from './personas-core'
@@ -37,6 +39,9 @@ function createInMemoryPersonaRepo(initial: Persona[] = []): PersonaRepository {
       }
       store.set(created.id, created)
       return { ...created }
+    },
+    async deletePersona(id: number) {
+      return store.delete(id)
     },
   }
 }
@@ -124,11 +129,60 @@ describe('Persona catalog core', () => {
     ).rejects.toThrow(DuplicatePersonaError)
   })
 
-  it('sets HTTP-compatible statusCode on validation and duplicate errors', () => {
+  it('deletes an existing Persona and removes it from subsequent listings', async () => {
+    const repo = createInMemoryPersonaRepo([
+      makePersona(1, 'mahasiswa yang santai'),
+      makePersona(2, 'ibu rumah tangga yang bicara apa adanya'),
+    ])
+
+    const result = await deletePersona({ id: 1 }, { repo })
+
+    expect(result).toEqual({ ok: true, id: 1 })
+    expect(await listPersonas({ repo })).toEqual([
+      makePersona(2, 'ibu rumah tangga yang bicara apa adanya'),
+    ])
+  })
+
+  it('throws PersonaNotFoundError (404) when deleting a missing or stale Persona id', async () => {
+    const repo = createInMemoryPersonaRepo([
+      makePersona(1, 'mahasiswa yang santai'),
+    ])
+
+    await expect(deletePersona({ id: 99 }, { repo })).rejects.toMatchObject({
+      name: 'PersonaNotFoundError',
+      statusCode: 404,
+    })
+    await expect(deletePersona({ id: 99 }, { repo })).rejects.toBeInstanceOf(
+      PersonaNotFoundError,
+    )
+  })
+
+  it.each([0, -1, 1.5, Number.NaN, Number.POSITIVE_INFINITY])(
+    'throws PersonaValidationError (400) for invalid Persona id %s',
+    async (invalidId) => {
+      const repo = createInMemoryPersonaRepo([
+        makePersona(1, 'mahasiswa yang santai'),
+      ])
+
+      await expect(
+        deletePersona({ id: invalidId }, { repo }),
+      ).rejects.toBeInstanceOf(PersonaValidationError)
+      await expect(
+        deletePersona({ id: invalidId }, { repo }),
+      ).rejects.toMatchObject({
+        name: 'PersonaValidationError',
+        statusCode: 400,
+      })
+    },
+  )
+
+  it('sets HTTP-compatible statusCode on validation, duplicate, and not-found errors', () => {
     const validationErr = new PersonaValidationError('Invalid description.')
     const duplicateErr = new DuplicatePersonaError('mahasiswa yang santai')
+    const notFoundErr = new PersonaNotFoundError(99)
 
     expect(validationErr.statusCode).toBe(400)
     expect(duplicateErr.statusCode).toBe(409)
+    expect(notFoundErr.statusCode).toBe(404)
   })
 })

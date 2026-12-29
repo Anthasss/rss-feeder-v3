@@ -12,6 +12,7 @@ import type { Persona } from '@/db/schema'
 
 const mockListPersonasFn = vi.fn()
 const mockCreatePersonaFn = vi.fn()
+const mockDeletePersonaFn = vi.fn()
 const mockShowErrorToast = vi.fn()
 
 vi.mock('@/components/error-toast', () => ({
@@ -26,6 +27,7 @@ vi.mock('@tanstack/react-router', () => ({
 vi.mock('@/server/personas', () => ({
   listPersonasFn: () => mockListPersonasFn(),
   createPersonaFn: (args: unknown) => mockCreatePersonaFn(args),
+  deletePersonaFn: (args: unknown) => mockDeletePersonaFn(args),
 }))
 
 import { PersonasPage, Route } from './personas'
@@ -44,6 +46,7 @@ describe('PersonasPage', () => {
   beforeEach(() => {
     mockListPersonasFn.mockReset()
     mockCreatePersonaFn.mockReset()
+    mockDeletePersonaFn.mockReset()
     mockShowErrorToast.mockReset()
   })
 
@@ -290,6 +293,176 @@ describe('PersonasPage', () => {
     })
     expect(
       await screen.findByText('penulis artikel opini yang tajam'),
+    ).toBeInTheDocument()
+  })
+
+  it('opens a delete confirmation dialog with description and historical-data notice, and removes the row on confirm', async () => {
+    const persona = makePersona({
+      id: 42,
+      description: 'penulis artikel opini yang tegas dan ringkas',
+    })
+    mockDeletePersonaFn.mockResolvedValue({ ok: true, id: 42 })
+
+    render(<PersonasPage initialPersonas={[persona]} />)
+
+    fireEvent.click(
+      screen.getByRole('button', {
+        name: /delete penulis artikel opini yang tegas dan ringkas/i,
+      }),
+    )
+
+    const dialog = screen.getByRole('dialog', { name: /delete persona/i })
+    expect(dialog).toHaveTextContent(
+      'penulis artikel opini yang tegas dan ringkas',
+    )
+    expect(dialog).toHaveTextContent(/future saran generation/i)
+    expect(dialog).toHaveTextContent(/existing generated saran/i)
+    expect(dialog).toHaveTextContent(/unchanged/i)
+
+    fireEvent.click(
+      within(dialog).getByRole('button', { name: /delete persona/i }),
+    )
+
+    await waitFor(() => {
+      expect(mockDeletePersonaFn).toHaveBeenCalledWith({ data: { id: 42 } })
+    })
+
+    await waitFor(() => {
+      expect(
+        screen.queryByRole('dialog', { name: /delete persona/i }),
+      ).not.toBeInTheDocument()
+    })
+    expect(
+      screen.queryByText('penulis artikel opini yang tegas dan ringkas'),
+    ).not.toBeInTheDocument()
+    expect(
+      screen.getByText(/no personas in the catalog/i),
+    ).toBeInTheDocument()
+  })
+
+  it('closes the delete dialog on Cancel, Escape, and backdrop click without deleting', () => {
+    const persona = makePersona({
+      id: 7,
+      description: 'pengamat sosial yang kritis',
+    })
+
+    render(<PersonasPage initialPersonas={[persona]} />)
+
+    fireEvent.click(
+      screen.getByRole('button', {
+        name: /delete pengamat sosial yang kritis/i,
+      }),
+    )
+    let dialog = screen.getByRole('dialog', { name: /delete persona/i })
+    fireEvent.click(within(dialog).getByRole('button', { name: /cancel/i }))
+    expect(
+      screen.queryByRole('dialog', { name: /delete persona/i }),
+    ).not.toBeInTheDocument()
+
+    fireEvent.click(
+      screen.getByRole('button', {
+        name: /delete pengamat sosial yang kritis/i,
+      }),
+    )
+    fireEvent.keyDown(window, { key: 'Escape' })
+    expect(
+      screen.queryByRole('dialog', { name: /delete persona/i }),
+    ).not.toBeInTheDocument()
+
+    fireEvent.click(
+      screen.getByRole('button', {
+        name: /delete pengamat sosial yang kritis/i,
+      }),
+    )
+    dialog = screen.getByRole('dialog', { name: /delete persona/i })
+    fireEvent.click(dialog.parentElement as HTMLElement)
+    expect(
+      screen.queryByRole('dialog', { name: /delete persona/i }),
+    ).not.toBeInTheDocument()
+
+    expect(mockDeletePersonaFn).not.toHaveBeenCalled()
+    expect(screen.getByText('pengamat sosial yang kritis')).toBeInTheDocument()
+  })
+
+  it('blocks dismissal on Cancel, Escape, and backdrop click while deletion is in flight', async () => {
+    const persona = makePersona({
+      id: 9,
+      description: 'jurnalis warga yang lugas',
+    })
+    let resolveDelete!: (value: { ok: true; id: number }) => void
+    mockDeletePersonaFn.mockImplementation(
+      () =>
+        new Promise<{ ok: true; id: number }>((resolve) => {
+          resolveDelete = resolve
+        }),
+    )
+
+    render(<PersonasPage initialPersonas={[persona]} />)
+
+    fireEvent.click(
+      screen.getByRole('button', { name: /delete jurnalis warga yang lugas/i }),
+    )
+    const dialog = screen.getByRole('dialog', { name: /delete persona/i })
+    fireEvent.click(
+      within(dialog).getByRole('button', { name: /delete persona/i }),
+    )
+
+    expect(
+      within(dialog).getByRole('button', { name: /deleting/i }),
+    ).toBeDisabled()
+    expect(
+      within(dialog).getByRole('button', { name: /cancel/i }),
+    ).toBeDisabled()
+
+    fireEvent.keyDown(window, { key: 'Escape' })
+    fireEvent.click(dialog.parentElement as HTMLElement)
+    expect(
+      screen.getByRole('dialog', { name: /delete persona/i }),
+    ).toBeInTheDocument()
+
+    resolveDelete({ ok: true, id: 9 })
+
+    await waitFor(() => {
+      expect(
+        screen.queryByRole('dialog', { name: /delete persona/i }),
+      ).not.toBeInTheDocument()
+    })
+  })
+
+  it('keeps the delete dialog open and surfaces an error toast when deletion fails or Persona is not found', async () => {
+    const persona = makePersona({
+      id: 55,
+      description: 'guru sekolah dasar yang ramah',
+    })
+    mockDeletePersonaFn.mockRejectedValue(
+      new Error('Persona 55 was not found.'),
+    )
+
+    render(<PersonasPage initialPersonas={[persona]} />)
+
+    fireEvent.click(
+      screen.getByRole('button', {
+        name: /delete guru sekolah dasar yang ramah/i,
+      }),
+    )
+    const dialog = screen.getByRole('dialog', { name: /delete persona/i })
+    fireEvent.click(
+      within(dialog).getByRole('button', { name: /delete persona/i }),
+    )
+
+    await waitFor(() => {
+      expect(mockShowErrorToast).toHaveBeenCalledWith(
+        'Persona 55 was not found.',
+        expect.objectContaining({ id: 'delete-persona-error' }),
+      )
+    })
+    expect(
+      screen.getByRole('dialog', { name: /delete persona/i }),
+    ).toBeInTheDocument()
+    expect(
+      within(screen.getByRole('table')).getByText(
+        'guru sekolah dasar yang ramah',
+      ),
     ).toBeInTheDocument()
   })
 })

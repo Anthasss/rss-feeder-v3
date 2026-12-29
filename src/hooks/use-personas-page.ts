@@ -3,11 +3,14 @@ import type { Persona } from '@/db/schema'
 
 /**
  * Manages the Personas page local catalog state synced from the route loader
- * along with the Add Persona dialog state.
+ * along with the Add and Delete Persona dialog states.
  */
 export function usePersonasPage(initialPersonas: Persona[]) {
   const [personas, setPersonas] = React.useState<Persona[]>(initialPersonas)
   const [isAddOpen, setIsAddOpen] = React.useState(false)
+  const [deletingPersona, setDeletingPersona] = React.useState<Persona | null>(
+    null,
+  )
 
   React.useEffect(() => {
     setPersonas(initialPersonas)
@@ -22,6 +25,10 @@ export function usePersonasPage(initialPersonas: Persona[]) {
     )
   }, [])
 
+  const handlePersonaDeleted = React.useCallback((personaId: number) => {
+    setPersonas((prev) => prev.filter((persona) => persona.id !== personaId))
+  }, [])
+
   return {
     personas,
     setPersonas,
@@ -29,5 +36,8 @@ export function usePersonasPage(initialPersonas: Persona[]) {
     openAddDialog,
     closeAddDialog,
     handlePersonaCreated,
+    deletingPersona,
+    setDeletingPersona,
+    handlePersonaDeleted,
   }
 }

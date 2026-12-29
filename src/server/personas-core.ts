@@ -16,8 +16,21 @@ export class DuplicatePersonaError extends Error {
   }
 }
 
+export class PersonaNotFoundError extends Error {
+  readonly statusCode = 404
+
+  constructor(id: number) {
+    super(`Persona ${id} was not found.`)
+    this.name = 'PersonaNotFoundError'
+  }
+}
+
 export interface CreatePersonaInput {
   description: string
+}
+
+export interface DeletePersonaInput {
+  id: number
 }
 
 export interface PersonaRepository {
@@ -26,10 +39,18 @@ export interface PersonaRepository {
     description: string,
   ) => Promise<Persona | null>
   createPersona: (description: string) => Promise<Persona>
+  deletePersona: (id: number) => Promise<boolean>
 }
 
 interface PersonaDeps {
   repo: PersonaRepository
+}
+
+function assertPositivePersonaId(id: number): number {
+  if (typeof id !== 'number' || !Number.isInteger(id) || id <= 0) {
+    throw new PersonaValidationError('Persona id must be a positive integer.')
+  }
+  return id
 }
 
 function isUniqueViolation(error: unknown): boolean {
@@ -71,6 +92,13 @@ export function createDrizzlePersonaRepository(
         throw error
       }
     },
+    async deletePersona(id) {
+      const deleted = await db
+        .delete(personas)
+        .where(eq(personas.id, id))
+        .returning({ id: personas.id })
+      return deleted.length > 0
+    },
   }
 }
 
@@ -102,4 +130,20 @@ export async function createPersona(
   }
 
   return deps.repo.createPersona(trimmed)
+}
+
+/**
+ * Deletes a Persona from the catalog. Existing Generated Saran retain their
+ * recorded persona text snapshot unchanged.
+ */
+export async function deletePersona(
+  input: DeletePersonaInput,
+  deps: PersonaDeps,
+): Promise<{ ok: true; id: number }> {
+  const id = assertPositivePersonaId(input.id)
+  const deleted = await deps.repo.deletePersona(id)
+  if (!deleted) {
+    throw new PersonaNotFoundError(id)
+  }
+  return { ok: true, id }
 }
