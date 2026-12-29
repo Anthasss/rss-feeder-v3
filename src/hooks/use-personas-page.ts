@@ -6,13 +6,23 @@ import type { Persona } from '@/db/schema'
  */
 export function usePersonasPage(initialPersonas: Persona[]) {
   const [personas, setPersonas] = React.useState<Persona[]>(initialPersonas)
+  const [deletingPersona, setDeletingPersona] = React.useState<Persona | null>(
+    null,
+  )
 
   React.useEffect(() => {
     setPersonas(initialPersonas)
   }, [initialPersonas])
 
+  const handlePersonaDeleted = React.useCallback((personaId: number) => {
+    setPersonas((prev) => prev.filter((persona) => persona.id !== personaId))
+  }, [])
+
   return {
     personas,
     setPersonas,
+    deletingPersona,
+    setDeletingPersona,
+    handlePersonaDeleted,
   }
 }

@@ -1,3 +1,5 @@
+import { Trash2 } from 'lucide-react'
+import { Button } from '@/components/ui/button'
 import {
   Card,
   CardContent,
@@ -10,13 +12,17 @@ import { formatGmt8Timestamp } from '@/lib/date-time'
 
 interface PersonasListCardProps {
   personas: Persona[]
+  onDeleteClick: (persona: Persona) => void
 }
 
 /**
  * Displays the saved Persona catalog with each Indonesian style description
  * and its creation and last-updated timestamps.
  */
-export function PersonasListCard({ personas }: PersonasListCardProps) {
+export function PersonasListCard({
+  personas,
+  onDeleteClick,
+}: PersonasListCardProps) {
   return (
     <Card>
       <CardHeader>
@@ -44,6 +50,7 @@ export function PersonasListCard({ personas }: PersonasListCardProps) {
                   <th className="px-4 py-3 font-medium whitespace-nowrap">
                     Updated
                   </th>
+                  <th className="px-4 py-3 text-right font-medium">Actions</th>
                 </tr>
               </thead>
               <tbody className="divide-y divide-border">
@@ -60,6 +67,21 @@ export function PersonasListCard({ personas }: PersonasListCardProps) {
                     </td>
                     <td className="px-4 py-3 align-top font-mono text-xs text-muted-foreground whitespace-nowrap">
                       {formatGmt8Timestamp(persona.updatedAt)}
+                    </td>
+                    <td className="px-4 py-3 text-right align-top">
+                      <div className="flex flex-wrap items-center justify-end gap-1.5">
+                        <Button
+                          type="button"
+                          variant="outline"
+                          size="sm"
+                          aria-label={`Delete ${persona.description}`}
+                          className="hover:border-destructive hover:text-destructive"
+                          onClick={() => onDeleteClick(persona)}
+                        >
+                          <Trash2 className="h-3.5 w-3.5" />
+                          Delete
+                        </Button>
+                      </div>
                     </td>
                   </tr>
                 ))}

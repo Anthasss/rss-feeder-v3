@@ -2,6 +2,7 @@
 import { createFileRoute } from '@tanstack/react-router'
 
 // NOTE: Components
+import { DeletePersonaDialog } from '@/components/personas/delete-persona-dialog'
 import { PersonasListCard } from '@/components/personas/personas-list-card'
 
 // NOTE: Hooks
@@ -29,10 +30,27 @@ interface PersonasPageProps {
 }
 
 /**
- * Top-level Personas page composing the Persona catalog list card.
+ * Top-level Personas page composing the Persona catalog list card and dialogs.
  */
 export function PersonasPage({ initialPersonas = [] }: PersonasPageProps) {
-  const { personas } = usePersonasPage(initialPersonas)
+  const {
+    personas,
+    deletingPersona,
+    setDeletingPersona,
+    handlePersonaDeleted,
+  } = usePersonasPage(initialPersonas)
 
-  return <PersonasListCard personas={personas} />
+  return (
+    <>
+      <PersonasListCard
+        personas={personas}
+        onDeleteClick={setDeletingPersona}
+      />
+      <DeletePersonaDialog
+        persona={deletingPersona}
+        onClose={() => setDeletingPersona(null)}
+        onDeleted={handlePersonaDeleted}
+      />
+    </>
+  )
 }

@@ -4,13 +4,13 @@
 
 **Blocked by:** 01: View the seeded Persona catalog on /personas
 
-**Status:** ready-for-agent
+**Status:** done
 
-- [ ] Each Persona row offers a Delete action that opens a confirmation dialog showing the description and the historical-data-unaffected notice.
-- [ ] Cancel and Escape close the dialog without changes; dismissal is blocked while deletion is in flight.
-- [ ] Confirm calls an authenticated delete server function and core use case; unauthenticated access is rejected.
-- [ ] A stale or missing id reports a not-found error; other failures keep the dialog open with clear error feedback.
-- [ ] Successful delete closes the dialog and removes the Persona from the list immediately.
-- [ ] Existing Generated Saran, their recorded persona text, and the `/saran` Persona filter remain unchanged.
-- [ ] Core tests (in-memory repository) and route tests (mocked server functions) cover confirmation, not-found, error, and success flows.
-- [ ] `pnpm test` and `pnpm typecheck` pass.
+- [x] Each Persona row offers a Delete action that opens a confirmation dialog showing the description and the historical-data-unaffected notice.
+- [x] Cancel and Escape close the dialog without changes; dismissal is blocked while deletion is in flight.
+- [x] Confirm calls an authenticated delete server function and core use case; unauthenticated access is rejected.
+- [x] A stale or missing id reports a not-found error; other failures keep the dialog open with clear error feedback.
+- [x] Successful delete closes the dialog and removes the Persona from the list immediately.
+- [x] Existing Generated Saran, their recorded persona text, and the `/saran` Persona filter remain unchanged.
+- [x] Core tests (in-memory repository) and route tests (mocked server functions) cover confirmation, not-found, error, and success flows.
+- [x] `pnpm test` and `pnpm typecheck` pass.
