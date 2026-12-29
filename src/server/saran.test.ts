@@ -144,18 +144,50 @@ function createInMemorySaranRepo(
 }
 
 describe('planSaranForArticle', () => {
-  it('deterministically selects 1..10 distinct Indonesian personas from the supplied catalog seeded by article.url', () => {
+  it('deterministically selects 5..10 distinct Indonesian personas from the supplied catalog seeded by article.url', () => {
     const url = 'https://news.example.com/jalan-rusak-123'
     const first = planSaranForArticle(url, TEST_PERSONAS)
     const second = planSaranForArticle(url, TEST_PERSONAS)
 
     expect(first).toEqual(second)
-    expect(first.n).toBeGreaterThanOrEqual(1)
+    expect(first.n).toBeGreaterThanOrEqual(5)
     expect(first.n).toBeLessThanOrEqual(10)
     expect(first.personas).toHaveLength(first.n)
     expect(new Set(first.personas).size).toBe(first.n)
     for (const p of first.personas) {
       expect(TEST_PERSONAS).toContain(p)
+    }
+  })
+
+  it('keeps n within 5..10 for a 20-persona catalog and can draw from the appended styles', () => {
+    const addedPersonas = [
+      'perantau yang baru pulang ke kampung, bicara blak-blakan dan penuh harap',
+      'tokoh masyarakat yang menasihati dengan lembut dan mengutamakan musyawarah',
+      'tenaga kesehatan yang bicara tenang, praktis, dan mengutamakan keselamatan warga',
+      'pengusaha kecil yang memikirkan biaya dan kelangsungan usaha, bahasa lugas',
+      'siswa SMA yang menulis polos dengan kalimat singkat dan rasa penasaran',
+      'warga lama yang sudah puluhan tahun tinggal di situ, bicara pelan dan penuh ingatan',
+    ]
+    const catalog = [...TEST_PERSONAS, ...addedPersonas]
+    const picked = new Set<string>()
+
+    for (let i = 1; i <= 30; i += 1) {
+      const plan = planSaranForArticle(
+        `https://news.example.com/artikel-${i}`,
+        catalog,
+      )
+      expect(plan.n).toBeGreaterThanOrEqual(5)
+      expect(plan.n).toBeLessThanOrEqual(10)
+      expect(plan.personas).toHaveLength(plan.n)
+      expect(new Set(plan.personas).size).toBe(plan.n)
+      for (const p of plan.personas) {
+        expect(catalog).toContain(p)
+        picked.add(p)
+      }
+    }
+
+    for (const p of addedPersonas) {
+      expect(picked).toContain(p)
     }
   })
 

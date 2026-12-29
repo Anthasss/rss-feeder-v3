@@ -44,7 +44,7 @@ const EMPTY_PERSONA_CATALOG_MESSAGE =
   'No Personas are configured. Add at least one Persona on /personas before generating Saran.'
 
 const DEFAULT_GEMINI_MODEL = 'gemini-3.5-flash-lite'
-const MIN_SARAN_PER_ARTICLE = 1
+const MIN_SARAN_PER_ARTICLE = 5
 const MAX_SARAN_PER_ARTICLE = 10
 const MAX_QUOTE_WORDS = 25
 const SIMILARITY_THRESHOLD = 0.9
@@ -241,7 +241,7 @@ function createMulberry32(seed: number): () => number {
 }
 
 /**
- * Deterministically picks N (1..10, capped to catalog size) and N distinct
+ * Deterministically picks N (5..10, capped to catalog size) and N distinct
  * Indonesian personas from the supplied catalog keyed by `article.url`.
  */
 export function planSaranForArticle(
