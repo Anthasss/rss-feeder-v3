@@ -1,4 +1,4 @@
-import { Trash2 } from 'lucide-react'
+import { Plus, Trash2 } from 'lucide-react'
 import { Button } from '@/components/ui/button'
 import {
   Card,
@@ -12,6 +12,7 @@ import { formatGmt8Timestamp } from '@/lib/date-time'
 
 interface PersonasListCardProps {
   personas: Persona[]
+  onAddClick: () => void
   onDeleteClick: (persona: Persona) => void
 }
 
@@ -21,16 +22,30 @@ interface PersonasListCardProps {
  */
 export function PersonasListCard({
   personas,
+  onAddClick,
   onDeleteClick,
 }: PersonasListCardProps) {
   return (
     <Card>
-      <CardHeader>
-        <CardTitle>Persona Catalog</CardTitle>
-        <CardDescription>
-          {personas.length} {personas.length === 1 ? 'Persona' : 'Personas'}{' '}
-          available for generating Saran.
-        </CardDescription>
+      <CardHeader className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
+        <div>
+          <CardTitle>Persona Catalog</CardTitle>
+          <CardDescription>
+            {personas.length} {personas.length === 1 ? 'Persona' : 'Personas'}{' '}
+            available for generating Saran.
+          </CardDescription>
+        </div>
+        <div className="flex flex-wrap items-center gap-2">
+          <Button
+            type="button"
+            variant="default"
+            size="sm"
+            onClick={onAddClick}
+          >
+            <Plus className="h-3.5 w-3.5" />
+            Add Persona
+          </Button>
+        </div>
       </CardHeader>
       <CardContent>
         {personas.length === 0 ? (
