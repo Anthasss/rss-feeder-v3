@@ -7,6 +7,7 @@ import {
   createPersona,
   deletePersona,
   listPersonas,
+  updatePersona,
   type PersonaRepository,
 } from './personas-core'
 
@@ -19,6 +20,10 @@ function createInMemoryPersonaRepo(initial: Persona[] = []): PersonaRepository {
       return [...store.values()]
         .sort((a, b) => a.id - b.id)
         .map((p) => ({ ...p }))
+    },
+    async findPersonaById(id) {
+      const found = store.get(id)
+      return found ? { ...found } : null
     },
     async findPersonaByDescriptionInsensitive(description) {
       const target = description.toLowerCase()
@@ -39,6 +44,17 @@ function createInMemoryPersonaRepo(initial: Persona[] = []): PersonaRepository {
       }
       store.set(created.id, created)
       return { ...created }
+    },
+    async updatePersona(id, description) {
+      const existing = store.get(id)
+      if (!existing) return null
+      const updated: Persona = {
+        ...existing,
+        description,
+        updatedAt: new Date('2026-03-11T00:00:00.000Z'),
+      }
+      store.set(id, updated)
+      return { ...updated }
     },
     async deletePersona(id: number) {
       return store.delete(id)
@@ -127,6 +143,109 @@ describe('Persona catalog core', () => {
     await expect(
       createPersona({ description: '  mahasiswa yang santai  ' }, { repo }),
     ).rejects.toThrow(DuplicatePersonaError)
+  })
+
+  it('updates a Persona description with trimming and refreshes updatedAt', async () => {
+    const repo = createInMemoryPersonaRepo([
+      makePersona(1, 'mahasiswa yang santai'),
+    ])
+
+    const updated = await updatePersona(
+      { id: 1, description: '  mahasiswa tingkat akhir yang santai  ' },
+      { repo },
+    )
+
+    expect(updated.id).toBe(1)
+    expect(updated.description).toBe('mahasiswa tingkat akhir yang santai')
+    expect(updated.updatedAt.getTime()).toBeGreaterThan(
+      updated.createdAt.getTime(),
+    )
+    expect((await listPersonas({ repo }))[0]?.description).toBe(
+      'mahasiswa tingkat akhir yang santai',
+    )
+  })
+
+  it('allows updating a Persona to keep its own description even with different casing', async () => {
+    const repo = createInMemoryPersonaRepo([
+      makePersona(1, 'mahasiswa yang santai'),
+    ])
+
+    const updated = await updatePersona(
+      { id: 1, description: '  Mahasiswa Yang Santai  ' },
+      { repo },
+    )
+
+    expect(updated.description).toBe('Mahasiswa Yang Santai')
+  })
+
+  it('rejects duplicate description belonging to a different Persona on update', async () => {
+    const repo = createInMemoryPersonaRepo([
+      makePersona(1, 'mahasiswa yang santai'),
+      makePersona(2, 'guru SD yang sabar'),
+    ])
+
+    await expect(
+      updatePersona(
+        { id: 2, description: '  MAHASISWA YANG SANTAI  ' },
+        { repo },
+      ),
+    ).rejects.toThrow(DuplicatePersonaError)
+  })
+
+  it('throws PersonaNotFoundError (404) when updating a missing or stale Persona id', async () => {
+    const repo = createInMemoryPersonaRepo([
+      makePersona(1, 'mahasiswa yang santai'),
+    ])
+
+    await expect(
+      updatePersona({ id: 999, description: 'persona baru' }, { repo }),
+    ).rejects.toBeInstanceOf(PersonaNotFoundError)
+    await expect(
+      updatePersona({ id: 999, description: 'persona baru' }, { repo }),
+    ).rejects.toMatchObject({
+      name: 'PersonaNotFoundError',
+      statusCode: 404,
+    })
+  })
+
+  it('reports not-found for a stale Persona id even when the description duplicates another Persona', async () => {
+    const repo = createInMemoryPersonaRepo([
+      makePersona(2, 'guru SD yang sabar'),
+    ])
+
+    await expect(
+      updatePersona(
+        { id: 99, description: 'guru SD yang sabar' },
+        { repo },
+      ),
+    ).rejects.toBeInstanceOf(PersonaNotFoundError)
+  })
+
+  it.each([0, -1, 1.5, Number.NaN, Number.POSITIVE_INFINITY])(
+    'throws PersonaValidationError (400) for invalid update Persona id %s',
+    async (invalidId) => {
+      const repo = createInMemoryPersonaRepo([
+        makePersona(1, 'mahasiswa yang santai'),
+      ])
+
+      await expect(
+        updatePersona({ id: invalidId, description: 'persona baru' }, { repo }),
+      ).rejects.toBeInstanceOf(PersonaValidationError)
+    },
+  )
+
+  it('rejects empty and over-length descriptions on update', async () => {
+    const repo = createInMemoryPersonaRepo([
+      makePersona(1, 'mahasiswa yang santai'),
+    ])
+
+    await expect(
+      updatePersona({ id: 1, description: '   ' }, { repo }),
+    ).rejects.toThrow(PersonaValidationError)
+
+    await expect(
+      updatePersona({ id: 1, description: 'x'.repeat(501) }, { repo }),
+    ).rejects.toThrow(PersonaValidationError)
   })
 
   it('deletes an existing Persona and removes it from subsequent listings', async () => {
