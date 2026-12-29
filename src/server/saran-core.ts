@@ -20,6 +20,7 @@ import {
   feeds,
   generatedSaran,
   getDb,
+  personas,
   saran,
   type Article,
   type SaranStatus,
@@ -49,23 +50,6 @@ const PLAN_SEED = 42
 const TEMPERATURE = 0.7
 const TOKENS_PER_SARAN = 260
 const MAX_OUTPUT_TOKENS = 3000
-
-export const SARAN_PERSONAS = [
-  "mahasiswa yang santai, pakai bahasa sehari-hari (mis. 'kayaknya', 'sih', 'deh')",
-  'ibu rumah tangga yang bicara apa adanya dan peduli pada keluarga',
-  'bapak pedagang kecil, bahasa lugas dan singkat',
-  "anak muda gaul, kalimat pendek, boleh pakai bahasa gaul ringan (mis. 'banget', 'nggak', 'plis')",
-  'pegawai kantoran yang sopan tapi tidak kaku',
-  'guru yang menjelaskan dengan runtut dan tenang',
-  'warga yang kesal dan tegas, nada menuntut tapi tidak kasar',
-  'relawan komunitas yang bersemangat mengajak orang bergerak',
-  'pensiunan yang bicara santun dan hati-hati',
-  'pengemudi ojek online yang ceplas-ceplos',
-  'netizen yang menulis seperti komentar singkat di media sosial',
-  'petani atau nelayan dengan bahasa sederhana dan langsung ke inti',
-  'mahasiswa pascasarjana yang agak analitis tapi tetap santai',
-  'orang tua murid yang khawatir dan berharap ada perbaikan',
-] as const
 
 const SYSTEM_PROMPT = `Kamu adalah asisten pembuat dataset. Dari sebuah artikel berita, kamu menemukan permasalahan masyarakat yang disebutkan, lalu menulis sejumlah saran seolah-olah ditulis oleh orang-orang yang berbeda.
 
@@ -156,6 +140,7 @@ export type GenerateSaranFn = (
 ) => Promise<RawSaranResponse>
 
 export interface SaranRepository {
+  listPersonas: () => Promise<string[]>
   findArticleForSaran: (articleId: number) => Promise<Article | null>
   listPendingArticleIds: () => Promise<number[]>
   saveCompletedSaran: (params: {
@@ -253,23 +238,28 @@ function createMulberry32(seed: number): () => number {
 }
 
 /**
- * Deterministically picks N (1..10) and N distinct Indonesian personas keyed by `article.url`.
+ * Deterministically picks N (1..10, capped to catalog size) and N distinct
+ * Indonesian personas from the supplied catalog keyed by `article.url`.
  */
-export function planSaranForArticle(url: string): {
+export function planSaranForArticle(
+  url: string,
+  catalogPersonas: readonly string[],
+): {
   n: number
   personas: string[]
 } {
   const rng = createMulberry32(hashSeed(`${PLAN_SEED}|${url}`))
-  const n =
+  const plannedN =
     MIN_SARAN_PER_ARTICLE +
     Math.floor(rng() * (MAX_SARAN_PER_ARTICLE - MIN_SARAN_PER_ARTICLE + 1))
 
-  const pool = [...SARAN_PERSONAS]
+  const pool = [...catalogPersonas]
   for (let i = pool.length - 1; i > 0; i -= 1) {
     const j = Math.floor(rng() * (i + 1))
     ;[pool[i], pool[j]] = [pool[j], pool[i]]
   }
 
+  const n = Math.min(plannedN, pool.length)
   return {
     n,
     personas: pool.slice(0, n),
@@ -433,6 +423,14 @@ function createGeminiSaranGenerator(
 
 export function createDrizzleSaranRepository(db = getDb()): SaranRepository {
   return {
+    async listPersonas() {
+      const rows = await db
+        .select({ description: personas.description })
+        .from(personas)
+        .orderBy(asc(personas.id))
+      return rows.map((row) => row.description)
+    },
+
     async findArticleForSaran(articleId) {
       const [row] = await db
         .select()
@@ -640,9 +638,19 @@ async function invokeSaranGenerator(
   n: number
   personas: string[]
 }> {
+  const catalogPersonas = await deps.repo.listPersonas()
+  if (catalogPersonas.length === 0) {
+    throw new SaranValidationError(
+      'No Personas are configured. Add at least one Persona on /personas before generating Saran.',
+    )
+  }
+
   const generateSaran = deps.generateSaran ?? createGeminiSaranGenerator()
   const seedKey = article.url ?? `article:${article.id}`
-  const { n, personas } = planSaranForArticle(seedKey)
+  const { n, personas: selectedPersonas } = planSaranForArticle(
+    seedKey,
+    catalogPersonas,
+  )
 
   try {
     const rawResponse = await generateSaran({
@@ -650,9 +658,9 @@ async function invokeSaranGenerator(
       date: formatArticleDate(article),
       text: articleText,
       n,
-      personas,
+      personas: selectedPersonas,
     })
-    return { rawResponse, n, personas }
+    return { rawResponse, n, personas: selectedPersonas }
   } catch (error) {
     return handleSaranGenerationError(article, error, deps.repo, now)
   }

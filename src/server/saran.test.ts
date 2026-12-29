@@ -9,7 +9,6 @@ import {
 } from '@/db/schema'
 import { SARAN_PAGE_SIZE } from '@/lib/page-sizes'
 import {
-  SARAN_PERSONAS,
   SaranAlreadyProcessedError,
   SaranNotFoundError,
   SaranRateLimitError,
@@ -33,6 +32,23 @@ import {
   type SaranRepository,
 } from './saran-core'
 
+const TEST_PERSONAS = [
+  'mahasiswa santai',
+  'ibu rumah tangga',
+  'pedagang kecil',
+  'anak muda gaul',
+  'pegawai kantoran',
+  'guru tenang',
+  'warga tegas',
+  'relawan komunitas',
+  'pensiunan santun',
+  'pengemudi ojol',
+  'netizen singkat',
+  'petani sederhana',
+  'mahasiswa pascasarjana',
+  'orang tua murid',
+]
+
 function makeArticle(overrides: Partial<Article> = {}): Article {
   return {
     id: 1,
@@ -53,18 +69,26 @@ function makeArticle(overrides: Partial<Article> = {}): Article {
   }
 }
 
-function createInMemorySaranRepo(initialArticles: Article[] = []): {
+function createInMemorySaranRepo(
+  initialArticles: Article[] = [],
+  initialPersonas: string[] = TEST_PERSONAS,
+): {
   repo: SaranRepository
   articles: Map<number, Article>
+  personas: string[]
   saranRows: SaranItemDto[]
   manualSaran: Saran[]
 } {
   const articles = new Map(initialArticles.map((a) => [a.id, { ...a }]))
+  const personas = [...initialPersonas]
   const saranRows: SaranItemDto[] = []
   const manualSaran: Saran[] = []
   let nextSaranId = 1
 
   const repo: SaranRepository = {
+    async listPersonas() {
+      return [...personas]
+    },
     async findArticleForSaran(articleId) {
       return articles.get(articleId) ?? null
     },
@@ -116,14 +140,14 @@ function createInMemorySaranRepo(initialArticles: Article[] = []): {
     },
   }
 
-  return { repo, articles, saranRows, manualSaran }
+  return { repo, articles, personas, saranRows, manualSaran }
 }
 
 describe('planSaranForArticle', () => {
-  it('deterministically selects 1..10 distinct Indonesian personas seeded by article.url', () => {
+  it('deterministically selects 1..10 distinct Indonesian personas from the supplied catalog seeded by article.url', () => {
     const url = 'https://news.example.com/jalan-rusak-123'
-    const first = planSaranForArticle(url)
-    const second = planSaranForArticle(url)
+    const first = planSaranForArticle(url, TEST_PERSONAS)
+    const second = planSaranForArticle(url, TEST_PERSONAS)
 
     expect(first).toEqual(second)
     expect(first.n).toBeGreaterThanOrEqual(1)
@@ -131,7 +155,24 @@ describe('planSaranForArticle', () => {
     expect(first.personas).toHaveLength(first.n)
     expect(new Set(first.personas).size).toBe(first.n)
     for (const p of first.personas) {
-      expect(SARAN_PERSONAS).toContain(p)
+      expect(TEST_PERSONAS).toContain(p)
+    }
+  })
+
+  it('caps n to the supplied catalog size without repeating or mutating the catalog', () => {
+    const smallCatalog = ['persona satu', 'persona dua']
+    const snapshot = [...smallCatalog]
+    const url = 'https://news.example.com/jalan-rusak-123'
+
+    const plan = planSaranForArticle(url, smallCatalog)
+
+    expect(smallCatalog).toEqual(snapshot)
+    expect(plan.n).toBeGreaterThanOrEqual(1)
+    expect(plan.n).toBeLessThanOrEqual(smallCatalog.length)
+    expect(plan.personas).toHaveLength(plan.n)
+    expect(new Set(plan.personas).size).toBe(plan.n)
+    for (const p of plan.personas) {
+      expect(smallCatalog).toContain(p)
     }
   })
 })
@@ -155,10 +196,10 @@ describe('isQuoteVerified & filterAndValidateSaran', () => {
 
   it('drops unverified quotes and near-duplicate saran (> 0.9 similarity)', () => {
     const personas = [
-      SARAN_PERSONAS[0],
-      SARAN_PERSONAS[1],
-      SARAN_PERSONAS[2],
-      SARAN_PERSONAS[3],
+      TEST_PERSONAS[0],
+      TEST_PERSONAS[1],
+      TEST_PERSONAS[2],
+      TEST_PERSONAS[3],
     ]
     const filtered = filterAndValidateSaran({
       items: [
@@ -444,6 +485,57 @@ describe('generateSaranForArticle', () => {
     expect(articles.get(44)?.saranStatus).toBe('pending')
     expect(articles.get(44)?.saranError).toBeNull()
     expect(articles.get(44)?.saranProcessedAt).toBeNull()
+  })
+
+  it('loads Personas from the repository, caps n to catalog size, and forwards exact descriptions to generateSaran', async () => {
+    const url = 'https://news.example.com/single-persona-test'
+    const catalog = ['gaya satu yang khas', 'gaya dua yang ramah']
+    const article = makeArticle({ id: 50, url })
+    const { repo } = createInMemorySaranRepo([article], catalog)
+    const listPersonasSpy = vi.spyOn(repo, 'listPersonas')
+    const expectedPlan = planSaranForArticle(url, catalog)
+
+    const generateSaran = vi.fn<GenerateSaranFn>(async (input) => {
+      expect(input.n).toBe(expectedPlan.n)
+      expect(input.n).toBeLessThanOrEqual(catalog.length)
+      expect(input.personas).toEqual(expectedPlan.personas)
+      return {
+        saran_list: [
+          {
+            masalah: 'Warga kekurangan air bersih.',
+            saran: 'Bangun jaringan pipa air bersih.',
+            bukti_kutipan: 'sulitnya akses air bersih sejak bulan Agustus',
+          },
+        ],
+      }
+    })
+
+    const result = await generateSaranForArticle(
+      { articleId: 50 },
+      { repo, generateSaran, fetch: async () => new Response('', { status: 404 }) },
+    )
+
+    expect(listPersonasSpy).toHaveBeenCalledTimes(1)
+    expect(generateSaran).toHaveBeenCalledTimes(1)
+    expect(result.status).toBe('completed')
+    expect(result.saran[0]?.persona).toBe(expectedPlan.personas[0])
+  })
+
+  it('fails fast with SaranValidationError when Persona catalog is empty without changing Article status', async () => {
+    const article = makeArticle({ id: 51, url: null, saranStatus: 'pending' })
+    const { repo, articles } = createInMemorySaranRepo([article], [])
+    const markStatus = vi.spyOn(repo, 'markArticleSaranStatus')
+    const generateSaran = vi.fn<GenerateSaranFn>()
+
+    await expect(
+      generateSaranForArticle({ articleId: 51 }, { repo, generateSaran }),
+    ).rejects.toThrow(SaranValidationError)
+
+    expect(generateSaran).not.toHaveBeenCalled()
+    expect(markStatus).not.toHaveBeenCalled()
+    expect(articles.get(51)?.saranStatus).toBe('pending')
+    expect(articles.get(51)?.saranError).toBeNull()
+    expect(articles.get(51)?.saranProcessedAt).toBeNull()
   })
 
   it('throws SaranNotFoundError for unknown articleId', async () => {
@@ -1021,6 +1113,27 @@ describe('deleteManualSaran', () => {
 })
 
 describe('createDrizzleSaranRepository', () => {
+  it('lists Persona descriptions from the personas table ordered by ascending id', async () => {
+    const orderBy = vi.fn().mockResolvedValue([
+      { description: 'persona pertama' },
+      { description: 'persona kedua' },
+    ])
+    const from = vi.fn().mockReturnValue({ orderBy })
+    const select = vi.fn().mockReturnValue({ from })
+
+    const db = { select } as unknown as Parameters<
+      typeof createDrizzleSaranRepository
+    >[0]
+
+    const repo = createDrizzleSaranRepository(db)
+    const result = await repo.listPersonas()
+
+    expect(result).toEqual(['persona pertama', 'persona kedua'])
+    expect(select).toHaveBeenCalledTimes(1)
+    expect(from).toHaveBeenCalledTimes(1)
+    expect(orderBy).toHaveBeenCalledTimes(1)
+  })
+
   it('replaces Generated Saran in one batched transaction with bulk parent and child inserts', async () => {
     const processedAt = new Date('2026-12-01T00:00:00Z')
     const execute = vi.fn().mockResolvedValue({
