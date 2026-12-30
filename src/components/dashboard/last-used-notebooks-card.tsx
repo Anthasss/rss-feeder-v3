@@ -120,9 +120,8 @@ function RunNotebookSlot({
             <div className="flex min-w-0 items-center gap-2">
               <h4
                 title={displayName}
-                className={`min-w-0 flex-1 wrap-break-word text-sm font-semibold text-background ${
-                  run.notebookUrl ? 'group-hover:underline underline-offset-2' : ''
-                }`}
+                className={`min-w-0 flex-1 wrap-break-word text-sm font-semibold text-background ${run.notebookUrl ? 'group-hover:underline underline-offset-2' : ''
+                  }`}
               >
                 {displayName}
               </h4>
@@ -174,7 +173,9 @@ export function LastUsedNotebooksCard({
   saran,
 }: LastUsedNotebooksCardProps) {
   const { topic, similarity } = lastUsedNotebooks
-  const currentSaranCount = saran.generated + saran.manual
+  // NOTE: show bell only on generated saran
+  // const currentSaranCount = saran.generated + saran.manual
+  const currentSaranCount = saran.generated
 
   const topicBellMessage =
     topic && currentSaranCount > topic.saranCount
